@@ -1,0 +1,219 @@
+export type ObjectType = 'contact' | 'company' | 'deal'
+
+export type ActivityType = 'note' | 'call' | 'meeting' | 'email' | 'whatsapp'
+
+export type Role = 'admin' | 'manager' | 'sales'
+
+export type Permission = 'none' | 'view' | 'edit' | 'delete'
+
+export type User = {
+  id: string
+  name: string
+  initials: string
+  email: string
+  role: Role
+  active: boolean
+  phone?: string
+  jobTitle?: string
+}
+
+export type PermissionSet = Record<ObjectType, Permission> & {
+  canManageTeam: boolean
+  canExport: boolean
+}
+
+export type Contact = {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  jobTitle: string
+  companyId?: string
+  ownerId: string
+  lifecycleStage: LifecycleStage
+  leadStatus: LeadStatus
+  createdAt: string
+  lastContacted?: string
+  city?: string
+}
+
+export type LifecycleStage =
+  | 'Suscriptor'
+  | 'Lead'
+  | 'Lead calificado por ventas'
+  | 'Oportunidad'
+  | 'Cliente'
+
+export type LeadStatus = 'Nuevo' | 'En proceso' | 'Conectado' | 'Abierto' | 'Sin interés'
+
+export type Company = {
+  id: string
+  name: string
+  domain: string
+  industry: string
+  phone: string
+  city: string
+  employees: number
+  ownerId: string
+  lifecycleStage: LifecycleStage
+  createdAt: string
+}
+
+export type DealStage =
+  | 'Exploración'
+  | 'Presentación programada'
+  | 'En seguimiento'
+  | 'Bloqueado'
+  | 'Cierre ganado'
+  | 'Cierre perdido'
+
+export const DEAL_STAGES: DealStage[] = [
+  'Exploración',
+  'Presentación programada',
+  'En seguimiento',
+  'Bloqueado',
+  'Cierre ganado',
+  'Cierre perdido',
+]
+
+export type Deal = {
+  id: string
+  name: string
+  amount: number
+  stage: DealStage
+  closeDate: string
+  ownerId: string
+  companyId?: string
+  contactIds: string[]
+  createdAt: string
+  priority: 'Baja' | 'Media' | 'Alta'
+}
+
+export type Activity = {
+  id: string
+  type: ActivityType
+  objectType: ObjectType
+  objectId: string
+  authorId: string
+  createdAt: string
+  body: string
+  /** call / meeting metadata */
+  outcome?: string
+  durationMin?: number
+  subject?: string
+  direction?: 'entrante' | 'saliente'
+}
+
+export type QuoteStatus = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Vencida'
+
+export const QUOTE_STATUSES: QuoteStatus[] = [
+  'Borrador',
+  'Enviada',
+  'Aceptada',
+  'Rechazada',
+  'Vencida',
+]
+
+/** Catálogo de productos/servicios reutilizables en cotizaciones. */
+export type Product = {
+  id: string
+  name: string
+  description?: string
+  unitPrice: number
+  unit: string
+  active: boolean
+}
+
+export type QuoteLineItem = {
+  id: string
+  productId?: string
+  name: string
+  description?: string
+  quantity: number
+  unitPrice: number
+  /** Descuento porcentual aplicado a la línea. */
+  discountPct: number
+}
+
+export type Quote = {
+  id: string
+  number: string
+  title: string
+  dealId: string
+  contactId?: string
+  companyId?: string
+  ownerId: string
+  status: QuoteStatus
+  createdAt: string
+  expiresAt: string
+  lineItems: QuoteLineItem[]
+  /** IVA aplicado al subtotal, en porcentaje. */
+  taxPct: number
+  terms?: string
+  notes?: string
+  sentAt?: string
+  decidedAt?: string
+}
+
+export function lineTotal(item: QuoteLineItem) {
+  return item.quantity * item.unitPrice * (1 - item.discountPct / 100)
+}
+
+export function quoteTotals(quote: Pick<Quote, 'lineItems' | 'taxPct'>) {
+  const subtotal = quote.lineItems.reduce((sum, i) => sum + lineTotal(i), 0)
+  const listTotal = quote.lineItems.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0)
+  const discount = listTotal - subtotal
+  const tax = subtotal * (quote.taxPct / 100)
+  return { listTotal, discount, subtotal, tax, total: subtotal + tax }
+}
+
+export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox'
+
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  text: 'Texto de una línea',
+  textarea: 'Texto multilínea',
+  number: 'Número',
+  date: 'Fecha',
+  select: 'Lista desplegable',
+  checkbox: 'Casilla de verificación',
+}
+
+export type CustomField = {
+  id: string
+  objectType: ObjectType
+  label: string
+  key: string
+  type: FieldType
+  options?: string[]
+  required: boolean
+  description?: string
+  createdAt: string
+}
+
+/** Valores de campos personalizados: `${objectType}:${recordId}` -> { fieldKey: valor } */
+export type CustomValues = Record<string, Record<string, string>>
+
+/** Comentario de un usuario sobre una actividad registrada. */
+export type Comment = {
+  id: string
+  activityId: string
+  authorId: string
+  body: string
+  createdAt: string
+}
+
+export type TaskStatus = 'Pendiente' | 'En progreso' | 'Completada'
+
+export type Task = {
+  id: string
+  title: string
+  notes?: string
+  dueDate: string
+  status: TaskStatus
+  priority: 'Baja' | 'Media' | 'Alta'
+  assigneeId: string
+  objectType?: ObjectType
+  objectId?: string
+  createdAt: string
+}

@@ -1,0 +1,45 @@
+import { NavLink, Outlet } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+
+const tabs = [
+  { to: '/settings/profile', label: 'Perfil personal' },
+  { to: '/settings/team', label: 'Equipo' },
+  { to: '/settings/permissions', label: 'Permisos' },
+  { to: '/settings/fields', label: 'Campos' },
+]
+
+function SettingsLayout() {
+  return (
+    <div className="p-6">
+      <Link to="/" className="text-sm text-teal-500 hover:text-teal-600 mb-3 inline-block">
+        ← Volver al CRM
+      </Link>
+      <h1 className="text-xl font-semibold text-navy-700 mb-4">Configuración</h1>
+
+      <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 items-start">
+        <nav className="space-y-1">
+          {tabs.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              className={({ isActive }) =>
+                `block rounded-md px-3 py-2 text-sm transition-colors ${
+                  isActive
+                    ? 'bg-white border border-border-light text-navy-700 font-medium'
+                    : 'text-navy-500 hover:text-navy-700'
+                }`
+              }
+            >
+              {t.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div>
+          <Outlet />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default SettingsLayout

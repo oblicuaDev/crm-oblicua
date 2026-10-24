@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Lexend", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Merriweather", Georgia, "Times New Roman", serif;
+
+  /* HubSpot-inspired palette */
+  --color-navy-900: #1e2c3a; /* sidebar background */
+  --color-navy-800: #24333f;
+  --color-navy-700: #33475b; /* primary text / headers */
+  --color-navy-500: #516f90; /* secondary text */
+  --color-navy-300: #7fa0b9;
+
+  --color-canvas: #f5f8fa; /* app background */
+  --color-border: #cbd6e2;
+  --color-border-light: #dfe3eb;
+
+  --color-orange-500: #ff7a59; /* brand accent */
+  --color-orange-600: #ff5c35;
+
+  --color-teal-500: #00a4bd; /* links / info */
+  --color-teal-600: #00829b;
+
+  --color-green-500: #00bda5; /* primary CTA */
+  --color-green-600: #00a28d;
+
+  --color-tan-100: #fef8f0;
+  --color-tan-300: #f5c26b; /* "requiere atención" tag */
+  --color-tan-700: #7c5900;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-navy-700);
+}
