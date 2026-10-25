@@ -7,6 +7,7 @@ import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadDealModule,
   renamePipeline, updateDeal, updateStage, type DealImportRow, type DealInput,
 } from '../lib/dealRepository'
+import { archiveAttachment, loadAttachments, uploadAttachment, type Attachment } from '../lib/attachments'
 import { archiveLink, createLink, loadLinks, type AssociableType, type Link } from '../lib/associationRepository'
 import { createCompany, importCompanies as importCompanyRows, loadCompanies, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { archiveCustomField, createContact, createCustomField, loadContactModule, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
@@ -39,6 +40,10 @@ type CrmState = {
   companies: Company[]
   companyLoading: boolean
   links: Link[]
+  attachmentsFor: (type: AssociableType, id: string) => Attachment[]
+  attachmentsForActivity: (activityId: string) => Attachment[]
+  addAttachment: (type: AssociableType, id: string, file: File) => Promise<Attachment>
+  removeAttachment: (attachmentId: string) => Promise<void>
   /** Registros de `targetType` asociados a un registro. */
   relatedTo: (type: AssociableType, id: string, targetType: AssociableType) => string[]
   associate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
@@ -61,7 +66,8 @@ type CrmState = {
   logout: () => Promise<void>
   /* mutations */
   addActivity: (a: Omit<Activity, 'id' | 'createdAt'>) => void
-  addNote: (target: ActivityTarget, bodyHtml: string) => Promise<void>
+  /** Crea la nota y sube sus adjuntos; devuelve cuántos adjuntos fallaron. */
+  addNote: (target: ActivityTarget, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
   deleteActivity: (activityId: string) => Promise<void>
   addComment: (activityId: string, body: string) => void
   updateComment: (id: string, body: string) => void
@@ -144,6 +150,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [companyLoading, setCompanyLoading] = useState(true)
   const [companyError, setCompanyError] = useState('')
   const [links, setLinks] = useState<Link[]>([])
+  const [attachments, setAttachments] = useState<Attachment[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
   const [dealLoading, setDealLoading] = useState(true)
   const [dealError, setDealError] = useState('')
@@ -188,6 +195,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setDealError('No se pudieron cargar los negocios. Revisa la conexión con Supabase.')
       }).finally(() => { if (!cancelled) setDealLoading(false) })
       void loadLinks(organization.id).then((loaded) => { if (!cancelled) setLinks(loaded) }).catch(() => undefined)
+      void loadAttachments(organization.id).then((loaded) => { if (!cancelled) setAttachments(loaded) }).catch(() => undefined)
       void loadActivities(organization.id).then((loaded) => { if (!cancelled) setActivities(loaded) }).catch(() => undefined)
       void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     }).catch(() => {
@@ -225,6 +233,24 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     setLinks((prev) => prev.filter((link) => !matches(link)))
   }, [currentUserId])
 
+  const attachmentsFor = useCallback((type: AssociableType, id: string) =>
+    attachments.filter((a) => a.objectType === type && a.objectId === id), [attachments])
+
+  const attachmentsForActivity = useCallback((activityId: string) =>
+    attachments.filter((a) => a.activityId === activityId), [attachments])
+
+  const addAttachment = useCallback(async (type: AssociableType, id: string, file: File) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await uploadAttachment(organization.id, currentUserId, type, id, file)
+    setAttachments((prev) => [created, ...prev])
+    return created
+  }, [organization, currentUserId])
+
+  const removeAttachment = useCallback(async (attachmentId: string) => {
+    await archiveAttachment(attachmentId, currentUserId)
+    setAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
+  }, [currentUserId])
+
   const addActivity = useCallback((a: Omit<Activity, 'id' | 'createdAt'>) => {
     setActivities((prev) => [
       { ...a, id: `a${Date.now()}`, createdAt: new Date().toISOString() },
@@ -238,12 +264,21 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     else setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, lastActivityAt: value } : d)))
   }, [])
 
-  const addNote = useCallback(async (target: ActivityTarget, bodyHtml: string) => {
+  const addNote = useCallback(async (target: ActivityTarget, bodyHtml: string, files: File[] = []) => {
     if (!organization) throw new Error('No hay empresa activa')
     const note = await createNote(organization.id, currentUserId, target, bodyHtml)
     setActivities((prev) => [note, ...prev])
+    // Los adjuntos de la nota quedan también en el registro (misma fila, con su nota de origen).
+    const failed: string[] = []
+    for (const file of files) {
+      try {
+        const created = await uploadAttachment(organization.id, currentUserId, target.objectType, target.id, file, note.id)
+        setAttachments((prev) => [created, ...prev])
+      } catch { failed.push(file.name) }
+    }
     // Refleja lo que la base ya calculó: la nota es ahora la actividad más reciente.
     touchLastActivity(target.objectType, target.id, note.createdAt)
+    return { failed }
   }, [organization, currentUserId, touchLastActivity])
 
   const deleteActivity = useCallback(async (activityId: string) => {
@@ -687,6 +722,10 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       companyLoading,
       companyError,
       links,
+      attachmentsFor,
+      attachmentsForActivity,
+      addAttachment,
+      removeAttachment,
       relatedTo,
       associate,
       dissociate,
@@ -758,7 +797,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       userById,
     }),
     [
-      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, links, relatedTo, associate, dissociate, contactsForContact, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
+      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, links, attachmentsFor, attachmentsForActivity, addAttachment, removeAttachment, relatedTo, associate, dissociate, contactsForContact, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
       rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,

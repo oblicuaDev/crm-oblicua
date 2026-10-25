@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../../lib/richText'
 import { Card, ConfirmDialog, Input, formatDateTime } from '../ui'
 import type { Activity } from '../../types'
+import { AttachmentChip } from './RecordAttachments'
 
 /**
  * Piezas compartidas de las fichas a tres columnas (contactos, empresas…):
@@ -154,7 +155,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   objectId: string
   description: string
 }) {
-  const { userById, activities } = useCrm()
+  const { userById, activities, attachmentsForActivity } = useCrm()
   const [query, setQuery] = useState('')
   const all = activities.filter((activity) => activity.objectType === objectType && activity.objectId === objectId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -186,6 +187,9 @@ export function ActivityTimeline({ objectType, objectId, description }: {
             {entry.html
               ? <div className="text-sm text-navy-700 [&_a]:text-teal-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />
               : <p className="text-sm text-navy-700 whitespace-pre-wrap">{entry.body}</p>}
+            {attachmentsForActivity(entry.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
+              {attachmentsForActivity(entry.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
+            </div>}
           </div>
         </details>
       </li>)}</ol>}

@@ -4,8 +4,9 @@ import { useCrm } from '../../context/CrmContext'
 import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
+import RecordAttachments from '../../components/record/RecordAttachments'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
-import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
 
 export default function ContactDetail() {
@@ -40,7 +41,7 @@ export default function ContactDetail() {
       center={<ActivityTimeline objectType="contact" objectId={contact.id} description="Notas y actividades relacionadas con este contacto." />}
       right={<>
         <RecordAssociations sourceType="contact" sourceId={contact.id} targets={['deal', 'contact', 'company']} />
-        <AssociationCard title="Archivos adjuntos" items={[]} />
+        <RecordAttachments objectType="contact" objectId={contact.id} />
       </>}
     />
     {noteOpen && <NoteComposer target={{ objectType: 'contact', id: contact.id }} onClose={() => setNoteOpen(false)} />}

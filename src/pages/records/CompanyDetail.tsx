@@ -4,8 +4,9 @@ import { useCrm } from '../../context/CrmContext'
 import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
+import RecordAttachments from '../../components/record/RecordAttachments'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
-import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 
@@ -39,7 +40,7 @@ export default function CompanyDetail() {
       center={<ActivityTimeline objectType="company" objectId={company.id} description="Notas y actividades relacionadas con esta empresa." />}
       right={<>
         <RecordAssociations sourceType="company" sourceId={company.id} targets={['contact', 'deal']} />
-        <AssociationCard title="Archivos adjuntos" items={[]} />
+        <RecordAttachments objectType="company" objectId={company.id} />
       </>}
     />
     {noteOpen && <NoteComposer target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}

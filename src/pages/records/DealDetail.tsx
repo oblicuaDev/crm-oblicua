@@ -5,6 +5,7 @@ import CustomFields from '../../components/CustomFields'
 import DealFields from '../../components/DealFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
+import RecordAttachments from '../../components/record/RecordAttachments'
 import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
 import { Avatar, Card, cop } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
@@ -44,7 +45,7 @@ export default function DealDetail() {
       right={<>
         <RecordAssociations sourceType="deal" sourceId={deal.id} targets={['contact', 'company']} />
         <AssociationCard title="Cotizaciones" items={relatedQuotes} onAdd={() => navigate(`/quotes/new?deal=${deal.id}`)} />
-        <AssociationCard title="Archivos adjuntos" items={[]} />
+        <RecordAttachments objectType="deal" objectId={deal.id} />
       </>}
     />
     {noteOpen && <NoteComposer target={{ objectType: 'deal', id: deal.id }} onClose={() => setNoteOpen(false)} />}

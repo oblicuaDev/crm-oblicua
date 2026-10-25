@@ -1,6 +1,6 @@
 # Estado actual del CRM
 
-**Corte: 25 de octubre de 2026 · rama `Asociaciones`.** Este documento resume qué
+**Corte: 25 de octubre de 2026 · rama `Adjuntos`.** Este documento resume qué
 está construido, cómo funciona, el esquema de datos y las reglas de trabajo del
 proyecto. Los archivos de `supabase/migrations/` son la fuente de verdad del
 esquema; `supabase/tests/` contiene las pruebas que lo verifican.
@@ -73,7 +73,8 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Contactos | Funcional | `contacts`, `contact_custom_values` |
 | Empresas | Funcional | `companies`, `company_custom_values`, `contact_companies` |
 | Negocios y pipelines | Funcional | `deals`, `deal_custom_values`, `pipelines`, `pipeline_stages`, `deal_contacts`, `deal_companies` |
-| Notas (cronología) | Funcional | `activities` |
+| Notas (cronología) | Funcional | `attachments` | `contact_id` / `company_id` / `deal_id`, `activity_id`, `storage_path`, `file_name`, `mime_type`, `size_bytes` | Un registro destino; extensión permitida y ≤ 20 MB; ruta dentro de la carpeta de la cuenta; si viene de una nota, mismo registro que la nota |
+| `activities` |
 | Campos personalizados | Funcional (contactos, empresas, negocios) | `custom_fields` |
 | Dashboard | Parcial: contactos y negocios reales; tareas y cotizaciones de prototipo | Mixto |
 | Tareas, cotizaciones, productos, comentarios | Prototipo en memoria | Se pierden al recargar |
@@ -144,6 +145,29 @@ contacto↔negocio y empresa↔negocio. La lógica está en
 `AssociationDrawer.tsx`. Para un objeto nuevo basta con agregar su tabla de
 asociación y registrarla en `PAIRS`.
 
+### Archivos adjuntos
+
+La caja **Archivos adjuntos** de cada ficha (contacto, empresa, negocio) abre
+con «+ Agregar» un panel derecho para **arrastrar y soltar** o **buscar en la
+computadora** (varios a la vez). Permitidos por ahora: imágenes (JPG, PNG, GIF,
+WebP), PDF, Word, Excel, PowerPoint y ZIP, **máximo 20 MB por archivo**. El
+panel valida cada archivo antes de subirlo y muestra su estado (subiendo,
+adjuntado o el motivo del rechazo).
+
+Los archivos van al bucket **privado** `record-attachments`, en la carpeta
+`<organization_id>/<objeto>/<registro>/`; se abren o descargan con URLs
+firmadas de un minuto. Quitar un adjunto (solo quien lo subió o el
+superadministrador) es un borrado lógico de la fila `attachments`; el objeto en
+Storage se conserva. Las reglas de tipo y tamaño están en el bucket, en la
+tabla y en `lib/attachments.ts` (deben coincidir).
+
+**Adjuntos en notas:** la ventana de nota acepta archivos con el botón 📎 de la
+barra de formato o arrastrándolos sobre la ventana (mismas reglas). Se suben al
+crear la nota y quedan con `attachments.activity_id` apuntando a la nota **y**
+asociados al mismo registro, así que se abren desde la nota (chips en la
+cronología) o desde la caja de adjuntos, donde se marcan «desde una nota». Un
+trigger exige que el adjunto y la nota pertenezcan al mismo registro.
+
 ### Actividades y notas
 
 Notas con autor (`created_by`), texto enriquecido saneado con lista blanca
@@ -162,7 +186,6 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 
 ### Pendiente
 
-- Archivos adjuntos (la caja existe; «Agregar» está deshabilitado).
 - Archivar/restaurar contactos, empresas y negocios desde la interfaz.
 - Tareas, cotizaciones, productos y comentarios persistentes.
 - Invitar usuarios a una cuenta existente; permisos por rol reales.
@@ -199,6 +222,9 @@ erDiagram
     CONTACTS ||--o{ ACTIVITIES : "notas"
     COMPANIES ||--o{ ACTIVITIES : "notas"
     DEALS ||--o{ ACTIVITIES : "notas"
+    CONTACTS ||--o{ ATTACHMENTS : "adjuntos"
+    COMPANIES ||--o{ ATTACHMENTS : "adjuntos"
+    DEALS ||--o{ ATTACHMENTS : "adjuntos"
 ```
 
 | Tabla | Columnas propias | Reglas clave |
@@ -252,6 +278,8 @@ de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
 14. `20261026140000_digits_field_type.sql` — tipo «Solo dígitos».
 15. `20261027090000_deal_module.sql` — pipelines, etapas, negocios, valores, asociaciones y notas de negocio.
 16. `20261028090000_contact_contacts.sql` — asociación entre contactos.
+17. `20261029090000_attachments.sql` — bucket `record-attachments` y tabla `attachments`.
+18. `20261029100000_note_attachments.sql` — adjuntos de notas (`attachments.activity_id`).
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -262,7 +290,7 @@ los cambios van en una migración nueva.
 npm run build
 npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
-         contact_company_association last_activity deal_module associations; do
+         contact_company_association last_activity deal_module associations attachments; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

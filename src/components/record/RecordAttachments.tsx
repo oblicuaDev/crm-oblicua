@@ -1,0 +1,157 @@
+import { useRef, useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { useCrm } from '../../context/CrmContext'
+import { useToast } from '../../context/ToastContext'
+import type { AssociableType } from '../../lib/associationRepository'
+import { ACCEPT_ATTRIBUTE, attachmentError, attachmentUrl, formatBytes, type Attachment } from '../../lib/attachments'
+import { Button, Card, ConfirmDialog, Drawer, formatDate } from '../ui'
+
+function fileIcon(name: string) {
+  const ext = name.toLowerCase().split('.').pop() ?? ''
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return '🖼'
+  if (ext === 'pdf') return '📕'
+  if (ext === 'zip') return '🗜'
+  if (ext.startsWith('xls')) return '📊'
+  if (ext.startsWith('ppt')) return '📽'
+  return '📄'
+}
+
+/** Adjunto como chip (p. ej. dentro de una nota): clic para abrirlo. */
+export function AttachmentChip({ attachment }: { attachment: Attachment }) {
+  const toast = useToast()
+  return <button type="button" title={`Abrir ${attachment.fileName}`}
+    onClick={() => { void attachmentUrl(attachment).then((url) => window.open(url, '_blank', 'noopener')).catch(() => toast.error('No se pudo abrir el archivo')) }}
+    className="inline-flex items-center gap-1 rounded-full border border-border-light bg-white px-3 py-1 text-xs text-teal-600 hover:bg-canvas hover:underline">
+    <span aria-hidden="true">{fileIcon(attachment.fileName)}</span>
+    <span className="max-w-56 truncate">{attachment.fileName}</span>
+    <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>
+  </button>
+}
+
+type Upload = { key: string; name: string; size: number; status: 'uploading' | 'done' | 'error'; message?: string }
+
+/** Caja «Archivos adjuntos» de una ficha: listar, abrir, descargar, adjuntar y quitar. */
+export default function RecordAttachments({ objectType, objectId }: { objectType: AssociableType; objectId: string }) {
+  const { attachmentsFor, removeAttachment, currentUser } = useCrm()
+  const { profile } = useAuth()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [removing, setRemoving] = useState<Attachment | null>(null)
+  const [busy, setBusy] = useState(false)
+  const items = attachmentsFor(objectType, objectId)
+
+  async function openFile(attachment: Attachment, download = false) {
+    try { window.open(await attachmentUrl(attachment, download), '_blank', 'noopener') }
+    catch { toast.error('No se pudo abrir el archivo') }
+  }
+
+  async function confirmRemove() {
+    if (!removing) return
+    setBusy(true)
+    try {
+      await removeAttachment(removing.id)
+      toast.success('Adjunto quitado', { description: removing.fileName })
+      setRemoving(null)
+    } catch {
+      toast.error('No se pudo quitar el adjunto', { description: 'Solo quien lo subió o el superadministrador puede quitarlo.' })
+    } finally { setBusy(false) }
+  }
+
+  return <Card className="overflow-hidden"><details open className="group">
+    <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
+      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
+      <span className="whitespace-nowrap">Archivos adjuntos <span className="font-normal text-navy-500">({items.length})</span></span>
+      <button type="button" onClick={(event) => { event.preventDefault(); setOpen(true) }}
+        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-teal-600 hover:bg-canvas">
+        <span className="text-base leading-none">+</span> Agregar
+      </button>
+    </summary>
+    <div className="px-3 pb-3 space-y-2">
+      {items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin archivos adjuntos.</p>}
+      {items.map((item) => {
+        const canRemove = item.createdBy === currentUser.id || profile?.role === 'superadmin'
+        return <div key={item.id} className="group/item relative flex items-start gap-2 rounded-md border border-border-light p-2.5 pr-14 hover:bg-canvas">
+          <span aria-hidden="true" className="text-lg leading-none">{fileIcon(item.fileName)}</span>
+          <div className="min-w-0">
+            <button type="button" onClick={() => { void openFile(item) }} className="block text-left text-sm font-medium text-teal-500 hover:underline break-all">{item.fileName}</button>
+            <p className="text-xs text-navy-500">{formatBytes(item.sizeBytes)} · {formatDate(item.createdAt)}{item.activityId && ' · desde una nota'}</p>
+          </div>
+          <div className="absolute right-2 top-2 flex gap-2 opacity-0 group-hover/item:opacity-100 focus-within:opacity-100">
+            <button type="button" onClick={() => { void openFile(item, true) }} aria-label={`Descargar ${item.fileName}`} title="Descargar" className="text-navy-500 hover:text-navy-700">↓</button>
+            {canRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar ${item.fileName}`} title="Quitar adjunto" className="text-navy-500 hover:text-[#d93f3f]">×</button>}
+          </div>
+        </div>
+      })}
+    </div>
+    {open && <AttachDrawer objectType={objectType} objectId={objectId} onClose={() => setOpen(false)} />}
+    <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar adjunto" confirmLabel="Quitar"
+      message={<>¿Quitar <strong>{removing?.fileName}</strong> de este registro?</>}
+      onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
+  </details></Card>
+}
+
+/** Panel derecho para adjuntar: arrastrar y soltar o buscar en la computadora. */
+function AttachDrawer({ objectType, objectId, onClose }: { objectType: AssociableType; objectId: string; onClose: () => void }) {
+  const { addAttachment } = useCrm()
+  const toast = useToast()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [uploads, setUploads] = useState<Upload[]>([])
+  const uploading = uploads.some((u) => u.status === 'uploading')
+
+  function patch(key: string, change: Partial<Upload>) {
+    setUploads((prev) => prev.map((u) => (u.key === key ? { ...u, ...change } : u)))
+  }
+
+  async function handle(files: FileList | File[]) {
+    const list = [...files]
+    if (!list.length) return
+    const queued = list.map((file) => ({ file, key: `${file.name}-${file.size}-${crypto.randomUUID()}`, error: attachmentError(file) }))
+    setUploads((prev) => [...queued.map(({ file, key, error }) => ({
+      key, name: file.name, size: file.size, status: error ? 'error' as const : 'uploading' as const, message: error ?? undefined,
+    })), ...prev])
+    let done = 0
+    // De a uno para no saturar la conexión con archivos grandes.
+    for (const item of queued.filter((q) => !q.error)) {
+      try {
+        await addAttachment(objectType, objectId, item.file)
+        patch(item.key, { status: 'done' })
+        done++
+      } catch {
+        patch(item.key, { status: 'error', message: 'No se pudo subir. Revisa la conexión e inténtalo de nuevo.' })
+      }
+    }
+    if (done) toast.success(done === 1 ? 'Archivo adjuntado' : `${done} archivos adjuntados`)
+    if (inputRef.current) inputRef.current.value = ''
+  }
+
+  return <Drawer open title="Adjuntar archivos" onClose={() => { if (!uploading) onClose() }}
+    footer={<div className="flex justify-end"><Button variant="primary" disabled={uploading} onClick={onClose}>{uploading ? 'Subiendo…' : 'Listo'}</Button></div>}>
+    <div className="space-y-4">
+      <label
+        onDragOver={(event) => { event.preventDefault(); setDragOver(true) }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(event) => { event.preventDefault(); setDragOver(false); void handle(event.dataTransfer.files) }}
+        className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-10 text-center transition-colors ${dragOver ? 'border-teal-500 bg-teal-500/5' : 'border-border hover:border-teal-500'}`}
+      >
+        <span aria-hidden="true" className="text-3xl">📎</span>
+        <span className="text-sm font-medium text-navy-700">Arrastra los archivos aquí</span>
+        <span className="text-sm text-teal-600 underline">o búscalos en tu computadora</span>
+        <span className="text-xs text-navy-500">Imágenes, PDF, Word, Excel, PowerPoint o ZIP · máximo 20 MB por archivo</span>
+        <input ref={inputRef} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" onChange={(event) => { if (event.target.files) void handle(event.target.files) }} />
+      </label>
+
+      {uploads.length > 0 && <ul className="space-y-2">
+        {uploads.map((u) => <li key={u.key} className="flex items-start gap-2 rounded-md border border-border-light px-3 py-2">
+          <span aria-hidden="true" className="text-lg leading-none">{fileIcon(u.name)}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-navy-700 break-all">{u.name}</p>
+            <p className={`text-xs ${u.status === 'error' ? 'text-orange-600' : 'text-navy-500'}`}>
+              {formatBytes(u.size)} · {u.status === 'uploading' ? 'Subiendo…' : u.status === 'done' ? 'Adjuntado ✓' : u.message}
+            </p>
+          </div>
+        </li>)}
+      </ul>}
+    </div>
+  </Drawer>
+}

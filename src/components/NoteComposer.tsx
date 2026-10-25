@@ -3,6 +3,7 @@ import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../lib/richText'
 import { Button } from './ui'
+import { ACCEPT_ATTRIBUTE, attachmentError, formatBytes } from '../lib/attachments'
 import type { ActivityTarget } from '../lib/activityRepository'
 
 type Option = ActivityTarget & { title: string; subtitle: string }
@@ -20,6 +21,24 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
   const [query, setQuery] = useState('')
   const [hasText, setHasText] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Archivos por adjuntar: se suben al crear la nota.
+  const [files, setFiles] = useState<File[]>([])
+  const [fileErrors, setFileErrors] = useState<string[]>([])
+  const [dragOver, setDragOver] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  function addFiles(list: FileList | File[]) {
+    const accepted: File[] = []
+    const errors: string[] = []
+    for (const file of list) {
+      const error = attachmentError(file)
+      if (error) errors.push(`${file.name}: ${error}`)
+      else accepted.push(file)
+    }
+    setFiles((prev) => [...prev, ...accepted])
+    setFileErrors(errors)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('https://')
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
@@ -93,8 +112,9 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
     if (!target || !richTextPlain(html)) return
     setBusy(true)
     try {
-      await addNote({ objectType: target.objectType, id: target.id }, html)
-      toast.success('Nota creada', { description: `Para ${target.title}` })
+      const { failed } = await addNote({ objectType: target.objectType, id: target.id }, html, files)
+      if (failed.length) toast.warning('Nota creada, pero algunos adjuntos no se subieron', { description: failed.join(', ') })
+      else toast.success('Nota creada', { description: files.length ? `Para ${target.title} · ${files.length} ${files.length === 1 ? 'adjunto' : 'adjuntos'}` : `Para ${target.title}` })
       onClose()
     } catch {
       toast.error('No se pudo crear la nota', { description: 'Revisa la conexión e inténtalo de nuevo.' })
@@ -111,8 +131,12 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
       role="dialog"
       aria-label="Crear nota"
       style={position ? { left: position.x, top: position.y } : { right: 24, bottom: 24 }}
-      className="fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border border-border rounded-lg shadow-2xl flex flex-col"
+      onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
+      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragOver(false); addFiles(event.dataTransfer.files) } }}
+      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-teal-500 ring-2 ring-teal-500/30' : 'border-border'}`}
     >
+      {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/85 text-sm font-medium text-teal-600">Suelta los archivos para adjuntarlos a la nota</div>}
       <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-chrome text-white rounded-t-lg cursor-move select-none">
         <span className="text-sm font-semibold">Nota</span>
         <button type="button" onClick={onClose} aria-label="Cerrar nota" className="ml-auto text-xl leading-none text-white/80 hover:text-white">×</button>
@@ -160,11 +184,23 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
         className="rich-editor min-h-56 max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-teal-600 [&_a]:underline"
       />
 
+      {(files.length > 0 || fileErrors.length > 0) && <div className="px-4 pb-3 space-y-1.5">
+        {files.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
+          {files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-1 rounded-full border border-border-light bg-canvas pl-3 pr-1 py-0.5 text-xs text-navy-700">
+            📎 <span className="max-w-48 truncate">{file.name}</span> <span className="text-navy-500">{formatBytes(file.size)}</span>
+            <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+          </li>)}
+        </ul>}
+        {fileErrors.map((error) => <p key={error} role="alert" className="text-xs text-orange-600">{error}</p>)}
+      </div>}
+
       <div className="flex items-center gap-1 px-3 py-1.5 border-t border-border-light">
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('bold')} aria-label="Negrita" title="Negrita" className={`${toolbarButton} font-bold`}>B</button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('italic')} aria-label="Cursiva" title="Cursiva" className={`${toolbarButton} italic`}>I</button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('underline')} aria-label="Subrayado" title="Subrayado" className={`${toolbarButton} underline`}>U</button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openLink} aria-label="Enlace" title="Enlace" className={toolbarButton}>🔗</button>
+        <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="Adjuntar archivos" title="Adjuntar archivos (o arrástralos a la nota)" className={toolbarButton}>📎</button>
+        <input ref={fileInputRef} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" tabIndex={-1} onChange={(event) => { if (event.target.files) addFiles(event.target.files) }} />
         {linkOpen && (
           <div className="flex items-center gap-1 ml-1 flex-1">
             <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} aria-label="URL del enlace"
