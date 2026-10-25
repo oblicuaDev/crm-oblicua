@@ -260,6 +260,42 @@ Las filas con error se listan y se omiten. Las actividades quedan en el
 registro desde el que se importa, a nombre de quien importa y con la fecha de
 su fila (`created_at`), para que la cronología quede en el orden real.
 
+### Correos transaccionales
+
+**Una sola función para toda la aplicación:** `sendEmail()` de `src/lib/email.ts`.
+
+```ts
+await sendEmail({
+  to: 'cliente@empresa.com',            // uno o varios (máx. 20)
+  subject: 'Tu propuesta está lista',
+  title: 'Tu propuesta está lista',
+  paragraphs: ['Hola Ana,', 'Te compartimos la propuesta.'],
+  details: [{ label: 'Negocio', value: 'Portal web' }],
+  action: { label: 'Ver propuesta', url: 'https://…' },   // solo https
+  replyTo: 'vendedor@oblicua.co',       // opcional
+})
+```
+
+- El envío lo hace la Edge Function **`send-email`** (`supabase/functions/send-email`)
+  por SMTP. Las credenciales son **secretos de la función** (`SMTP_SERVER`,
+  `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM`, el remitente
+  verificado en Brevo) y nunca llegan al navegador. Se
+  cargan con `supabase secrets set` (ver «Migraciones»); en local viven en
+  `.env.local`, que no se sube a Git.
+- **Plantilla base única** (`supabase/functions/_shared/emailTemplate.ts`):
+  encabezado negro con «oblicua CRM», franja violeta, tarjeta blanca con
+  título, párrafos, tabla de detalles, botón verde y pie. Todos los mensajes
+  se ven igual; solo cambia el contenido. **Todo el texto se escapa**: no se
+  admite HTML en el contenido. Se envía también la versión en texto plano.
+- Solo usuarios con sesión pueden enviar. Cada envío queda en
+  **`email_messages`** (quién, destinatarios, asunto, `queued`/`sent`/`failed`
+  y error técnico) y la base limita a **100 correos por usuario por hora**.
+- **Puerto:** Supabase bloquea la salida por los puertos 25 y 587 en las Edge
+  Functions; el SMTP debe usar **465 (SSL)** o **2525 (STARTTLS)**. Con Brevo
+  (`smtp-relay.brevo.com`) se usa **2525**. Fuera del 465 la función exige
+  STARTTLS.
+- Para desplegar cambios: `supabase functions deploy send-email --use-api`.
+
 ### Campos personalizados (Configuración → Campos)
 
 Por cuenta y por objeto (contacto, empresa, negocio). Tipos: texto, texto
@@ -331,6 +367,7 @@ erDiagram
 | `deal_contacts`, `deal_companies` | `deal_id` + `contact_id` / `company_id` | Par activo único |
 | `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
+| `email_messages` | `recipients` (text[]), `subject`, `status`, `error` | Lo escribe la función `send-email` con la sesión de quien envía; máx. 100 por usuario por hora |
 | `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; solo el autor edita o archiva |
 
 Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
@@ -382,6 +419,7 @@ filtros).
 22. `20261101090000_meeting_activities.sql` — reuniones: título, fecha, participantes y última actividad de los participantes.
 23. `20261101100000_call_activities.sql` — llamadas: contacto, sentido y fecha.
 24. `20261101110000_whatsapp_activities.sql` — WhatsApp con los mismos campos de la llamada.
+25. `20261102090000_email_messages.sql` — registro de correos enviados y límite por hora.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -393,7 +431,7 @@ npm run build
 npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
-         server_side_lists meeting_activities call_activities timeline_import; do
+         server_side_lists meeting_activities call_activities timeline_import email_messages; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```
