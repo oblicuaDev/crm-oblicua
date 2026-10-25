@@ -59,6 +59,7 @@ function Companies() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          type="search"
           placeholder="Buscar empresas"
           className="w-64"
         />

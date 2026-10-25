@@ -59,7 +59,7 @@ function Deals() {
       <div className="flex items-center gap-3 mb-4">
         <h1 className="text-xl font-semibold text-navy-700">Negocios</h1>
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex border border-border-light rounded-md overflow-hidden">
+          <div className="flex border border-border-light rounded-full overflow-hidden">
             <button
               onClick={() => setView('board')}
               className={`px-3 py-1.5 text-sm ${view === 'board' ? 'bg-navy-700 text-white' : 'bg-white text-navy-700'}`}
@@ -81,6 +81,7 @@ function Deals() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          type="search"
           placeholder="Buscar negocios"
           className="w-64"
         />

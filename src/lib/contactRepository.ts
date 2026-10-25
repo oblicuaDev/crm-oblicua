@@ -1,9 +1,9 @@
 import { supabase } from './supabase'
-import type { Contact, CustomField, CustomValues } from '../types'
+import type { Contact, CustomField, CustomValues, User } from '../types'
 
 type ContactRow = {
   id: string; first_name: string; last_name: string; email: string; phone: string
-  created_at: string; created_by: string
+  created_at: string; created_by: string; owner_id: string
 }
 type FieldRow = {
   id: string; object_type: CustomField['objectType']; field_key: string; label: string
@@ -20,7 +20,7 @@ function contactFromRow(row: ContactRow): Contact {
     email: row.email,
     phone: row.phone,
     createdAt: row.created_at,
-    ownerId: row.created_by,
+    ownerId: row.owner_id,
     jobTitle: '',
     lifecycleStage: 'Lead',
     leadStatus: 'Nuevo',
@@ -38,7 +38,7 @@ function fieldFromRow(row: FieldRow): CustomField {
 
 export async function loadContactModule(organizationId: string) {
   const [contactsResult, fieldsResult, valuesResult] = await Promise.all([
-    supabase.from('contacts').select('id,first_name,last_name,email,phone,created_at,created_by')
+    supabase.from('contacts').select('id,first_name,last_name,email,phone,created_at,created_by,owner_id')
       .eq('organization_id', organizationId).is('deleted_at', null).order('created_at', { ascending: false }),
     supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at')
       .eq('organization_id', organizationId).eq('object_type', 'contact').is('deleted_at', null)
@@ -71,7 +71,7 @@ export async function createContact(
     organization_id: organizationId, created_by: userId,
     first_name: input.firstName.trim(), last_name: input.lastName.trim(),
     email: input.email.trim(), phone: input.phone.trim(),
-  }).select('id,first_name,last_name,email,phone,created_at,created_by').single()
+  }).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id').single()
   if (error) throw error
   return contactFromRow(data as ContactRow)
 }
@@ -110,4 +110,61 @@ export async function saveContactFieldValue(
         field_id: fieldId, value,
       })
   if (error) throw error
+}
+
+type ProfileRow = { id: string; first_name: string; last_name: string; job_title: string; role: string; email: string | null }
+
+/** Usuarios activos de la empresa, para asignar propietarios. */
+export async function loadOrganizationUsers(organizationId: string): Promise<User[]> {
+  void organizationId // la función ya limita a la empresa del usuario
+  const { data, error } = await supabase.rpc('organization_members')
+  if (error) throw error
+  return (data as ProfileRow[]).map((row) => ({
+    id: row.id,
+    name: `${row.first_name} ${row.last_name}`,
+    initials: `${row.first_name[0] ?? ''}${row.last_name[0] ?? ''}`.toUpperCase(),
+    email: row.email ?? '',
+    jobTitle: row.job_title,
+    role: row.role === 'superadmin' ? 'admin' : (row.role as User['role']),
+    active: true,
+  }))
+}
+
+export async function updateContactOwner(contactId: string, ownerId: string) {
+  const { data, error } = await supabase.from('contacts').update({ owner_id: ownerId })
+    .eq('id', contactId).select('id').single()
+  if (error || !data) throw error ?? new Error('No se pudo cambiar el propietario')
+}
+
+export type ContactImportRow = {
+  firstName: string; lastName: string; email: string; phone: string
+  /** Valores por id de campo personalizado. */
+  values: Record<string, string>
+}
+
+/** Inserta contactos y sus valores en lotes; devuelve los contactos creados en el orden recibido. */
+export async function importContacts(organizationId: string, userId: string, rows: ContactImportRow[], onProgress?: (done: number) => void) {
+  const created: Contact[] = []
+  const CHUNK = 200
+  for (let start = 0; start < rows.length; start += CHUNK) {
+    const chunk = rows.slice(start, start + CHUNK)
+    const { data, error } = await supabase.from('contacts').insert(chunk.map((row) => ({
+      organization_id: organizationId, created_by: userId,
+      first_name: row.firstName.trim(), last_name: row.lastName.trim(),
+      email: row.email.trim(), phone: row.phone.trim(),
+    }))).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id')
+    if (error) throw error
+    // PostgREST devuelve las filas en el orden de inserción.
+    const contacts = (data as ContactRow[]).map(contactFromRow)
+    const values = contacts.flatMap((contact, index) => Object.entries(chunk[index].values)
+      .filter(([, value]) => value !== '')
+      .map(([fieldId, value]) => ({ organization_id: organizationId, created_by: userId, contact_id: contact.id, field_id: fieldId, value })))
+    if (values.length) {
+      const { error: valuesError } = await supabase.from('contact_custom_values').insert(values)
+      if (valuesError) throw valuesError
+    }
+    created.push(...contacts)
+    onProgress?.(created.length)
+  }
+  return created
 }

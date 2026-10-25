@@ -61,6 +61,7 @@ function Quotes() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          type="search"
           placeholder="Buscar por título o número"
           className="w-60"
         />

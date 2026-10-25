@@ -12,6 +12,8 @@
   --color-navy-300: #7fa0b9;
 
   --color-canvas: #f5f8fa; /* app background */
+  --color-chrome: #333333; /* barra lateral y encabezado */
+  --color-chrome-dark: #4a4a4a;
   --color-border: #cbd6e2;
   --color-border-light: #dfe3eb;
 
@@ -30,6 +32,13 @@
 }
 
 body {
-  background-color: var(--color-canvas);
+  background-color: #ffffff;
   color: var(--color-navy-700);
+}
+
+/* Marcador del editor de texto enriquecido cuando está vacío. */
+.rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-navy-300);
+  pointer-events: none;
 }

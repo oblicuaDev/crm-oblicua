@@ -210,6 +210,7 @@ a una empresa. No existe aún flujo para agregar usuarios a una existente.
 | `first_name`, `last_name` | `text` obligatorios, 1–80 caracteres | Nombre y apellido |
 | `email` | `text` obligatorio, patrón básico de correo | Correo |
 | `phone` | `text` obligatorio, 3–40 caracteres | Teléfono |
+| `owner_id` | `uuid` obligatorio → `profiles(organization_id, id)` | Propietario; editable |
 | `created_at`, `updated_at` | `timestamptz` obligatorios | Auditoría |
 | `created_by` | `uuid` obligatorio → `auth.users.id` | Creador |
 | `deleted_at`, `deleted_by` | `timestamptz` y `uuid` → `auth.users.id`, juntos o nulos | Borrado lógico |
@@ -295,6 +296,9 @@ Las migraciones vigentes, en orden, son:
 3. `20261025001101_contact_module.sql`: contactos, campos, valores y RLS.
 4. `20261025001643_archived_custom_field_access.sql`: lectura de campos
    archivados por `superadmin`.
+5. `20261025120000_contact_owner.sql`: `contacts.owner_id` (propietario,
+   FK compuesta a `profiles` de la misma empresa, por defecto el creador y
+   obligatorio como creador al insertar) y lectura de perfiles de la empresa.
 
 El frontend toma `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` de `.env.local` al
 compilar. Vite expone **solo esas dos variables públicas** mediante una lista
@@ -309,6 +313,7 @@ npm run test:auth
 npm run supabase:check
 DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/account_registration.sql
 DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_module.sql
+DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_owner.sql
 ```
 
 Las pruebas SQL se ejecutan en transacciones que revierten sus registros. La

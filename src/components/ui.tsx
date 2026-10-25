@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ActivityType } from '../types'
 
@@ -79,7 +80,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`rounded-md border font-medium transition-colors disabled:opacity-50 ${variants} ${sizes} ${props.className ?? ''}`}
+      className={`rounded-full border font-medium transition-colors disabled:opacity-50 ${variants} ${sizes} ${props.className ?? ''}`}
     >
       {children}
     </button>
@@ -165,14 +166,74 @@ export function Modal({
   )
 }
 
+const DRAWER_EXIT_MS = 200
+
+/** Panel lateral flotante a la derecha, para crear o previsualizar sin salir de la lista. */
+export function Drawer({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  open: boolean
+  title: ReactNode
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  // Se mantiene montado mientras dura la animación de salida.
+  const [mounted, setMounted] = useState(open)
+  const [shown, setShown] = useState(false)
+  if (open && !mounted) setMounted(true)
+  if (!open && shown) setShown(false)
+  useEffect(() => {
+    if (open) {
+      // Dos frames: el primero pinta el panel fuera de pantalla, el segundo lo desliza.
+      let inner = 0
+      const outer = requestAnimationFrame(() => { inner = requestAnimationFrame(() => setShown(true)) })
+      return () => { cancelAnimationFrame(outer); cancelAnimationFrame(inner) }
+    }
+    const timer = setTimeout(() => setMounted(false), DRAWER_EXIT_MS)
+    return () => clearTimeout(timer)
+  }, [open])
+
+  if (!mounted) return null
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex justify-end transition-colors motion-reduce:transition-none ${shown ? 'bg-navy-900/35 duration-300' : 'bg-navy-900/0 duration-200'}`}
+      onClick={onClose}
+    >
+      <aside
+        role="dialog"
+        aria-modal="true"
+        className={`w-full max-w-md h-full bg-white shadow-xl flex flex-col transition-transform motion-reduce:transition-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-border-light px-5 py-4">
+          <h2 className="font-semibold text-navy-700 min-w-0">{title}</h2>
+          <button onClick={onClose} aria-label="Cerrar" className="text-navy-500 hover:text-navy-700 text-xl leading-none">
+            ×
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        {footer && <div className="border-t border-border-light px-5 py-3">{footer}</div>}
+      </aside>
+    </div>
+  )
+}
+
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const custom = props.className ?? ''
   // Solo ocupa todo el ancho si quien lo usa no fijó uno propio (w-64, w-36…).
   const width = /\bw-/.test(custom) ? '' : 'w-full'
+  // Los buscadores van completamente redondeados.
+  const shape = props.type === 'search' ? 'rounded-full px-4' : 'rounded-md px-3'
   return (
     <input
       {...props}
-      className={`${width} bg-white border border-border-light rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-teal-500 ${custom}`}
+      className={`${width} ${shape} bg-white border border-border-light py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-teal-500 ${custom}`}
     />
   )
 }
@@ -188,4 +249,72 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 
 export function Label({ children }: { children: ReactNode }) {
   return <label className="block text-xs font-medium text-navy-500 mb-1">{children}</label>
+}
+
+/** Confirmación para acciones destructivas; reutilizable en cualquier objeto. */
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = 'Eliminar',
+  busy = false,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean
+  title: string
+  message: ReactNode
+  confirmLabel?: string
+  busy?: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  return (
+    <Modal open={open} title={title} onClose={busy ? () => undefined : onCancel}>
+      <div className="space-y-5">
+        <div className="text-sm text-navy-700">{message}</div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onCancel} disabled={busy}>Cancelar</Button>
+          <Button type="button" onClick={onConfirm} disabled={busy}
+            className="!bg-[#d93f3f] hover:!bg-[#c03535] !text-white !border-transparent">
+            {busy ? 'Eliminando…' : confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+export type SortDirection = 'asc' | 'desc'
+export type SortState<K extends string> = { key: K; direction: SortDirection }
+
+/** Encabezado de tabla que ordena por su columna; un segundo clic invierte el sentido. */
+export function SortableHeader<K extends string>({
+  label,
+  column,
+  sort,
+  onSort,
+  className = '',
+}: {
+  label: string
+  column: K
+  sort: SortState<K>
+  onSort: (next: SortState<K>) => void
+  className?: string
+}) {
+  const active = sort.key === column
+  return (
+    <th scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium ${className}`}>
+      <button
+        type="button"
+        onClick={() => onSort({ key: column, direction: active && sort.direction === 'asc' ? 'desc' : 'asc' })}
+        className={`group inline-flex items-center gap-1 hover:text-navy-700 ${active ? 'text-navy-700' : ''}`}
+      >
+        {label}
+        <span aria-hidden="true" className={`text-xs ${active ? '' : 'opacity-0 group-hover:opacity-40'}`}>
+          {active && sort.direction === 'desc' ? '↓' : '↑'}
+        </span>
+      </button>
+    </th>
+  )
 }

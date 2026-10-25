@@ -1,10 +1,18 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
-import { Button, Input, Modal, Select, Textarea } from './ui'
+import { useToast } from '../context/ToastContext'
+import { Button, Drawer, Input, Select, Textarea } from './ui'
 
-export default function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function NewContactDrawer({
+  open,
+  onClose,
+}: {
+  open: boolean
+  onClose: () => void
+}) {
   const navigate = useNavigate()
+  const toast = useToast()
   const { addContact, fieldsFor, setCustomValue } = useCrm()
   const fields = fieldsFor('contact')
   const [firstName, setFirstName] = useState('')
@@ -45,7 +53,10 @@ export default function NewContactModal({ open, onClose }: { open: boolean; onCl
       setValues({})
       setCreatedId(null)
       onClose()
-      navigate(`/contacts/${id}`)
+      toast.success('Contacto creado', {
+        description: `${firstName.trim()} ${lastName.trim()}`,
+        action: { label: 'Ver registro completo', to: `/contacts/${id}` },
+      })
     } catch {
       setError(id
         ? 'El contacto se creó, pero no se guardaron todos los campos. Puedes reintentar o abrir su ficha.'
@@ -54,18 +65,25 @@ export default function NewContactModal({ open, onClose }: { open: boolean; onCl
   }
 
   return (
-    <Modal open={open} title="Crear contacto" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-medium text-navy-500">Nombre
-            <Input className="mt-1" required maxLength={80} value={firstName} disabled={Boolean(createdId) || busy} onChange={(e) => setFirstName(e.target.value)} />
-          </label>
-          <label className="text-xs font-medium text-navy-500">Apellido
-            <Input className="mt-1" required maxLength={80} value={lastName} disabled={Boolean(createdId) || busy} onChange={(e) => setLastName(e.target.value)} />
-          </label>
-        </div>
+    <Drawer
+      open={open}
+      title="Crear contacto"
+      onClose={onClose}
+      footer={<div className="flex justify-end gap-2">
+        {createdId && <Button type="button" onClick={() => navigate(`/contacts/${createdId}`)}>Abrir ficha</Button>}
+        <Button type="button" onClick={onClose}>Cancelar</Button>
+        <Button type="submit" form="new-contact-form" variant="primary" disabled={busy}>{busy ? 'Guardando…' : createdId ? 'Reintentar guardado' : 'Crear contacto'}</Button>
+      </div>}
+    >
+      <form id="new-contact-form" onSubmit={submit} className="space-y-4">
         <label className="block text-xs font-medium text-navy-500">Correo electrónico
-          <Input className="mt-1" type="email" required maxLength={254} value={email} disabled={Boolean(createdId) || busy} onChange={(e) => setEmail(e.target.value)} />
+          <Input className="mt-1" type="email" required autoFocus maxLength={254} value={email} disabled={Boolean(createdId) || busy} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="block text-xs font-medium text-navy-500">Nombre
+          <Input className="mt-1" required maxLength={80} value={firstName} disabled={Boolean(createdId) || busy} onChange={(e) => setFirstName(e.target.value)} />
+        </label>
+        <label className="block text-xs font-medium text-navy-500">Apellido
+          <Input className="mt-1" required maxLength={80} value={lastName} disabled={Boolean(createdId) || busy} onChange={(e) => setLastName(e.target.value)} />
         </label>
         <label className="block text-xs font-medium text-navy-500">Número telefónico
           <Input className="mt-1" type="tel" required minLength={3} maxLength={40} value={phone} disabled={Boolean(createdId) || busy} onChange={(e) => setPhone(e.target.value)} />
@@ -82,12 +100,7 @@ export default function NewContactModal({ open, onClose }: { open: boolean; onCl
           </label>)}
         </div>}
         {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
-        <div className="flex justify-end gap-2">
-          {createdId && <Button type="button" onClick={() => navigate(`/contacts/${createdId}`)}>Abrir ficha</Button>}
-          <Button type="button" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Guardando…' : createdId ? 'Reintentar guardado' : 'Crear contacto'}</Button>
-        </div>
       </form>
-    </Modal>
+    </Drawer>
   )
 }

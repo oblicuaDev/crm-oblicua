@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Button, Input, Label, Modal, Select, Textarea } from './ui'
 import { DEAL_STAGES, type DealStage, type ObjectType } from '../types'
-import NewContactModal from './NewContactModal'
+import NewContactDrawer from './NewContactDrawer'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -26,7 +26,7 @@ export default function QuickCreate() {
         <button
           onClick={() => setMenuOpen((v) => !v)}
           title="Crear registro"
-          className="w-9 h-9 rounded-md border border-border-light bg-white text-navy-700 hover:bg-canvas flex items-center justify-center"
+          className="w-9 h-9 rounded-full border border-white/50 bg-transparent text-white hover:bg-chrome-dark flex items-center justify-center"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
             <path d="M12 5v14M5 12h14" strokeLinecap="round" />
@@ -58,7 +58,7 @@ export default function QuickCreate() {
         )}
       </div>
 
-      {creating === 'contact' && <NewContactModal open onClose={() => setCreating(null)} />}
+      {creating === 'contact' && <NewContactDrawer open onClose={() => setCreating(null)} />}
       {creating === 'company' && <CompanyForm onClose={() => setCreating(null)} />}
       {creating === 'deal' && <DealForm onClose={() => setCreating(null)} />}
       {creating === 'task' && <TaskForm onClose={() => setCreating(null)} />}

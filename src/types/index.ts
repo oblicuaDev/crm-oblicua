@@ -103,6 +103,8 @@ export type Activity = {
   durationMin?: number
   subject?: string
   direction?: 'entrante' | 'saliente'
+  /** El cuerpo es HTML saneado (texto enriquecido). */
+  html?: boolean
 }
 
 export type QuoteStatus = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Vencida'

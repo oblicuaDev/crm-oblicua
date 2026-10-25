@@ -85,6 +85,7 @@ function Tasks() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          type="search"
           placeholder="Buscar tareas"
           className="w-56"
         />

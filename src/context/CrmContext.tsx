@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { useAuth } from './AuthContext'
-import { archiveContactField, createContact, createContactField, loadContactModule, saveContactFieldValue } from '../lib/contactRepository'
+import { archiveActivity, createNote, loadActivities } from '../lib/activityRepository'
+import { archiveContactField, createContact, createContactField, loadContactModule, loadOrganizationUsers, saveContactFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
   Activity,
   Comment,
@@ -42,12 +43,16 @@ type CrmState = {
   logout: () => Promise<void>
   /* mutations */
   addActivity: (a: Omit<Activity, 'id' | 'createdAt'>) => void
+  addNote: (contactId: string, bodyHtml: string) => Promise<void>
+  deleteActivity: (activityId: string) => Promise<void>
   addComment: (activityId: string, body: string) => void
   updateComment: (id: string, body: string) => void
   deleteComment: (id: string) => void
   commentsFor: (activityId: string) => Comment[]
   addTask: (t: Omit<Task, 'id' | 'createdAt'>) => void
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
+  setContactOwner: (contactId: string, ownerId: string) => Promise<void>
+  importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
   addCompany: (c: Omit<Company, 'id' | 'createdAt'>) => string
   addDeal: (d: Omit<Deal, 'id' | 'createdAt'>) => string
   search: (query: string) => SearchResult[]
@@ -111,6 +116,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setCustomFields(fields)
       setCustomValues(values)
       setContactError('')
+      void loadActivities(organization.id).then((loaded) => { if (!cancelled) setActivities(loaded) }).catch(() => undefined)
+      void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     }).catch(() => {
       if (!cancelled) setContactError('No se pudieron cargar los contactos. Revisa la conexión con Supabase.')
     }).finally(() => { if (!cancelled) setContactLoading(false) })
@@ -122,6 +129,17 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       ...prev,
     ])
   }, [])
+
+  const addNote = useCallback(async (contactId: string, bodyHtml: string) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const note = await createNote(organization.id, currentUserId, contactId, bodyHtml)
+    setActivities((prev) => [note, ...prev])
+  }, [organization, currentUserId])
+
+  const deleteActivity = useCallback(async (activityId: string) => {
+    await archiveActivity(activityId, currentUserId)
+    setActivities((prev) => prev.filter((a) => a.id !== activityId))
+  }, [currentUserId])
 
   const addComment = useCallback(
     (activityId: string, body: string) => {
@@ -187,6 +205,37 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     setContacts((prev) => [created, ...prev])
     return created.id
   }, [organization, currentUserId])
+
+  const setContactOwner = useCallback(async (contactId: string, ownerId: string) => {
+    const previous = contacts.find((c) => c.id === contactId)?.ownerId
+    setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ownerId } : c)))
+    try {
+      await updateContactOwner(contactId, ownerId)
+    } catch (cause) {
+      if (previous) setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ownerId: previous } : c)))
+      throw cause
+    }
+  }, [contacts])
+
+  const importContacts = useCallback(async (rows: ContactImportRow[], onProgress?: (done: number) => void) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await importContactRows(organization.id, currentUserId, rows, onProgress)
+    const keyById = new Map(customFields.filter((f) => f.objectType === 'contact').map((f) => [f.id, f.key]))
+    setContacts((prev) => [...created, ...prev])
+    setCustomValues((prev) => {
+      const next = { ...prev }
+      created.forEach((contact, index) => {
+        const record: Record<string, string> = {}
+        for (const [fieldId, value] of Object.entries(rows[index].values)) {
+          const key = keyById.get(fieldId)
+          if (key && value !== '') record[key] = value
+        }
+        next[`contact:${contact.id}`] = record
+      })
+      return next
+    })
+    return created.length
+  }, [organization, currentUserId, customFields])
 
   const addCompany = useCallback((c: Omit<Company, 'id' | 'createdAt'>) => {
     const id = `co${Date.now()}`
@@ -390,8 +439,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       currentUser,
       logout,
       addActivity,
+      addNote,
+      deleteActivity,
       addTask,
       addContact,
+      setContactOwner,
+      importContacts,
       addCompany,
       addDeal,
       search,
@@ -412,8 +465,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       users, contacts, contactLoading, contactError, companies, deals, activities, tasks, customFields, customValues,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
-      rolePermissions, currentUser, logout, addActivity, addTask,
-      addContact, addCompany, addDeal, search,
+      rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,
+      addContact, setContactOwner, importContacts, addCompany, addDeal, search,
       updateTask, moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
       deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,
     ],

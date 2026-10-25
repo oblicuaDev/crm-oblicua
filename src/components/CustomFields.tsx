@@ -29,10 +29,10 @@ function EditableField({ field, stored, save }: { field: CustomField; stored: st
   </div>
 }
 
-export default function CustomFields({ objectType, objectId }: { objectType: ObjectType; objectId: string }) {
+export default function CustomFields({ objectType, objectId, hideEmpty = false }: { objectType: ObjectType; objectId: string; hideEmpty?: boolean }) {
   const { fieldsFor, valuesFor, setCustomValue } = useCrm()
   const fields = fieldsFor(objectType)
   const values = valuesFor(objectType, objectId)
-  if (fields.length === 0) return <p className="text-xs text-navy-500">No hay campos personalizados. <Link to="/settings/fields" className="text-teal-500">Crear uno</Link></p>
+  if (fields.length === 0) return hideEmpty ? null : <p className="text-xs text-navy-500">No hay campos personalizados. <Link to="/settings/fields" className="text-teal-500">Crear uno</Link></p>
   return <div className="space-y-3">{fields.map((field) => <EditableField key={field.id} field={field} stored={values[field.key] ?? ''} save={(value) => setCustomValue(objectType, objectId, field.key, value)} />)}</div>
 }
