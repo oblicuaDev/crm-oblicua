@@ -28,7 +28,7 @@ function activityFromRow(row: ActivityRow): Activity {
 /**
  * Una página de la cronología de un registro, de la más reciente a la más
  * antigua: sus actividades, las asociaciones donde es el «otro lado» y, para
- * un contacto, las reuniones y llamadas en las que participó.
+ * un contacto, las reuniones, llamadas y mensajes de WhatsApp en los que participó.
  * Pide una fila de más para saber si quedan otras por cargar.
  */
 export async function loadTimelinePage(objectType: ActivityTarget['objectType'], objectId: string, offset: number, pageSize: number) {
@@ -37,7 +37,7 @@ export async function loadTimelinePage(objectType: ActivityTarget['objectType'],
     .or([
       `${objectType}_id.eq.${objectId}`,
       `and(activity_type.eq.association,related_type.eq.${objectType},related_id.eq.${objectId})`,
-      ...(objectType === 'contact' ? [`and(activity_type.in.(meeting,call),participant_contact_ids.cs.{${objectId}})`] : []),
+      ...(objectType === 'contact' ? [`and(activity_type.in.(meeting,call,whatsapp),participant_contact_ids.cs.{${objectId}})`] : []),
     ].join(','))
     .order('created_at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + pageSize)
@@ -75,11 +75,12 @@ export async function createMeeting(organizationId: string, userId: string, targ
   return activityFromRow(data as ActivityRow)
 }
 
-export type CallInput = { contactId: string; direction: 'inbound' | 'outbound'; occurredAt: string }
+/** Llamada o mensaje de WhatsApp: los mismos campos, distinto tipo de actividad. */
+export type CallInput = { channel: 'call' | 'whatsapp'; contactId: string; direction: 'inbound' | 'outbound'; occurredAt: string }
 
 export async function createCall(organizationId: string, userId: string, target: ActivityTarget, call: CallInput, bodyHtml: string) {
   const { data, error } = await supabase.from('activities').insert({
-    organization_id: organizationId, created_by: userId, activity_type: 'call',
+    organization_id: organizationId, created_by: userId, activity_type: call.channel,
     [`${target.objectType}_id`]: target.id, body_html: bodyHtml,
     call_direction: call.direction, occurred_at: call.occurredAt, participant_contact_ids: [call.contactId],
   }).select(COLUMNS).single()

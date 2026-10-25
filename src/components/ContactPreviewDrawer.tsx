@@ -13,7 +13,7 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
   if (contactId && contactId !== lastId) setLastId(contactId)
   const contact = useRecord('contact', (contactId ?? lastId) ?? undefined).record
 
-  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
 
   return (<>
     <Drawer
@@ -32,7 +32,7 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
             <a href={`mailto:${contact.email}`} className="block text-sm text-link-500 truncate">{contact.email}</a>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de este contacto</p>
           <Field label="Correo electrónico" value={contact.email} />

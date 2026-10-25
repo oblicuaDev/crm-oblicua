@@ -1,6 +1,6 @@
 # Estado actual del CRM
 
-**Corte: 25 de octubre de 2026 · rama `Adjuntos`.** Este documento resume qué
+**Corte: 25 de octubre de 2026 · rama `main`.** Este documento resume qué
 está construido, cómo funciona, el esquema de datos y las reglas de trabajo del
 proyecto. Los archivos de `supabase/migrations/` son la fuente de verdad del
 esquema; `supabase/tests/` contiene las pruebas que lo verifican.
@@ -42,8 +42,21 @@ propia lógica de negocio. Por eso:
   cliente consulta con la clave pública y **la RLS es la autorización efectiva**.
 - `AuthContext`: sesión, perfil y empresa usuaria. `AccountGate` exige sesión,
   perfil activo y cuenta activa para las rutas privadas.
-- `CrmContext`: carga las listas de contactos, empresas y negocios, pipelines y
-  campos personalizados, y expone las mutaciones.
+- `CrmContext`: al entrar carga **solo la configuración** de la cuenta
+  (campos personalizados, pipelines y etapas, usuarios) y expone las mutaciones.
+  Los registros **no** se cargan de una vez: el contexto guarda una **caché** de
+  los registros ya consultados (`recordOf`, `fetchRecords`, `requestRecords`,
+  `isMissing`). Los pedidos por id de varios componentes en el mismo instante se
+  agrupan en una sola consulta por tipo. `listVersion(tipo)` cambia al crear,
+  importar o editar registros, y las listas de ese tipo se vuelven a consultar.
+- **Listas del lado del servidor:** las vistas de lista, el tablero, el panel de
+  inicio, los buscadores y los selectores consultan la base por página
+  (`lib/recordQueries.ts` → funciones `list_records` y `deal_stage_summary`). La
+  búsqueda (sin tildes ni mayúsculas), los filtros, el orden y los totales se
+  resuelven en Postgres; el navegador solo recibe la página visible (50 en
+  listas, 20 por columna en el tablero). Hooks: `useRecordList`,
+  `useRecordsById`, `useRecord`, `useRecordSearch`, `useGlobalSearch`,
+  `useDealStageSummary`, `useCompanyByDomain`.
 - **Carga por registro (`hooks/useRecordData.ts`):** la cronología, las
   asociaciones y los adjuntos **no** se cargan para toda la cuenta; se consultan
   al abrir una ficha, filtrados por ese registro. La cronología trae 20
@@ -62,12 +75,13 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 
 | Pieza | Archivo | Qué hace |
 | --- | --- | --- |
-| Lista | `components/list/RecordListPage.tsx` | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas, paginación de 50, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) |
-| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador y acciones), `AssociationCard` |
+| Lista | `components/list/RecordListPage.tsx` | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
+| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
+| Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp); `ENABLED_ACTIONS` dice cuáles están activas |
 | Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
 | Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo |
-| Notas | `components/NoteComposer.tsx` | Ventana flotante arrastrable, texto enriquecido saneado (`lib/richText.ts`) |
-| Importación | `components/ImportRecordsModal.tsx` + `lib/recordExcel.ts` | Plantilla y lectura de Excel **en el navegador** (el archivo no se sube) |
+| Notas y actividades | `components/NoteComposer.tsx` | Ventana flotante arrastrable con `kind`: `note`, `meeting`, `call` o `whatsapp`; texto enriquecido saneado (`lib/richText.ts`) y adjuntos |
+| Importación | `components/ImportRecordsModal.tsx` + `lib/recordExcel.ts` | Plantilla y lectura de Excel **en el navegador** (el archivo no se sube). Columnas opcionales, listas desplegables y una validación asíncrona contra la base (`resolve`); sirve también para la cronología (`lib/timelineImport.ts`) |
 | UI base | `components/ui.tsx` | `Drawer` animado, `Modal`, `ConfirmDialog`, `SortableHeader`, `MoneyInput`, botones e inputs |
 
 ---
@@ -80,12 +94,33 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Contactos | Funcional | `contacts`, `contact_custom_values` |
 | Empresas | Funcional | `companies`, `company_custom_values`, `contact_companies` |
 | Negocios y pipelines | Funcional | `deals`, `deal_custom_values`, `pipelines`, `pipeline_stages`, `deal_contacts`, `deal_companies` |
-| Notas (cronología) | Funcional | `attachments` | `contact_id` / `company_id` / `deal_id`, `activity_id`, `storage_path`, `file_name`, `mime_type`, `size_bytes` | Un registro destino; extensión permitida y ≤ 20 MB; ruta dentro de la carpeta de la cuenta; si viene de una nota, mismo registro que la nota |
-| `activities` |
+| Cronología: notas, reuniones, llamadas, WhatsApp, importación | Funcional | `activities`, `attachments` |
+| Archivos adjuntos | Funcional | `attachments`, Storage `record-attachments` |
 | Campos personalizados | Funcional (contactos, empresas, negocios) | `custom_fields` |
-| Dashboard | Parcial: contactos y negocios reales; tareas y cotizaciones de prototipo | Mixto |
+| Dashboard | Parcial: contactos y negocios reales (conteos y sumas en la base); tareas y cotizaciones de prototipo | Mixto |
 | Tareas, cotizaciones, productos, comentarios | Prototipo en memoria | Se pierden al recargar |
 | Equipo y matriz de permisos | Vista inicial | Perfil real; matriz en memoria (no autoriza nada) |
+
+### Identidad visual
+
+Paleta **plana** alineada con oblicua.co, definida como tokens en el `@theme` de
+`src/index.css` (no se usan colores sueltos en los componentes):
+
+| Token | Uso | Color |
+| --- | --- | --- |
+| `chrome` / `navy-*` | Barra lateral y superior, textos | `#111114` y grises |
+| `brand-*` | Violeta de marca; `brand-900` es el fondo del inicio de sesión | `#4824e4`, `#1a0b4f` |
+| `link-*` | Enlaces y focos | `#1e69f8` |
+| `accent-*` | Pestaña activa | `#b41af0` |
+| `success-*` | **Botones principales** (Agregar, Guardar, Crear…) y éxito | `#12b76a` |
+| `danger-*` | Errores y acciones de borrar | `#e5484d` |
+| `tan-*` | Avisos | ámbar |
+
+Tipografía Montserrat (títulos serif: Merriweather). Sin sombras salvo paneles
+flotantes. El logo es el isotipo `public/oblicua-isotipo.png`, sin marco, en la
+barra lateral y en las pantallas de acceso; `.brand-mark` (degradado) solo
+queda en la vista de cotización. El enlace «Crear cuenta» está **oculto** en el
+inicio de sesión por ahora (la ruta `/register` sigue disponible).
 
 ### Registro y acceso (`/register`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
 
@@ -124,6 +159,12 @@ alta pública abre una cuenta nueva: aún no hay invitaciones a una existente.
 - Vista **Panel** (tablero por etapas del pipeline elegido, con arrastrar y
   soltar) y vista **Lista** (tabla común, filtrable por pipeline). La vista
   elegida se recuerda en el navegador.
+- En el tablero, cada columna muestra la cantidad, la **cantidad total** y la
+  **cantidad promedio** de la etapa, calculadas en la base sobre todos sus
+  negocios (`deal_stage_summary`), y carga **20 tarjetas** con «Ver más». Clic en
+  la tarjeta abre la vista previa; clic en el título, la ficha. Las tarjetas
+  muestran los contactos y empresas asociados bajo una línea divisoria y, al
+  pie, las acciones rápidas (nota, llamada, reunión, WhatsApp) con tooltip.
 - Configuración → Pipelines: explica qué es un pipeline; crear (con 6 etapas
   sugeridas), renombrar, reordenar etapas, marcar cada etapa como *en curso*,
   *cierre ganado* o *cierre perdido*, agregar y eliminar. No se puede eliminar
@@ -183,13 +224,41 @@ asociados al mismo registro, así que se abren desde la nota (chips en la
 cronología) o desde la caja de adjuntos, donde se marcan «desde una nota». Un
 trigger exige que el adjunto y la nota pertenezcan al mismo registro.
 
-### Actividades y notas
+### Actividades (cronología)
 
-Notas con autor (`created_by`), texto enriquecido saneado con lista blanca
-(negrita, cursiva, subrayado, enlaces http/https/mailto), plegables, con
-buscador y eliminación lógica solo por su autor. Una nota pertenece a **un**
-registro: contacto, empresa o negocio. Los demás tipos de actividad (llamada,
-reunión, correo, WhatsApp, tarea) están en la interfaz pero deshabilitados.
+Todas las actividades tienen autor (`created_by`), pertenecen a **un** registro
+(contacto, empresa o negocio: el «Para»), son plegables, se buscan en la
+cronología y solo su autor las elimina (borrado lógico). Se crean desde las
+acciones rápidas con la misma ventana flotante (`NoteComposer`), con texto
+enriquecido saneado (negrita, cursiva, subrayado, enlaces http/https/mailto) y
+adjuntos. La cronología carga de a 20 con «Ver más».
+
+| Tipo | Campos | Cómo se ve en la cronología |
+| --- | --- | --- |
+| **Nota** (`note`) | Texto (obligatorio) | «Nota de [autor]» |
+| **Reunión** (`meeting`) | Título y fecha y hora (obligatorios), **participantes** (contactos, opcional), notas opcionales | «Reunión de [autor]», título, 📅 fecha, participantes enlazados |
+| **Llamada** (`call`) | **Un contacto**, entrante o saliente (por defecto saliente), fecha y hora (por defecto la del sistema), notas opcionales | «📞 Llamada con [contacto]», sentido, fecha, «Registrada por …» |
+| **WhatsApp** (`whatsapp`) | Los mismos de la llamada | «💬 WhatsApp con [contacto]», sentido, fecha, «Registrado por …» |
+| Asociación / adjunto | Los crea la base | «Asoció…» / «Adjuntó…» |
+
+- Desde la ficha de un contacto, ese contacto ya viene como participante o
+  como contacto de la llamada (se puede quitar).
+- Los contactos de reuniones, llamadas y WhatsApp se guardan en
+  `participant_contact_ids` (misma fila, sin tabla aparte). La actividad
+  aparece **también en la cronología de cada uno** y cuenta como su última
+  actividad con la **fecha de la actividad** (`occurred_at`), no la del registro.
+- Correo, enviar correo y tarea siguen en la interfaz como «próximamente».
+
+**Importar cronología:** el menú «Acciones ▾» junto al título «Cronología»
+abre un modal para descargar la plantilla de Excel y subirla diligenciada. Una
+fila por actividad: tipo (Nota, Llamada, Reunión, WhatsApp), fecha y hora
+(`AAAA-MM-DD HH:MM` o `DD/MM/AAAA HH:MM`, hora local), título (reuniones),
+correo del contacto (llamada y WhatsApp: uno; reunión: varios separados por
+coma), entrante o saliente (vacío = saliente) y notas. El archivo se valida en
+el navegador; los correos se buscan en la base y deben ser contactos existentes.
+Las filas con error se listan y se omiten. Las actividades quedan en el
+registro desde el que se importa, a nombre de quien importa y con la fecha de
+su fila (`created_at`), para que la cronología quede en el orden real.
 
 ### Campos personalizados (Configuración → Campos)
 
@@ -204,10 +273,14 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 - Archivar/restaurar contactos, empresas y negocios desde la interfaz.
 - Tareas, cotizaciones, productos y comentarios persistentes.
 - Invitar usuarios a una cuenta existente; permisos por rol reales.
-- Paginación y filtros del lado del servidor para las **listas** de contactos,
-  empresas y negocios (hoy se cargan todos y se filtran en el navegador).
 - Buscador de la cronología del lado del servidor (hoy busca en las actividades
   ya cargadas).
+- Correo, enviar correo y tareas como actividades reales.
+- Tareas, cotizaciones y creación rápida usan selectores con los **primeros 200**
+  registros por nombre (prototipo); al hacerlos persistentes deben usar un
+  selector con búsqueda (`useRecordSearch`).
+- La importación de cronología compara correos en minúsculas: un contacto
+  guardado con mayúsculas puede no encontrarse.
 
 ---
 
@@ -258,13 +331,19 @@ erDiagram
 | `deal_contacts`, `deal_companies` | `deal_id` + `contact_id` / `company_id` | Par activo único |
 | `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
-| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id` | Exactamente un registro destino; `association`/`attachment` las crea la base; solo el autor edita o archiva notas |
+| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; solo el autor edita o archiva |
 
 Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
 `is_superadmin`, `is_free_email_domain`, `company_domain_from_email`, validadores
 de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
-`last_activity_at`) y `protect_pipeline_in_use`. Expuesta: `public.organization_members()`
-(miembros activos de la propia cuenta con su correo).
+`last_activity_at`, incluidas las actividades donde el contacto participa),
+`validate_participants`, `protect_pipeline_in_use`, `fold` (texto sin tildes) y
+`record_list_source`. Expuestas (seguridad del invocador, la RLS aplica):
+`public.organization_members()` (miembros activos de la propia cuenta con su
+correo), `public.list_records(...)` (página de ids ordenada + total, con
+búsqueda, propietario, fechas, pipeline, etapa y filtros de campos Y/O) y
+`public.deal_stage_summary(...)` (cantidad y valor por etapa con los mismos
+filtros).
 
 ### Seguridad (RLS)
 
@@ -299,6 +378,10 @@ de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
 18. `20261029100000_note_attachments.sql` — adjuntos de notas (`attachments.activity_id`).
 19. `20261030090000_association_activities.sql` — asociaciones y adjuntos como actividades.
 20. `20261030100000_single_association_activity.sql` — una sola actividad por asociación, visible en ambos registros.
+21. `20261031090000_server_side_lists.sql` — `list_records` y `deal_stage_summary` (listas, tablero y panel del lado del servidor).
+22. `20261101090000_meeting_activities.sql` — reuniones: título, fecha, participantes y última actividad de los participantes.
+23. `20261101100000_call_activities.sql` — llamadas: contacto, sentido y fecha.
+24. `20261101110000_whatsapp_activities.sql` — WhatsApp con los mismos campos de la llamada.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -309,7 +392,8 @@ los cambios van en una migración nueva.
 npm run build
 npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
-         contact_company_association last_activity deal_module associations attachments association_activities; do
+         contact_company_association last_activity deal_module associations attachments association_activities \
+         server_side_lists meeting_activities call_activities timeline_import; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

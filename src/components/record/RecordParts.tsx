@@ -10,6 +10,9 @@ import { AttachmentChip } from './RecordAttachments'
 import { ENABLED_ACTIONS, RECORD_ACTIONS } from './actions'
 import type { Attachment } from '../../lib/attachments'
 import { useRecordsById } from '../../hooks/useRecordData'
+import ImportRecordsModal from '../ImportRecordsModal'
+import { TIMELINE_IMPORT } from '../../lib/timelineImport'
+import type { ActivityTarget } from '../../lib/activityRepository'
 
 /**
  * Piezas compartidas de las fichas a tres columnas (contactos, empresas…):
@@ -73,9 +76,9 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
 const actions = RECORD_ACTIONS
 const VISIBLE_ACTIONS = 5
 
-export function RecordActions({ onNote, onCall, onMeeting }: { onNote: () => void; onCall: () => void; onMeeting: () => void }) {
+export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp }: { onNote: () => void; onCall: () => void; onMeeting: () => void; onWhatsapp: () => void }) {
   const [more, setMore] = useState(false)
-  const handlers: Record<string, () => void> = { note: onNote, call: onCall, meeting: onMeeting }
+  const handlers: Record<string, () => void> = { note: onNote, call: onCall, meeting: onMeeting, whatsapp: onWhatsapp }
   const visible = actions.slice(0, VISIBLE_ACTIONS)
   const extra = actions.slice(VISIBLE_ACTIONS)
   return <div className="flex items-start gap-0.5 -mx-2">
@@ -208,21 +211,43 @@ function MeetingDetails({ activity }: { activity: Activity }) {
   </div>
 }
 
-/** Encabezado de una llamada: «Llamada con» y el contacto, enlazado a su ficha. */
+/** Encabezado de una llamada o un WhatsApp: el canal con su ícono y el contacto. */
 function CallHeading({ activity }: { activity: Activity }) {
   const contact = useRecordsById('contact', activity.participantIds ?? []).records[0]
-  return <>Llamada con {contact ? `${contact.firstName} ${contact.lastName}` : 'contacto no disponible'}</>
+  return <>{activity.type === 'whatsapp' ? '💬 WhatsApp con' : '📞 Llamada con'} {contact ? `${contact.firstName} ${contact.lastName}` : 'contacto no disponible'}</>
 }
 
-/** Sentido, fecha y hora y autor de una llamada. */
+/** Sentido, fecha y hora y autor de una llamada o un WhatsApp. */
 function CallDetails({ activity, author }: { activity: Activity; author: string }) {
   const contact = useRecordsById('contact', activity.participantIds ?? []).records[0]
   return <p className="mb-2 text-xs text-navy-500">
     {activity.callDirection === 'inbound' ? '↙ Entrante' : '↗ Saliente'}
-    {activity.occurredAt && ` · 📞 ${formatDateTime(activity.occurredAt)}`}
+    {activity.occurredAt && ` · ${formatDateTime(activity.occurredAt)}`}
     {contact && <> · <Link to={`/contacts/${contact.id}`} className="text-link-600 hover:underline">Ver contacto</Link></>}
-    {` · Registrada por ${author}`}
+    {` · ${activity.type === 'whatsapp' ? 'Registrado' : 'Registrada'} por ${author}`}
   </p>
+}
+
+/** Desplegable «Acciones» de la cronología; por ahora, importar desde Excel. */
+function TimelineActions({ target }: { target: ActivityTarget }) {
+  const { importTimeline } = useCrm()
+  const [menu, setMenu] = useState(false)
+  const [importing, setImporting] = useState(false)
+  return <div className="ml-auto relative">
+    <button type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu}
+      className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
+    {menu && <>
+      <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
+      <div role="menu" className="absolute right-0 top-6 z-20 w-52 bg-white border border-border-light rounded-lg shadow-lg py-1">
+        <button role="menuitem" type="button" onClick={() => { setMenu(false); setImporting(true) }}
+          className="w-full text-left px-3 py-2 text-sm text-navy-700 hover:bg-canvas">Importar cronología</button>
+      </div>
+    </>}
+    <ImportRecordsModal open={importing} onClose={() => setImporting(false)} config={TIMELINE_IMPORT}
+      title="Importar cronología" noun={{ singular: 'actividad', created: 'creada', ready: 'lista' }}
+      intro="Una fila por nota, llamada, reunión o WhatsApp, con su fecha y hora. Las actividades quedan en este registro; los contactos se indican por correo y deben existir en el CRM."
+      onImport={(rows, onProgress) => importTimeline(target, rows, onProgress)} />
+  </div>
 }
 
 /** Cronología de notas y actividades de un registro (contacto o empresa). */
@@ -248,8 +273,10 @@ export function ActivityTimeline({ objectType, objectId, description }: {
     userById(activity.authorId)?.name ?? '',
   ].join(' ')).includes(q)) : all
   return <section className="min-h-[350px]">
-    <div className="border-b border-border-light pb-4 mb-4"><h2 className="text-lg font-semibold text-navy-700">Cronología</h2>
-      <p className="text-xs text-navy-500 mt-1">{description}</p></div>
+    <div className="border-b border-border-light pb-4 mb-4 flex items-start gap-3"><div>
+      <h2 className="text-lg font-semibold text-navy-700">Cronología</h2>
+      <p className="text-xs text-navy-500 mt-1">{description}</p>
+    </div><TimelineActions target={{ objectType, id: objectId }} /></div>
     {all.length > 0 && <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
       placeholder="Buscar actividades" aria-label="Buscar actividades" className="mb-3" />}
     {error && <p role="alert" className="mb-3 text-sm text-danger-500">{error}</p>}
@@ -260,14 +287,14 @@ export function ActivityTimeline({ objectType, objectId, description }: {
         <details open className="group rounded-lg border border-border-light">
           <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
             <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
-            <span className="text-sm font-semibold text-navy-700">{entry.type === 'call' ? <CallHeading activity={entry} /> : `${activityLabels[entry.type]} de ${userById(entry.authorId)?.name ?? 'usuario no disponible'}`}</span>
+            <span className="text-sm font-semibold text-navy-700">{entry.type === 'call' || entry.type === 'whatsapp' ? <CallHeading activity={entry} /> : `${activityLabels[entry.type]} de ${userById(entry.authorId)?.name ?? 'usuario no disponible'}`}</span>
             <time className="ml-auto text-xs text-navy-500">{formatDateTime(entry.createdAt)}</time>
           </summary>
           <div className="px-4 pb-4">
             {!isSystemActivity(entry) && <ActivityActions activity={entry} />}
             {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} attachments={attachments} /> : <>
             {entry.type === 'meeting' && <MeetingDetails activity={entry} />}
-            {entry.type === 'call' && <CallDetails activity={entry} author={userById(entry.authorId)?.name ?? 'usuario no disponible'} />}
+            {(entry.type === 'call' || entry.type === 'whatsapp') && <CallDetails activity={entry} author={userById(entry.authorId)?.name ?? 'usuario no disponible'} />}
             {entry.subject && <p className="text-sm font-medium text-navy-700 mb-1">{entry.subject}</p>}
             {entry.html
               ? <div className="text-sm text-navy-700 [&_a]:text-link-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />

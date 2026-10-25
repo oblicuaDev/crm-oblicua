@@ -17,7 +17,7 @@ export default function DealDetail() {
   const navigate = useNavigate()
   const { stageById, pipelineById, quotesForDeal } = useCrm()
   const { record: deal, loading: dealLoading } = useRecord('deal', id)
-  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   if (!deal && dealLoading) return <p className="p-6 text-sm text-navy-500">Cargando negocio…</p>
   if (!deal) return <div className="p-6 text-sm text-navy-500">{'Negocio no encontrado.'} <Link to="/deals" className="text-link-500">Volver a negocios</Link></div>
 
@@ -35,7 +35,7 @@ export default function DealDetail() {
             <p className="text-sm text-navy-700 mt-0.5">{cop.format(deal.amount)}</p>
             <p className="text-xs text-navy-500">{pipelineById(deal.pipelineId)?.name} · {stage?.name}</p>
           </div></div>
-          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
+          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
         </Card>
         <AboutCard>
           <DealFields deal={deal} />

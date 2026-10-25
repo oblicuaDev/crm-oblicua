@@ -21,13 +21,18 @@ function nowLocal() {
  * Arranca abajo a la derecha y se puede arrastrar por toda la interfaz desde su
  * barra de título. La reunión suma título, fecha y hora y los contactos que
  * participaron; la llamada, su contacto, si fue entrante o saliente y la fecha
- * y hora. En ambas las notas son opcionales.
+ * y hora (un mensaje de WhatsApp tiene los mismos campos). Las notas de estas
+ * actividades son opcionales.
  */
-export default function NoteComposer({ kind = 'note', target: initialTarget, onClose }: { kind?: 'note' | 'meeting' | 'call'; target?: ActivityTarget; onClose: () => void }) {
+export default function NoteComposer({ kind = 'note', target: initialTarget, onClose }: { kind?: 'note' | 'meeting' | 'call' | 'whatsapp'; target?: ActivityTarget; onClose: () => void }) {
   const { addNote, addMeeting, addCall } = useCrm()
   const meeting = kind === 'meeting'
-  const call = kind === 'call'
-  const name = meeting ? 'Reunión' : call ? 'Llamada' : 'Nota'
+  // Llamada y WhatsApp comparten campos; solo cambia el tipo y los textos.
+  const call = kind === 'call' || kind === 'whatsapp'
+  const whatsapp = kind === 'whatsapp'
+  const name = meeting ? 'Reunión' : whatsapp ? 'WhatsApp' : call ? 'Llamada' : 'Nota'
+  const callNoun = whatsapp ? 'el mensaje de WhatsApp' : 'la llamada'
+  const ofCall = whatsapp ? 'del mensaje de WhatsApp' : 'de la llamada'
   const [direction, setDirection] = useState<'inbound' | 'outbound'>('outbound')
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState(nowLocal)
@@ -140,12 +145,12 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       setBusy(true)
       try {
         const { failed } = await addCall({ objectType: target.objectType, id: target.id },
-          { contactId: participantIds[0], direction, occurredAt: new Date(when).toISOString() }, richTextPlain(html) ? html : '', files)
-        if (failed.length) toast.warning('Llamada registrada, pero algunos adjuntos no se subieron', { description: failed.join(', ') })
-        else toast.success('Llamada registrada', { description: `Con ${participants[0] ? `${participants[0].firstName} ${participants[0].lastName}` : 'el contacto'} · Para ${target.title}` })
+          { channel: whatsapp ? 'whatsapp' : 'call', contactId: participantIds[0], direction, occurredAt: new Date(when).toISOString() }, richTextPlain(html) ? html : '', files)
+        if (failed.length) toast.warning(`${whatsapp ? 'WhatsApp registrado' : 'Llamada registrada'}, pero algunos adjuntos no se subieron`, { description: failed.join(', ') })
+        else toast.success(whatsapp ? 'WhatsApp registrado' : 'Llamada registrada', { description: `Con ${participants[0] ? `${participants[0].firstName} ${participants[0].lastName}` : 'el contacto'} · Para ${target.title}` })
         onClose()
       } catch {
-        toast.error('No se pudo registrar la llamada', { description: 'Revisa la conexión e inténtalo de nuevo.' })
+        toast.error(`No se pudo registrar ${callNoun}`, { description: 'Revisa la conexión e inténtalo de nuevo.' })
         setBusy(false)
       }
       return
@@ -170,7 +175,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
     <div
       ref={windowRef}
       role="dialog"
-      aria-label={meeting ? 'Registrar reunión' : call ? 'Registrar llamada' : 'Crear nota'}
+      aria-label={meeting ? 'Registrar reunión' : whatsapp ? 'Registrar mensaje de WhatsApp' : call ? 'Registrar llamada' : 'Crear nota'}
       style={position ? { left: position.x, top: position.y } : { right: 24, bottom: 24 }}
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
@@ -217,9 +222,9 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           <span className="text-navy-500 shrink-0">Contacto:</span>
           {participants[0] ? <span className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
             {participants[0].firstName} {participants[0].lastName}
-            <button type="button" onClick={() => setParticipantIds([])} aria-label="Quitar contacto de la llamada" className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+            <button type="button" onClick={() => setParticipantIds([])} aria-label={`Quitar contacto ${ofCall}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
           </span> : <div className="relative flex-1 min-w-40">
-            <input value={participantQuery} onChange={(e) => setParticipantQuery(e.target.value)} autoFocus placeholder="Buscar contacto de la llamada…" aria-label="Buscar contacto de la llamada"
+            <input value={participantQuery} onChange={(e) => setParticipantQuery(e.target.value)} autoFocus placeholder={`Buscar contacto ${ofCall}…`} aria-label={`Buscar contacto ${ofCall}`}
               className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
             {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
               {participantSearch.records.map((c) => <li key={c.id}>
@@ -233,14 +238,14 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           </div>}
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
-          <div className="flex border border-border-light rounded-full overflow-hidden" role="radiogroup" aria-label="Sentido de la llamada">
+          <div className="flex border border-border-light rounded-full overflow-hidden" role="radiogroup" aria-label={`Sentido ${ofCall}`}>
             {([['outbound', 'Saliente'], ['inbound', 'Entrante']] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={direction === value}
               onClick={() => setDirection(value)}
               className={`px-3 py-1 text-sm ${direction === value ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>{text}</button>)}
           </div>
           <label className="flex items-center gap-2 text-navy-500">
             <span className="shrink-0">Fecha y hora:</span>
-            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required aria-label="Fecha y hora de la llamada"
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required aria-label={`Fecha y hora ${ofCall}`}
               className="rounded-full border border-border-light px-3 py-1 text-sm text-navy-700 focus:outline-none focus:border-link-500" />
           </label>
         </div>
@@ -282,8 +287,8 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        aria-label={meeting ? 'Notas de la reunión' : call ? 'Notas de la llamada' : 'Contenido de la nota'}
-        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? 'Notas de la llamada (opcional)…' : 'Escribe la nota…'}
+        aria-label={meeting ? 'Notas de la reunión' : call ? `Notas ${ofCall}` : 'Contenido de la nota'}
+        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? `Notas ${ofCall} (opcional)…` : 'Escribe la nota…'}
         onInput={() => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? '')))}
         onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }}
         className={`rich-editor ${meeting || call ? 'min-h-40' : 'min-h-56'} max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline`}
@@ -317,7 +322,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       </div>
 
       <div className="flex justify-end px-4 py-3 border-t border-border-light">
-        <Button variant="primary" disabled={!canSubmit} onClick={() => { void submit() }}>{busy ? (meeting || call ? 'Registrando…' : 'Creando…') : (meeting ? 'Registrar reunión' : call ? 'Registrar llamada' : 'Crear nota')}</Button>
+        <Button variant="primary" disabled={!canSubmit} onClick={() => { void submit() }}>{busy ? (meeting || call ? 'Registrando…' : 'Creando…') : (meeting ? 'Registrar reunión' : whatsapp ? 'Registrar WhatsApp' : call ? 'Registrar llamada' : 'Crear nota')}</Button>
       </div>
     </div>
   )

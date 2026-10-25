@@ -13,7 +13,7 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
   const [lastId, setLastId] = useState(dealId)
   if (dealId && dealId !== lastId) setLastId(dealId)
   const deal = useRecord('deal', (dealId ?? lastId) ?? undefined).record
-  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
 
   return (<>
     <Drawer open={Boolean(dealId && deal)} title="Vista previa" onClose={onClose}>
@@ -28,7 +28,7 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
             <p className="text-sm text-navy-700">{cop.format(deal.amount)}</p>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de este negocio</p>
           <DealFields deal={deal} />

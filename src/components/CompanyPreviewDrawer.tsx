@@ -14,7 +14,7 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
   if (companyId && companyId !== lastId) setLastId(companyId)
   const company = useRecord('company', (companyId ?? lastId) ?? undefined).record
 
-  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
 
   return (<>
     <Drawer
@@ -33,7 +33,7 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
             <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 truncate">{company.domain} ↗</a>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de esta empresa</p>
           <Field label="Dominio web" value={company.domain} />

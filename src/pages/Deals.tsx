@@ -102,8 +102,8 @@ function DealBoard({ stages, query, openPreview }: { stages: PipelineStage[]; qu
   const toast = useToast()
   const { summary } = useDealStageSummary(query)
   const [dragging, setDragging] = useState<string | null>(null)
-  // Negocio para el que se escribe una nota desde la tarjeta.
-  const [noteDealId, setNoteDealId] = useState<string | null>(null)
+  // Negocio y acción (nota, llamada o reunión) abiertos desde una tarjeta.
+  const [composer, setComposer] = useState<{ dealId: string; kind: 'note' | 'call' | 'meeting' | 'whatsapp' } | null>(null)
 
   async function drop(stageId: string) {
     const deal = dragging ? recordOf('deal', dragging) : undefined
@@ -121,13 +121,13 @@ function DealBoard({ stages, query, openPreview }: { stages: PipelineStage[]; qu
     <div className="flex gap-3 min-w-max items-start">
       {stages.map((stage) => <StageColumn key={stage.id} stage={stage} query={query} totals={summary.get(stage.id)}
         dragging={dragging} onDragStart={setDragging} onDrop={() => { void drop(stage.id) }}
-        openPreview={openPreview} onNote={setNoteDealId} />)}
+        openPreview={openPreview} onAction={(dealId, kind) => setComposer({ dealId, kind })} />)}
     </div>
-    {noteDealId && <NoteComposer key={noteDealId} target={{ objectType: 'deal', id: noteDealId }} onClose={() => setNoteDealId(null)} />}
+    {composer && <NoteComposer key={`${composer.kind}-${composer.dealId}`} kind={composer.kind} target={{ objectType: 'deal', id: composer.dealId }} onClose={() => setComposer(null)} />}
   </div>
 }
 
-function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, openPreview, onNote }: {
+function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, openPreview, onAction }: {
   stage: PipelineStage
   query: ListQuery
   totals?: { count: number; amount: number }
@@ -135,7 +135,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
   onDragStart: (id: string | null) => void
   onDrop: () => void
   openPreview: (id: string) => void
-  onNote: (id: string) => void
+  onAction: (id: string, kind: 'note' | 'call' | 'meeting' | 'whatsapp') => void
 }) {
   const { users, recordOf } = useCrm()
   const [pages, setPages] = useState(1)
@@ -171,7 +171,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
         <p className="text-xs text-navy-700 mt-1">{cop.format(deal.amount)}</p>
         <p className="text-xs text-navy-500 mt-1">{users.find((u) => u.id === deal.ownerId)?.name ?? '—'}</p>
         <DealCardAssociations dealId={deal.id} links={links} />
-        <DealCardActions dealName={deal.name} onNote={() => onNote(deal.id)} />
+        <DealCardActions dealName={deal.name} onAction={(kind) => onAction(deal.id, kind)} />
       </article>)}
       {list.total > stageDeals.length && <button type="button" onClick={() => setPages((n) => n + 1)} disabled={list.loading}
         className="w-full rounded-md py-1.5 text-xs font-medium text-link-600 hover:bg-white disabled:text-navy-300">
@@ -200,13 +200,13 @@ function DealCardAssociations({ dealId, links }: { dealId: string; links: Return
 }
 
 /** Acciones rápidas al pie de la tarjeta: solo el ícono, alineadas a la derecha. */
-function DealCardActions({ dealName, onNote }: { dealName: string; onNote: () => void }) {
+function DealCardActions({ dealName, onAction }: { dealName: string; onAction: (kind: 'note' | 'call' | 'meeting' | 'whatsapp') => void }) {
   return <div className="mt-2 flex items-center justify-end gap-0.5 -mr-1" onClick={(event) => event.stopPropagation()}>
     {RECORD_ACTIONS.slice(0, 5).map((action) => {
       const enabled = ENABLED_ACTIONS.has(action.key)
       return <Tooltip key={action.key} label={enabled ? action.title : `${action.title} · próximamente`}>
         <button type="button" disabled={!enabled} draggable={false}
-          onClick={enabled && action.key === 'note' ? onNote : undefined}
+          onClick={enabled ? () => onAction(action.key as 'note' | 'call' | 'meeting' | 'whatsapp') : undefined}
           aria-label={`${action.title} en ${dealName}`}
           className="w-6 h-6 rounded text-xs leading-none text-navy-500 transition-colors hover:bg-canvas hover:text-navy-700 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-navy-500">
           {action.icon}

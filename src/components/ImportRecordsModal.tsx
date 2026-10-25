@@ -8,10 +8,16 @@ import { Button, Modal } from './ui'
  * Importación desde Excel para cualquier tipo de objeto. El archivo se lee en
  * el navegador y nunca se sube al servidor: solo viajan los registros validados.
  */
-export default function ImportRecordsModal({ open, onClose, objectType, config, onImport, existing }: {
+export default function ImportRecordsModal({ open, onClose, objectType, config, onImport, existing, noun, title, intro }: {
   open: boolean
   onClose: () => void
-  objectType: 'contact' | 'company' | 'deal'
+  /** Tipo cuyos campos personalizados van en la plantilla; sin él, solo las columnas fijas. */
+  objectType?: 'contact' | 'company' | 'deal'
+  /** Textos en singular cuando no se importan registros (p. ej. actividades). */
+  noun?: { singular: string; created: string; ready: string }
+  title?: string
+  /** Descripción de la plantilla en lugar de la lista de columnas. */
+  intro?: string
   config: ImportConfig
   /** Guarda las filas válidas; devuelve cuántas se crearon. */
   onImport: (rows: ImportRow[], onProgress: (done: number) => void) => Promise<number>
@@ -20,11 +26,11 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
 }) {
   const { fieldsFor } = useCrm()
   const toast = useToast()
-  const fields = fieldsFor(objectType)
-  const singular = { contact: 'contacto', company: 'empresa', deal: 'negocio' }[objectType]
+  const fields = objectType ? fieldsFor(objectType) : []
+  const singular = noun?.singular ?? { contact: 'contacto', company: 'empresa', deal: 'negocio' }[objectType ?? 'contact']
   // Concordancia de género: «contacto creado» / «empresa creada».
-  const created = objectType === 'company' ? 'creada' : 'creado'
-  const ready = objectType === 'company' ? 'lista' : 'listo'
+  const created = noun?.created ?? (objectType === 'company' ? 'creada' : 'creado')
+  const ready = noun?.ready ?? (objectType === 'company' ? 'lista' : 'listo')
   const inputRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState<ParsedImport | null>(null)
@@ -89,12 +95,12 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
   const importing = stage === 'importing'
 
   return (
-    <Modal open={open} title={`Importar ${config.plural}`} onClose={close}>
+    <Modal open={open} title={title ?? `Importar ${config.plural}`} onClose={close}>
       <div className="space-y-5">
         <div className="rounded-lg bg-canvas border border-border-light p-4 text-sm">
           <p className="font-medium text-navy-700 mb-1">1. Descarga la plantilla</p>
           <p className="text-navy-500 mb-2">
-            Incluye las columnas fijas ({config.columns.map((column) => column.label.toLowerCase()).join(', ')}) y {fields.length ? `los ${fields.length} campos personalizados de ${config.plural}` : 'los campos personalizados que crees'}. Máximo {MAX_IMPORT_ROWS} {config.plural} por archivo.
+            {intro ?? <>Incluye las columnas fijas ({config.columns.map((column) => column.label.toLowerCase()).join(', ')}) y {fields.length ? `los ${fields.length} campos personalizados de ${config.plural}` : 'los campos personalizados que crees'}.</>} Máximo {MAX_IMPORT_ROWS} {config.plural} por archivo.
           </p>
           <button type="button" onClick={() => { void downloadTemplate(config, fields) }} className="text-link-600 font-medium hover:underline">
             Descargar plantilla de Excel

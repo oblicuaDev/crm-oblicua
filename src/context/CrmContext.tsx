@@ -11,6 +11,8 @@ import { archiveAttachment, uploadAttachment, type Attachment } from '../lib/att
 import { archiveLink, createLink, type AssociableType } from '../lib/associationRepository'
 import { createCompany, importCompanies as importCompanyRows, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
+import { importTimeline as importTimelineRows } from '../lib/timelineImport'
+import type { ImportRow } from '../lib/recordExcel'
 import { archiveCustomField, createContact, createCustomField, loadCustomFields, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
   Activity,
@@ -70,8 +72,10 @@ type CrmState = {
   addNote: (target: ActivityTarget, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
   /** Registra una reunión (título, fecha, participantes y notas opcionales) con sus adjuntos. */
   addMeeting: (target: ActivityTarget, meeting: MeetingInput, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
-  /** Registra una llamada (contacto, entrante o saliente, fecha y notas opcionales) con sus adjuntos. */
+  /** Registra una llamada o un mensaje de WhatsApp (contacto, entrante o saliente, fecha y notas opcionales) con sus adjuntos. */
   addCall: (target: ActivityTarget, call: CallInput, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
+  /** Importa filas de la plantilla de cronología al registro; devuelve cuántas actividades creó. */
+  importTimeline: (target: ActivityTarget, rows: ImportRow[], onProgress?: (done: number) => void) => Promise<number>
   deleteActivity: (activity: Activity) => Promise<void>
   addComment: (activityId: string, body: string) => void
   updateComment: (id: string, body: string) => void
@@ -338,6 +342,15 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const addCall = useCallback((target: ActivityTarget, call: CallInput, bodyHtml: string, files: File[] = []) =>
     addLoggedActivity(target, (organizationId) => createCall(organizationId, currentUserId, target, call, bodyHtml), files),
   [addLoggedActivity, currentUserId])
+
+  const importTimeline = useCallback(async (target: ActivityTarget, rows: ImportRow[], onProgress?: (done: number) => void) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const result = await importTimelineRows(organization.id, currentUserId, target, rows, onProgress)
+    const touched: [AssociableType, string][] = [[target.objectType, target.id], ...result.contacts.map((id): [AssociableType, string] => ['contact', id])]
+    bump(...touched)
+    await syncLastActivity(target.objectType, target.id).catch(() => undefined)
+    return result.count
+  }, [organization, currentUserId, bump, syncLastActivity])
 
   const deleteActivity = useCallback(async (activity: Activity) => {
     await archiveActivity(activity.id, currentUserId)
@@ -725,6 +738,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       addNote,
       addMeeting,
       addCall,
+      importTimeline,
       deleteActivity,
       addTask,
       addContact,
@@ -766,7 +780,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, tasks, customFields,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
-      rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, deleteActivity, addTask,
+      rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity, addTask,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,

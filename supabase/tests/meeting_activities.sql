@@ -49,7 +49,7 @@ begin
     select current_setting('qa.m_org')::uuid, 'note', id, array[id], 'x', current_setting('qa.m_a')::uuid from public.contacts where first_name = 'Ana';
     raise exception 'Una nota aceptó participantes';
   exception when raise_exception then
-    if sqlerrm <> 'Solo las reuniones y llamadas tienen participantes' then raise; end if;
+    if sqlerrm <> 'Solo las reuniones, llamadas y mensajes de WhatsApp tienen participantes' then raise; end if;
   end;
   -- Archivar la reunión recalcula la última actividad del participante.
   update public.activities set deleted_at = now(), deleted_by = current_setting('qa.m_a')::uuid where title = 'Kickoff';

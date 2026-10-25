@@ -115,7 +115,7 @@ export type Activity = {
   title?: string
   occurredAt?: string
   participantIds?: string[]
-  /** Llamadas: entrante o saliente (el contacto va en participantIds). */
+  /** Llamadas y WhatsApp: entrante o saliente (el contacto va en participantIds). */
   callDirection?: 'inbound' | 'outbound'
 }
 

@@ -37,6 +37,17 @@ begin
   end;
 end;
 $$;
+-- WhatsApp: mismos campos, otro tipo.
+insert into public.activities(organization_id, activity_type, company_id, call_direction, occurred_at, participant_contact_ids, body_html, created_by)
+select current_setting('qa.c_org')::uuid, 'whatsapp', co.id, 'outbound', '2026-11-01 10:00-05', array[c.id], '', current_setting('qa.c_a')::uuid
+from public.companies co, public.contacts c where co.name = 'Llamadas SA' and c.first_name = 'Otro';
+do $$
+begin
+  if (select last_activity_at from public.contacts where first_name = 'Otro') <> '2026-11-01 10:00-05'::timestamptz then
+    raise exception 'No se actualizó la última actividad del contacto del WhatsApp';
+  end if;
+end;
+$$;
 reset role;
-select 'PASS: llamadas con un contacto, sentido, fecha y última actividad' as result;
+select 'PASS: llamadas y WhatsApp con un contacto, sentido, fecha y última actividad' as result;
 rollback;
