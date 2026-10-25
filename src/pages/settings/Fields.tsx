@@ -11,8 +11,8 @@ const objectTabs: { value: ObjectType; label: string }[] = [
 
 /** Campos base del CRM. */
 const defaultFields: Record<ObjectType, string[]> = {
-  contact: ['Nombre', 'Apellido', 'Correo electrónico', 'Número telefónico'],
-  company: ['Nombre', 'Dominio', 'Industria', 'Teléfono', 'Ciudad', 'Empleados', 'Propietario', 'Etapa del ciclo de vida'],
+  contact: ['Correo electrónico', 'Nombre', 'Apellido', 'Número telefónico', 'Propietario', 'Fecha de última actividad'],
+  company: ['Dominio web de la empresa', 'Nombre de la empresa', 'Propietario', 'Fecha de última actividad'],
   deal: ['Nombre', 'Valor', 'Etapa', 'Fecha de cierre', 'Prioridad', 'Propietario', 'Empresa', 'Contactos'],
 }
 

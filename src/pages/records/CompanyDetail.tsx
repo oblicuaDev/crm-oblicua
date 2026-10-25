@@ -1,90 +1,50 @@
-import { useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
-import RecordLayout, { type Association } from '../../components/RecordLayout'
-import { Badge, Field, cop, formatDate } from '../../components/ui'
-import { quoteTotals } from '../../types'
+import CustomFields from '../../components/CustomFields'
+import NoteComposer from '../../components/NoteComposer'
+import RecordOwnerSelect from '../../components/RecordOwnerSelect'
+import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
+import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
+import { companyInitials } from '../../lib/initials'
 
-function CompanyDetail() {
+export default function CompanyDetail() {
   const { id = '' } = useParams()
-  const { companies, contacts, deals, tasks, quotes, userById } = useCrm()
-  const company = companies.find((c) => c.id === id)
+  const { companies, companyLoading, companyError, contactsForCompany } = useCrm()
+  const company = companies.find((item) => item.id === id)
+  const [noteOpen, setNoteOpen] = useState(false)
+  if (companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
+  if (!company) return <div className="p-6 text-sm text-navy-500">{companyError || 'Empresa no encontrada.'} <Link to="/companies" className="text-teal-500">Volver a empresas</Link></div>
 
-  if (!company) return <div className="p-6 text-navy-500">Empresa no encontrada.</div>
+  const relatedContacts: Related[] = contactsForCompany(company.id).map((contact) => ({
+    id: contact.id, title: `${contact.firstName} ${contact.lastName}`, subtitle: contact.email, to: `/contacts/${contact.id}`,
+  }))
 
-  const owner = userById(company.ownerId)
-
-  const relatedContacts: Association[] = contacts
-    .filter((c) => c.companyId === company.id)
-    .map((c) => ({
-      type: 'contact' as const,
-      id: c.id,
-      title: `${c.firstName} ${c.lastName}`,
-      subtitle: c.jobTitle,
-      to: `/contacts/${c.id}`,
-    }))
-
-  const relatedDeals: Association[] = deals
-    .filter((d) => d.companyId === company.id)
-    .map((d) => ({
-      type: 'deal' as const,
-      id: d.id,
-      title: d.name,
-      subtitle: `${cop.format(d.amount)} · ${d.stage}`,
-      to: `/deals/${d.id}`,
-    }))
-
-  const relatedQuotes: Association[] = quotes
-    .filter((q) => q.companyId === company.id)
-    .map((q) => ({
-      type: 'deal' as const,
-      id: q.id,
-      title: q.title,
-      subtitle: `${q.number} · ${cop.format(quoteTotals(q).total)} · ${q.status}`,
-      to: `/quotes/${q.id}`,
-    }))
-
-  const relatedTasks: Association[] = tasks
-    .filter((t) => t.objectType === 'company' && t.objectId === company.id)
-    .map((t) => ({
-      type: 'task' as const,
-      id: t.id,
-      title: t.title,
-      subtitle: `Vence ${formatDate(t.dueDate)} · ${t.status}`,
-      to: '/tasks',
-    }))
-
-  return (
-    <RecordLayout
-      objectType="company"
-      objectId={company.id}
-      title={company.name}
-      subtitle={company.domain}
-      initials={company.name.slice(0, 2).toUpperCase()}
-      backTo="/companies"
-      backLabel="Empresas"
-      fields={
-        <>
-          <Field label="Dominio" value={company.domain} />
-          <Field label="Industria" value={company.industry} />
-          <Field label="Teléfono" value={company.phone} />
-          <Field label="Ciudad" value={company.city} />
-          <Field label="Número de empleados" value={company.employees.toLocaleString('es-CO')} />
-          <Field label="Propietario de la empresa" value={owner?.name} />
-          <Field
-            label="Etapa del ciclo de vida"
-            value={<Badge tone="info">{company.lifecycleStage}</Badge>}
-          />
-          <Field label="Fecha de creación" value={formatDate(company.createdAt)} />
-        </>
-      }
-      associations={[
-        { heading: 'Contactos', items: relatedContacts },
-        { heading: 'Negocios', items: relatedDeals },
-        { heading: 'Cotizaciones', items: relatedQuotes },
-        { heading: 'Tareas', items: relatedTasks },
-      ]}
+  return <>
+    <RecordGrid
+      back={<Link to="/companies" className="inline-block text-sm text-teal-500 hover:text-teal-600 mb-4">← Empresas</Link>}
+      left={<>
+        <Card className="p-5">
+          <div className="flex items-center gap-3 mb-3"><Avatar initials={companyInitials(company.name)} size="lg" /><div className="min-w-0">
+            <h1 className="text-lg font-semibold text-navy-700 leading-tight">{company.name}</h1>
+            <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-teal-500 break-all mt-0.5">{company.domain} ↗</a>
+          </div></div>
+          <RecordActions onNote={() => setNoteOpen(true)} />
+        </Card>
+        <AboutCard>
+          <div><p className="text-xs text-navy-500 mb-0.5">Propietario de la empresa</p><RecordOwnerSelect objectType="company" recordId={company.id} className="w-full" inline /></div>
+          <div><p className="text-xs text-navy-500">Fecha de creación</p><p className="text-sm text-navy-700">{formatDate(company.createdAt)}</p></div>
+          <div><p className="text-xs text-navy-500">Fecha de última actividad</p><p className="text-sm text-navy-700">{company.lastActivityAt ? formatDateTime(company.lastActivityAt) : '—'}</p></div>
+          <CustomFields objectType="company" objectId={company.id} hideEmpty />
+        </AboutCard>
+      </>}
+      center={<ActivityTimeline objectType="company" objectId={company.id} description="Notas y actividades relacionadas con esta empresa." />}
+      right={<>
+        <AssociationCard title="Contactos" items={relatedContacts} />
+        <AssociationCard title="Negocios" items={[]} />
+        <AssociationCard title="Archivos adjuntos" items={[]} />
+      </>}
     />
-  )
+    {noteOpen && <NoteComposer target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
+  </>
 }
-
-export default CompanyDetail

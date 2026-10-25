@@ -1,17 +1,30 @@
 import { useRef, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
-import { downloadContactTemplate, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, parseContactsFile, type ParsedImport } from '../lib/contactExcel'
+import { downloadTemplate, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, parseImportFile, type ImportConfig, type ImportRow, type ParsedImport } from '../lib/recordExcel'
 import { Button, Modal } from './ui'
 
 /**
- * Importación de contactos desde Excel. El archivo se lee en el navegador y
- * nunca se sube al servidor: solo viajan los registros validados.
+ * Importación desde Excel para cualquier tipo de objeto. El archivo se lee en
+ * el navegador y nunca se sube al servidor: solo viajan los registros validados.
  */
-export default function ImportContactsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { fieldsFor, importContacts } = useCrm()
+export default function ImportRecordsModal({ open, onClose, objectType, config, onImport, existing }: {
+  open: boolean
+  onClose: () => void
+  objectType: 'contact' | 'company'
+  config: ImportConfig
+  /** Guarda las filas válidas; devuelve cuántas se crearon. */
+  onImport: (rows: ImportRow[], onProgress: (done: number) => void) => Promise<number>
+  /** Valores ya usados de las columnas únicas (p. ej. dominios existentes). */
+  existing?: Record<string, Set<string>>
+}) {
+  const { fieldsFor } = useCrm()
   const toast = useToast()
-  const fields = fieldsFor('contact')
+  const fields = fieldsFor(objectType)
+  const singular = objectType === 'contact' ? 'contacto' : 'empresa'
+  // Concordancia de género: «contacto creado» / «empresa creada».
+  const created = objectType === 'contact' ? 'creado' : 'creada'
+  const ready = objectType === 'contact' ? 'listo' : 'lista'
   const inputRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState<ParsedImport | null>(null)
@@ -43,7 +56,7 @@ export default function ImportContactsModal({ open, onClose }: { open: boolean; 
     setFileName(file.name)
     setStage('reading')
     try {
-      setParsed(await parseContactsFile(file, fields))
+      setParsed(await parseImportFile(config, file, fields, existing))
     } catch {
       setError('No se pudo leer el archivo. Verifica que sea la plantilla en formato .xlsx.')
     } finally {
@@ -59,16 +72,16 @@ export default function ImportContactsModal({ open, onClose }: { open: boolean; 
     setProgress(0)
     let done = 0
     try {
-      const count = await importContacts(parsed.rows, (value) => { done = value; setProgress(value) })
+      const count = await onImport(parsed.rows, (value) => { done = value; setProgress(value) })
       toast.success('Importación completada', {
-        description: `${count} ${count === 1 ? 'contacto creado' : 'contactos creados'}${parsed.errors.length ? ` · ${parsed.errors.length} filas omitidas` : ''}.`,
+        description: `${count} ${count === 1 ? `${singular} ${created}` : `${config.plural} ${created}s`}${parsed.errors.length ? ` · ${parsed.errors.length} filas omitidas` : ''}.`,
       })
       reset()
       onClose()
     } catch {
       setStage('idle')
       toast.error('La importación se detuvo', {
-        description: done ? `Se crearon ${done} contactos antes del error. Revisa los datos y la conexión.` : 'Revisa los datos y la conexión.',
+        description: done ? `Se crearon ${done} ${config.plural} antes del error. Revisa los datos y la conexión.` : 'Revisa los datos y la conexión.',
       })
     }
   }
@@ -76,14 +89,14 @@ export default function ImportContactsModal({ open, onClose }: { open: boolean; 
   const importing = stage === 'importing'
 
   return (
-    <Modal open={open} title="Importar contactos" onClose={close}>
+    <Modal open={open} title={`Importar ${config.plural}`} onClose={close}>
       <div className="space-y-5">
         <div className="rounded-lg bg-canvas border border-border-light p-4 text-sm">
           <p className="font-medium text-navy-700 mb-1">1. Descarga la plantilla</p>
           <p className="text-navy-500 mb-2">
-            Incluye las columnas fijas (nombre, apellido, correo y teléfono) y {fields.length ? `los ${fields.length} campos personalizados de contacto` : 'los campos personalizados que crees'}. Máximo {MAX_IMPORT_ROWS} contactos por archivo.
+            Incluye las columnas fijas ({config.columns.map((column) => column.label.toLowerCase()).join(', ')}) y {fields.length ? `los ${fields.length} campos personalizados de ${config.plural}` : 'los campos personalizados que crees'}. Máximo {MAX_IMPORT_ROWS} {config.plural} por archivo.
           </p>
-          <button type="button" onClick={() => { void downloadContactTemplate(fields) }} className="text-teal-600 font-medium hover:underline">
+          <button type="button" onClick={() => { void downloadTemplate(config, fields) }} className="text-teal-600 font-medium hover:underline">
             Descargar plantilla de Excel
           </button>
         </div>
@@ -110,7 +123,7 @@ export default function ImportContactsModal({ open, onClose }: { open: boolean; 
         {parsed && parsed.missingColumns.length === 0 && (
           <div className="space-y-2 text-sm">
             <p className="text-navy-700">
-              <strong>{parsed.rows.length}</strong> {parsed.rows.length === 1 ? 'contacto listo' : 'contactos listos'} para importar
+              <strong>{parsed.rows.length}</strong> {parsed.rows.length === 1 ? `${singular} ${ready}` : `${config.plural} ${ready}s`} para importar
               {parsed.errors.length > 0 && <> · <span className="text-orange-600">{parsed.errors.length} con errores (se omitirán)</span></>}
             </p>
             {parsed.errors.length > 0 && (

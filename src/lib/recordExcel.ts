@@ -1,18 +1,59 @@
 import type { CustomField } from '../types'
-import type { ContactImportRow } from './contactRepository'
+import { domainError, normalizeDomain } from './domain'
 
-/** Columnas fijas de contacto; el orden define la plantilla. */
-const BASE_COLUMNS = [
-  { key: 'email', label: 'Correo electrónico' },
-  { key: 'firstName', label: 'Nombre' },
-  { key: 'lastName', label: 'Apellido' },
-  { key: 'phone', label: 'Número telefónico' },
-] as const
+/** Columna fija (obligatoria) de un tipo de objeto en la plantilla de importación. */
+export type BaseColumn = {
+  key: string
+  label: string
+  /** Mensaje de error, o null si el valor es válido. */
+  validate: (value: string) => string | null
+  normalize?: (value: string) => string
+  help?: string
+  /** No puede repetirse en el archivo ni con registros existentes. */
+  unique?: boolean
+}
+
+/** Configuración de importación por tipo de objeto (contactos, empresas…). */
+export type ImportConfig = {
+  sheetName: string
+  fileName: string
+  /** Nombre en plural para textos: «contactos», «empresas». */
+  plural: string
+  columns: BaseColumn[]
+}
+
+export type ImportRow = { base: Record<string, string>; values: Record<string, string> }
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const lengthRule = (label: string, min: number, max: number) => (value: string) =>
+  value.length < min || value.length > max ? (min === 1 ? `${label} obligatorio (máx. ${max})` : `${label} de ${min} a ${max} caracteres`) : null
+
+export const CONTACT_IMPORT: ImportConfig = {
+  sheetName: 'Contactos',
+  fileName: 'plantilla-contactos.xlsx',
+  plural: 'contactos',
+  columns: [
+    { key: 'email', label: 'Correo electrónico', validate: (v) => (EMAIL.test(v) ? null : 'Correo electrónico inválido') },
+    { key: 'firstName', label: 'Nombre', validate: lengthRule('Nombre', 1, 80) },
+    { key: 'lastName', label: 'Apellido', validate: lengthRule('Apellido', 1, 80) },
+    { key: 'phone', label: 'Número telefónico', validate: lengthRule('Teléfono', 3, 40) },
+  ],
+}
+
+export const COMPANY_IMPORT: ImportConfig = {
+  sheetName: 'Empresas',
+  fileName: 'plantilla-empresas.xlsx',
+  plural: 'empresas',
+  columns: [
+    { key: 'domain', label: 'Dominio web de la empresa', validate: domainError, normalize: normalizeDomain, unique: true,
+      help: 'Obligatorio. Ej.: empresa.com. No se aceptan correos gratuitos (Gmail, Yahoo, Hotmail, Outlook, iCloud).' },
+    { key: 'name', label: 'Nombre de la empresa', validate: lengthRule('Nombre de la empresa', 1, 160) },
+  ],
+}
 
 export const MAX_IMPORT_ROWS = 5000
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const normalize = (value: string) => value.trim().toLocaleLowerCase('es-CO').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 // exceljs pesa ~1 MB: solo se carga cuando se usa la importación.
@@ -23,11 +64,11 @@ function columnLabel(field: CustomField) {
 }
 
 /** Plantilla .xlsx con columnas fijas y personalizadas, listas desplegables y una hoja de instrucciones. */
-export async function downloadContactTemplate(fields: CustomField[]) {
+export async function downloadTemplate(config: ImportConfig, fields: CustomField[]) {
   const ExcelJS = await loadExcel()
   const workbook = new ExcelJS.Workbook()
-  const sheet = workbook.addWorksheet('Contactos')
-  const headers = [...BASE_COLUMNS.map((column) => `${column.label} *`), ...fields.map(columnLabel)]
+  const sheet = workbook.addWorksheet(config.sheetName)
+  const headers = [...config.columns.map((column) => `${column.label} *`), ...fields.map(columnLabel)]
   sheet.addRow(headers)
   sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF33475B' } }
@@ -36,7 +77,7 @@ export async function downloadContactTemplate(fields: CustomField[]) {
 
   // Listas desplegables para campos cerrados, aplicadas a las filas de datos.
   fields.forEach((field, index) => {
-    const column = BASE_COLUMNS.length + index + 1
+    const column = config.columns.length + index + 1
     const choices = field.type === 'select' ? field.options ?? [] : field.type === 'checkbox' ? ['Sí', 'No'] : []
     const letter = sheet.getColumn(column).letter
     for (let row = 2; row <= 1001; row++) { // listas en las primeras 1000 filas; la importación valida todas
@@ -53,23 +94,24 @@ export async function downloadContactTemplate(fields: CustomField[]) {
   help.getColumn(1).width = 34
   help.getColumn(2).width = 70
   help.addRow(['Columna', 'Cómo llenarla']).font = { bold: true }
-  BASE_COLUMNS.forEach((column) => help.addRow([column.label, 'Obligatorio.']))
+  config.columns.forEach((column) => help.addRow([column.label, column.help ?? 'Obligatorio.']))
   fields.forEach((field) => help.addRow([field.label, [
     field.required ? 'Obligatorio.' : 'Opcional.',
     field.type === 'select' ? `Una de: ${(field.options ?? []).join(', ')}.`
       : field.type === 'checkbox' ? 'Sí o No.'
         : field.type === 'number' ? 'Número, sin separador de miles.'
+          : field.type === 'digits' ? 'Solo dígitos (0-9). Formatea la columna como Texto para conservar ceros iniciales.'
           : field.type === 'date' ? 'Fecha (AAAA-MM-DD).' : 'Texto.',
     field.description ?? '',
   ].join(' ').trim()]))
   help.addRow([])
-  help.addRow(['Nota', `No cambies los títulos de la primera fila. Máximo ${MAX_IMPORT_ROWS} contactos por archivo. El propietario será quien importa.`])
+  help.addRow(['Nota', `No cambies los títulos de la primera fila. Máximo ${MAX_IMPORT_ROWS} ${config.plural} por archivo. El propietario será quien importa.`])
 
   const buffer = await workbook.xlsx.writeBuffer()
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = 'plantilla-contactos.xlsx'
+  link.download = config.fileName
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -105,6 +147,11 @@ function normalizeValue(field: CustomField, raw: string): { value?: string; erro
       const v = raw.replace(',', '.')
       return /^-?[0-9]+(\.[0-9]+)?$/.test(v) ? { value: v } : { error: `«${field.label}» debe ser un número` }
     }
+    case 'digits': {
+      // Excel suele quitar ceros iniciales o agregar espacios: se limpian los separadores.
+      const v = raw.replace(/[\s.\-]/g, '')
+      return /^[0-9]+$/.test(v) ? { value: v } : { error: `«${field.label}» solo admite dígitos` }
+    }
     case 'date': {
       const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
       const local = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
@@ -118,26 +165,27 @@ function normalizeValue(field: CustomField, raw: string): { value?: string; erro
 }
 
 export type ParsedImport = {
-  rows: ContactImportRow[]
+  rows: ImportRow[]
   errors: { row: number; message: string }[]
   missingColumns: string[]
   totalRows: number
 }
 
 /** Lee el archivo en el navegador y valida cada fila con las mismas reglas de la base de datos. */
-export async function parseContactsFile(file: File, fields: CustomField[]): Promise<ParsedImport> {
+export async function parseImportFile(config: ImportConfig, file: File, fields: CustomField[], existing: Record<string, Set<string>> = {}): Promise<ParsedImport> {
+  const seen: Record<string, Set<string>> = {}
   const ExcelJS = await loadExcel()
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(await file.arrayBuffer())
-  const sheet = workbook.getWorksheet('Contactos') ?? workbook.worksheets[0]
-  if (!sheet) return { rows: [], errors: [], missingColumns: ['Hoja de contactos'], totalRows: 0 }
+  const sheet = workbook.getWorksheet(config.sheetName) ?? workbook.worksheets[0]
+  if (!sheet) return { rows: [], errors: [], missingColumns: [`Hoja de ${config.plural}`], totalRows: 0 }
 
   // Ubica cada columna por su título (sin importar mayúsculas, tildes ni el asterisco).
   const headerIndex = new Map<string, number>()
   sheet.getRow(1).eachCell((cell, column) => headerIndex.set(normalize(cellText(cell.value as CellValue).replace(/\*\s*$/, '')), column))
   const findColumn = (label: string, key?: string) => headerIndex.get(normalize(label)) ?? (key ? headerIndex.get(normalize(key)) : undefined)
 
-  const baseColumns = BASE_COLUMNS.map((column) => ({ ...column, index: findColumn(column.label) }))
+  const baseColumns = config.columns.map((column) => ({ ...column, index: findColumn(column.label) }))
   const fieldColumns = fields.map((field) => ({ field, index: findColumn(field.label, field.key) }))
   const missingColumns = [
     ...baseColumns.filter((column) => !column.index).map((column) => column.label),
@@ -145,23 +193,31 @@ export async function parseContactsFile(file: File, fields: CustomField[]): Prom
   ]
   if (missingColumns.length) return { rows: [], errors: [], missingColumns, totalRows: 0 }
 
-  const rows: ContactImportRow[] = []
+  const rows: ImportRow[] = []
   const errors: ParsedImport['errors'] = []
   let totalRows = 0
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return
     const read = (index?: number) => (index ? cellText(row.getCell(index).value as CellValue) : '')
-    const base = Object.fromEntries(baseColumns.map((column) => [column.key, read(column.index)])) as Record<(typeof BASE_COLUMNS)[number]['key'], string>
+    const base = Object.fromEntries(baseColumns.map((column) => [column.key, read(column.index)])) as Record<string, string>
     const customRaw = fieldColumns.map((column) => read(column.index))
     if (!Object.values(base).some(Boolean) && !customRaw.some(Boolean)) return // fila vacía
     totalRows++
     if (totalRows > MAX_IMPORT_ROWS) return
 
     const problems: string[] = []
-    if (!base.firstName || base.firstName.length > 80) problems.push('Nombre obligatorio (máx. 80)')
-    if (!base.lastName || base.lastName.length > 80) problems.push('Apellido obligatorio (máx. 80)')
-    if (!EMAIL.test(base.email)) problems.push('Correo electrónico inválido')
-    if (base.phone.length < 3 || base.phone.length > 40) problems.push('Teléfono de 3 a 40 caracteres')
+    for (const column of config.columns) {
+      const problem = column.validate(base[column.key])
+      if (problem) problems.push(problem)
+      else if (column.normalize) base[column.key] = column.normalize(base[column.key])
+      if (!problem && column.unique) {
+        const value = base[column.key]
+        seen[column.key] ??= new Set()
+        if (existing[column.key]?.has(value)) problems.push(`${column.label} «${value}» ya existe en el CRM`)
+        else if (seen[column.key].has(value)) problems.push(`${column.label} «${value}» está repetido en el archivo`)
+        else seen[column.key].add(value)
+      }
+    }
     const values: Record<string, string> = {}
     fieldColumns.forEach((column, index) => {
       const result = normalizeValue(column.field, customRaw[index])
@@ -170,7 +226,7 @@ export async function parseContactsFile(file: File, fields: CustomField[]): Prom
     })
 
     if (problems.length) errors.push({ row: rowNumber, message: problems.join(' · ') })
-    else rows.push({ ...base, values })
+    else rows.push({ base, values })
   })
   if (totalRows > MAX_IMPORT_ROWS) errors.unshift({ row: 0, message: `El archivo tiene ${totalRows} filas; el máximo es ${MAX_IMPORT_ROWS}.` })
   return { rows, errors, missingColumns: [], totalRows }

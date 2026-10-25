@@ -3,7 +3,7 @@ import type { Contact, CustomField, CustomValues, User } from '../types'
 
 type ContactRow = {
   id: string; first_name: string; last_name: string; email: string; phone: string
-  created_at: string; created_by: string; owner_id: string
+  created_at: string; created_by: string; owner_id: string; last_activity_at: string | null
 }
 type FieldRow = {
   id: string; object_type: CustomField['objectType']; field_key: string; label: string
@@ -21,6 +21,7 @@ function contactFromRow(row: ContactRow): Contact {
     phone: row.phone,
     createdAt: row.created_at,
     ownerId: row.owner_id,
+    lastActivityAt: row.last_activity_at ?? undefined,
     jobTitle: '',
     lifecycleStage: 'Lead',
     leadStatus: 'Nuevo',
@@ -38,10 +39,10 @@ function fieldFromRow(row: FieldRow): CustomField {
 
 export async function loadContactModule(organizationId: string) {
   const [contactsResult, fieldsResult, valuesResult] = await Promise.all([
-    supabase.from('contacts').select('id,first_name,last_name,email,phone,created_at,created_by,owner_id')
+    supabase.from('contacts').select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at')
       .eq('organization_id', organizationId).is('deleted_at', null).order('created_at', { ascending: false }),
     supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at')
-      .eq('organization_id', organizationId).eq('object_type', 'contact').is('deleted_at', null)
+      .eq('organization_id', organizationId).in('object_type', ['contact', 'company']).is('deleted_at', null)
       .order('created_at', { ascending: true }),
     supabase.from('contact_custom_values').select('contact_id,field_id,value')
       .eq('organization_id', organizationId).is('deleted_at', null),
@@ -71,12 +72,12 @@ export async function createContact(
     organization_id: organizationId, created_by: userId,
     first_name: input.firstName.trim(), last_name: input.lastName.trim(),
     email: input.email.trim(), phone: input.phone.trim(),
-  }).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id').single()
+  }).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at').single()
   if (error) throw error
   return contactFromRow(data as ContactRow)
 }
 
-export async function createContactField(
+export async function createCustomField(
   organizationId: string, userId: string, input: Omit<CustomField, 'id' | 'createdAt'>,
 ) {
   const { data, error } = await supabase.from('custom_fields').insert({
@@ -89,24 +90,27 @@ export async function createContactField(
   return fieldFromRow(data as FieldRow)
 }
 
-export async function archiveContactField(fieldId: string, userId: string) {
+export async function archiveCustomField(fieldId: string, userId: string) {
   const { error } = await supabase.from('custom_fields')
     .update({ deleted_at: new Date().toISOString(), deleted_by: userId })
     .eq('id', fieldId)
   if (error) throw error
 }
 
-export async function saveContactFieldValue(
-  organizationId: string, userId: string, contactId: string, fieldId: string, value: string,
+/** Guarda (crea o actualiza) el valor de un campo personalizado de un contacto o una empresa. */
+export async function saveFieldValue(
+  objectType: 'contact' | 'company', organizationId: string, userId: string, recordId: string, fieldId: string, value: string,
 ) {
-  const { data: existing, error: lookupError } = await supabase.from('contact_custom_values')
+  const table = objectType === 'contact' ? 'contact_custom_values' : 'company_custom_values'
+  const column = objectType === 'contact' ? 'contact_id' : 'company_id'
+  const { data: existing, error: lookupError } = await supabase.from(table)
     .select('id').eq('organization_id', organizationId)
-    .eq('contact_id', contactId).eq('field_id', fieldId).is('deleted_at', null).maybeSingle()
+    .eq(column, recordId).eq('field_id', fieldId).is('deleted_at', null).maybeSingle()
   if (lookupError) throw lookupError
   const { error } = existing
-    ? await supabase.from('contact_custom_values').update({ value }).eq('id', existing.id)
-    : await supabase.from('contact_custom_values').insert({
-        organization_id: organizationId, created_by: userId, contact_id: contactId,
+    ? await supabase.from(table).update({ value }).eq('id', existing.id)
+    : await supabase.from(table).insert({
+        organization_id: organizationId, created_by: userId, [column]: recordId,
         field_id: fieldId, value,
       })
   if (error) throw error
@@ -152,7 +156,7 @@ export async function importContacts(organizationId: string, userId: string, row
       organization_id: organizationId, created_by: userId,
       first_name: row.firstName.trim(), last_name: row.lastName.trim(),
       email: row.email.trim(), phone: row.phone.trim(),
-    }))).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id')
+    }))).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at')
     if (error) throw error
     // PostgREST devuelve las filas en el orden de inserción.
     const contacts = (data as ContactRow[]).map(contactFromRow)

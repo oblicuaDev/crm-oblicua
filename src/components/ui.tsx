@@ -304,7 +304,7 @@ export function SortableHeader<K extends string>({
 }) {
   const active = sort.key === column
   return (
-    <th scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium ${className}`}>
+    <th scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>
       <button
         type="button"
         onClick={() => onSort({ key: column, direction: active && sort.direction === 'asc' ? 'desc' : 'asc' })}

@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
-import { Button, Drawer, Input, Select, Textarea } from './ui'
+import { Button, Drawer, Input } from './ui'
+import CustomFieldsForm from './CustomFieldsForm'
+import { missingRequired } from '../lib/customFields'
+import { companyDomainFromEmail, companyNameFromDomain } from '../lib/domain'
 
 export default function NewContactDrawer({
   open,
@@ -13,7 +16,7 @@ export default function NewContactDrawer({
 }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const { addContact, fieldsFor, setCustomValue } = useCrm()
+  const { addContact, companies, fieldsFor, setCustomValue } = useCrm()
   const fields = fieldsFor('contact')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -32,8 +35,7 @@ export default function NewContactDrawer({
     event.preventDefault()
     if (busy) return
     setError('')
-    const missing = fields.find((field) => field.required &&
-      (!values[field.key] || (field.type === 'checkbox' && values[field.key] !== 'true')))
+    const missing = missingRequired(fields, values)
     if (missing) { setError(`Completa el campo «${missing.label}».`); return }
     setBusy(true)
     let id = createdId
@@ -53,8 +55,12 @@ export default function NewContactDrawer({
       setValues({})
       setCreatedId(null)
       onClose()
+      // La base asocia (y si hace falta crea) la empresa del dominio del correo.
+      const domain = companyDomainFromEmail(email)
+      const existing = domain ? companies.find((company) => company.domain === domain) : undefined
+      const companyNote = domain ? (existing ? ` · Asociado a ${existing.name}` : ` · Empresa ${companyNameFromDomain(domain)} creada y asociada`) : ''
       toast.success('Contacto creado', {
-        description: `${firstName.trim()} ${lastName.trim()}`,
+        description: `${firstName.trim()} ${lastName.trim()}${companyNote}`,
         action: { label: 'Ver registro completo', to: `/contacts/${id}` },
       })
     } catch {
@@ -88,17 +94,7 @@ export default function NewContactDrawer({
         <label className="block text-xs font-medium text-navy-500">Número telefónico
           <Input className="mt-1" type="tel" required minLength={3} maxLength={40} value={phone} disabled={Boolean(createdId) || busy} onChange={(e) => setPhone(e.target.value)} />
         </label>
-        {fields.length > 0 && <div className="border-t border-border-light pt-4 space-y-3">
-          <p className="text-sm font-semibold text-navy-700">Campos personalizados</p>
-          {fields.map((field) => <label key={field.id} className="block text-xs font-medium text-navy-500">
-            {field.label}{field.required && ' *'}
-            {field.type === 'select' ? <Select value={values[field.key] ?? ''} onChange={(value) => setValue(field.key, value)} className="mt-1 w-full"
-              options={[{ value: '', label: 'Selecciona…' }, ...(field.options ?? []).map((option) => ({ value: option, label: option }))]} />
-              : field.type === 'checkbox' ? <span className="mt-1 flex items-center gap-2 text-sm text-navy-700"><input type="checkbox" checked={values[field.key] === 'true'} onChange={(e) => setValue(field.key, String(e.target.checked))} /> Sí</span>
-                : field.type === 'textarea' ? <Textarea className="mt-1" rows={2} value={values[field.key] ?? ''} onChange={(e) => setValue(field.key, e.target.value)} />
-                  : <Input className="mt-1" type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={values[field.key] ?? ''} onChange={(e) => setValue(field.key, e.target.value)} />}
-          </label>)}
-        </div>}
+        <CustomFieldsForm fields={fields} values={values} onChange={setValue} />
         {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
       </form>
     </Drawer>

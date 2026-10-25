@@ -10,12 +10,15 @@ export default function UserPicker({
   onChange,
   disabled = false,
   className = '',
+  inline = false,
 }: {
   users: User[]
   value: string
   onChange: (userId: string) => void
   disabled?: boolean
   className?: string
+  /** Edición en línea: se ve como texto y muestra el control al pasar el mouse. */
+  inline?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -81,10 +84,10 @@ export default function UserPicker({
         onClick={(event) => { event.stopPropagation(); setOpen((v) => !v); setHighlight(0) }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`flex items-center justify-between gap-2 bg-white border border-border-light rounded-md px-2.5 py-1.5 text-sm text-navy-700 text-left hover:border-border disabled:opacity-60 ${className}`}
+        className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-teal-500 bg-white' : 'border-transparent hover:border-border-light hover:bg-white'} px-2 -mx-2 transition-colors` : 'bg-white border border-border-light px-2.5 hover:border-border'} ${className}`}
       >
         <span className="truncate">{selected?.name ?? 'Usuario no disponible'}</span>
-        <span className="text-navy-500 text-xs">▾</span>
+        <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100' : ''}`}>▾</span>
       </button>
 
       {open && (

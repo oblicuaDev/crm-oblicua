@@ -33,7 +33,7 @@ function DealDetail() {
           type: 'company' as const,
           id: company.id,
           title: company.name,
-          subtitle: `${company.industry} · ${company.city}`,
+          subtitle: company.domain,
           to: `/companies/${company.id}`,
         },
       ]

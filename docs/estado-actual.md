@@ -108,11 +108,16 @@ de 2026**; los rangos y vencimientos aún no sirven como indicadores actuales.
 
 ### Empresas comerciales (`/companies`, `/companies/:id`)
 
-La lista busca y filtra por propietario, industria, ciudad y etapa; la ficha
-muestra atributos y relaciones del estado de React. El botón «Agregar empresas»
-de la lista aún no tiene acción. El menú global «Crear registro» ofrece un
-formulario que crea una empresa comercial solo en memoria. No existe
-`public.companies`.
+Mismo comportamiento que contactos: lista con búsqueda, fila de filtros
+(propietario, fecha de creación y campos cerrados), orden por columnas,
+paginación de 50, menú «Agregar empresas» (crear/importar), vista previa y
+ficha a tres columnas con notas. Campos base: **dominio web, nombre y
+propietario**. El dominio se normaliza (sin protocolo, `www` ni ruta), es único
+por cuenta y no admite correos gratuitos (Gmail, Yahoo, Hotmail, Outlook,
+iCloud…). Persiste en `companies` y `company_custom_values`. Contactos y
+empresas comparten `RecordListPage`, `RecordParts`, `RecordOwnerSelect`,
+`NoteComposer` e `ImportRecordsModal` para mantener las funciones uniformes.
+La asociación contacto ↔ empresa es persistente y automática por dominio del correo; la asociación manual («Agregar») y con negocios está pendiente.
 
 ### Negocios (`/deals`, `/deals/:id`)
 
@@ -228,7 +233,7 @@ empresa y fecha, y por email en minúsculas.
 | `object_type` | `text`: `contact`, `company`, `deal` | Tipo de registro |
 | `field_key` | `text`, patrón `^[a-z][a-z0-9_]{0,63}$` | Nombre interno |
 | `label` | `text` obligatorio, 1–120 caracteres | Etiqueta |
-| `field_type` | `text`, `textarea`, `number`, `date`, `select`, `checkbox` | Tipo de entrada |
+| `field_type` | `text`, `textarea`, `number`, `digits`, `date`, `select`, `checkbox` | Tipo de entrada |
 | `options` | `text[]`, 1–100 para `select`; vacío en otros tipos | Valores cerrados |
 | `required` | `boolean`, predeterminado `false` | Exigencia del formulario |
 | `description` | `text` opcional | Ayuda |
@@ -299,6 +304,23 @@ Las migraciones vigentes, en orden, son:
 5. `20261025120000_contact_owner.sql`: `contacts.owner_id` (propietario,
    FK compuesta a `profiles` de la misma empresa, por defecto el creador y
    obligatorio como creador al insertar) y lectura de perfiles de la empresa.
+6. `20261025130000_organization_members.sql`: miembros de la cuenta con correo.
+7. `20261025140000_activities_notes.sql`: tabla `activities` (notas con autor).
+8. `20261025150000_activities_archive_access.sql`: archivado de actividades por su autor.
+9. `20261026090000_company_module.sql`: `companies`, `company_custom_values` y
+   notas de empresa (`activities.company_id`).
+10. `20261026100000_contact_company_auto_association.sql`: tabla
+   `contact_companies` y trigger que, al crear un contacto con correo
+   corporativo, crea la empresa del dominio si no existe («oblicua.co» →
+   «Oblicua.co») y asocia contacto y empresa. Los correos gratuitos no generan
+   empresa. Se aplicó también a los contactos existentes.
+11. `20261026110000_free_email_domains.sql` y `20261026120000_free_email_domains_exact.sql`:
+   lista única de correos gratuitos (`oblicua_private.is_free_email_domain`).
+12. `20261026130000_last_activity_at.sql`: `last_activity_at` en contactos y
+   empresas, mantenida por trigger al crear o archivar actividades; el cliente
+   no puede escribirla.
+13. `20261026140000_digits_field_type.sql`: tipo de campo `digits` («Solo
+   dígitos») para todas las cuentas, validado en contactos y empresas.
 
 El frontend toma `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` de `.env.local` al
 compilar. Vite expone **solo esas dos variables públicas** mediante una lista
@@ -314,6 +336,10 @@ npm run supabase:check
 DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/account_registration.sql
 DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_module.sql
 DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_owner.sql
+DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/activities.sql
+DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/company_module.sql
+DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_company_association.sql
+DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/last_activity.sql
 ```
 
 Las pruebas SQL se ejecutan en transacciones que revierten sus registros. La

@@ -4,6 +4,7 @@ import { useCrm } from '../context/CrmContext'
 import { Button, Input, Label, Modal, Select, Textarea } from './ui'
 import { DEAL_STAGES, type DealStage, type ObjectType } from '../types'
 import NewContactDrawer from './NewContactDrawer'
+import NewCompanyDrawer from './NewCompanyDrawer'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -59,84 +60,10 @@ export default function QuickCreate() {
       </div>
 
       {creating === 'contact' && <NewContactDrawer open onClose={() => setCreating(null)} />}
-      {creating === 'company' && <CompanyForm onClose={() => setCreating(null)} />}
+      {creating === 'company' && <NewCompanyDrawer open onClose={() => setCreating(null)} />}
       {creating === 'deal' && <DealForm onClose={() => setCreating(null)} />}
       {creating === 'task' && <TaskForm onClose={() => setCreating(null)} />}
     </>
-  )
-}
-
-function CompanyForm({ onClose }: { onClose: () => void }) {
-  const { addCompany, users, currentUser } = useCrm()
-  const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const [domain, setDomain] = useState('')
-  const [industry, setIndustry] = useState('')
-  const [city, setCity] = useState('')
-  const [phone, setPhone] = useState('')
-  const [employees, setEmployees] = useState('')
-  const [ownerId, setOwnerId] = useState(currentUser.id)
-
-  return (
-    <Modal open title="Crear empresa" onClose={onClose}>
-      <div className="space-y-4">
-        <div>
-          <Label>Nombre de la empresa</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Dominio</Label>
-            <Input value={domain} onChange={(e) => setDomain(e.target.value)} />
-          </div>
-          <div>
-            <Label>Industria</Label>
-            <Input value={industry} onChange={(e) => setIndustry(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <Label>Ciudad</Label>
-            <Input value={city} onChange={(e) => setCity(e.target.value)} />
-          </div>
-          <div>
-            <Label>Teléfono</Label>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </div>
-          <div>
-            <Label>Empleados</Label>
-            <Input type="number" value={employees} onChange={(e) => setEmployees(e.target.value)} />
-          </div>
-        </div>
-        <div>
-          <Label>Propietario</Label>
-          <Select
-            value={ownerId}
-            onChange={setOwnerId}
-            options={users.filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))}
-            className="w-full"
-          />
-        </div>
-        <FormActions
-          onClose={onClose}
-          disabled={!name.trim()}
-          onSubmit={() => {
-            const id = addCompany({
-              name: name.trim(),
-              domain: domain.trim(),
-              industry: industry.trim() || 'Sin definir',
-              city: city.trim(),
-              phone: phone.trim(),
-              employees: Number(employees) || 0,
-              ownerId,
-              lifecycleStage: 'Lead',
-            })
-            onClose()
-            navigate(`/companies/${id}`)
-          }}
-        />
-      </div>
-    </Modal>
   )
 }
 

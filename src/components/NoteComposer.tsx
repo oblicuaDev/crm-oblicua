@@ -3,6 +3,9 @@ import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../lib/richText'
 import { Button } from './ui'
+import type { ActivityTarget } from '../lib/activityRepository'
+
+type Option = ActivityTarget & { title: string; subtitle: string }
 
 const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -10,10 +13,10 @@ const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize(
  * Ventana flotante para crear una nota. Arranca abajo a la derecha y se
  * puede arrastrar por toda la interfaz desde su barra de título.
  */
-export default function NoteComposer({ contactId, onClose }: { contactId?: string; onClose: () => void }) {
-  const { contacts, addNote } = useCrm()
+export default function NoteComposer({ target: initialTarget, onClose }: { target?: ActivityTarget; onClose: () => void }) {
+  const { contacts, companies, addNote } = useCrm()
   const toast = useToast()
-  const [targetId, setTargetId] = useState(contactId ?? '')
+  const [targetRef, setTargetRef] = useState<ActivityTarget | null>(initialTarget ?? null)
   const [query, setQuery] = useState('')
   const [hasText, setHasText] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -23,13 +26,18 @@ export default function NoteComposer({ contactId, onClose }: { contactId?: strin
   const windowRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
-  const target = contacts.find((contact) => contact.id === targetId)
+  // Opciones de «Para»: contactos y empresas con un nombre y un dato secundario.
+  const options = useMemo<Option[]>(() => [
+    ...contacts.map((c) => ({ objectType: 'contact' as const, id: c.id, title: `${c.firstName} ${c.lastName}`, subtitle: c.email })),
+    ...companies.map((c) => ({ objectType: 'company' as const, id: c.id, title: c.name, subtitle: c.domain })),
+  ], [contacts, companies])
+  const target = targetRef ? options.find((o) => o.objectType === targetRef.objectType && o.id === targetRef.id) : undefined
 
   const matches = useMemo(() => {
     const q = normalize(query.trim())
     if (!q) return []
-    return contacts.filter((c) => normalize(`${c.firstName} ${c.lastName} ${c.email}`).includes(q)).slice(0, 8)
-  }, [contacts, query])
+    return options.filter((o) => normalize(`${o.title} ${o.subtitle}`).includes(q)).slice(0, 8)
+  }, [options, query])
 
   // Arrastre desde la barra de título, limitado al tamaño de la ventana del navegador.
   function startDrag(event: React.PointerEvent) {
@@ -84,8 +92,8 @@ export default function NoteComposer({ contactId, onClose }: { contactId?: strin
     if (!target || !richTextPlain(html)) return
     setBusy(true)
     try {
-      await addNote(target.id, html)
-      toast.success('Nota creada', { description: `Para ${target.firstName} ${target.lastName}` })
+      await addNote({ objectType: target.objectType, id: target.id }, html)
+      toast.success('Nota creada', { description: `Para ${target.title}` })
       onClose()
     } catch {
       toast.error('No se pudo crear la nota', { description: 'Revisa la conexión e inténtalo de nuevo.' })
@@ -102,7 +110,7 @@ export default function NoteComposer({ contactId, onClose }: { contactId?: strin
       role="dialog"
       aria-label="Crear nota"
       style={position ? { left: position.x, top: position.y } : { right: 24, bottom: 24 }}
-      className="fixed z-40 w-[546px] max-w-[calc(100vw-32px)] bg-white border border-border rounded-lg shadow-2xl flex flex-col"
+      className="fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border border-border rounded-lg shadow-2xl flex flex-col"
     >
       <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-chrome text-white rounded-t-lg cursor-move select-none">
         <span className="text-sm font-semibold">Nota</span>
@@ -114,20 +122,20 @@ export default function NoteComposer({ contactId, onClose }: { contactId?: strin
           <span className="text-navy-500 shrink-0">Para:</span>
           {target ? (
             <span className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
-              {target.firstName} {target.lastName}
-              <button type="button" onClick={() => setTargetId('')} aria-label="Quitar registro" className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+              {target.title}
+              <button type="button" onClick={() => setTargetRef(null)} aria-label="Quitar registro" className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
             </span>
           ) : (
             <div className="relative flex-1">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar contacto…" aria-label="Buscar registro asociado"
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar contacto o empresa…" aria-label="Buscar registro asociado"
                 className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-teal-500" />
               {matches.length > 0 && (
                 <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
                   {matches.map((c) => (
-                    <li key={c.id}>
-                      <button type="button" onClick={() => { setTargetId(c.id); setQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
-                        <span className="block text-sm text-navy-700">{c.firstName} {c.lastName}</span>
-                        <span className="block text-xs text-navy-500">{c.email}</span>
+                    <li key={`${c.objectType}-${c.id}`}>
+                      <button type="button" onClick={() => { setTargetRef({ objectType: c.objectType, id: c.id }); setQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
+                        <span className="block text-sm text-navy-700">{c.title} <span className="text-xs text-navy-500">· {c.objectType === 'contact' ? 'Contacto' : 'Empresa'}</span></span>
+                        <span className="block text-xs text-navy-500">{c.subtitle}</span>
                       </button>
                     </li>
                   ))}

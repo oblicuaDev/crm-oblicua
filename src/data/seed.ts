@@ -28,11 +28,11 @@ export const rolePermissions: Record<Role, PermissionSet> = {
 }
 
 export const companies: Company[] = [
-  { id: 'co1', name: 'Sucroal S.A.', domain: 'sucroal.com.co', industry: 'Manufactura', phone: '+57 (2) 6912000', city: 'Palmira', employees: 850, ownerId: 'u1', lifecycleStage: 'Cliente', createdAt: '2026-05-12' },
-  { id: 'co2', name: 'Clínica Longevidad', domain: 'clinicalongevidad.co', industry: 'Salud', phone: '+57 (601) 7451200', city: 'Bogotá', employees: 45, ownerId: 'u1', lifecycleStage: 'Oportunidad', createdAt: '2026-07-02' },
-  { id: 'co3', name: 'INPERPLAS', domain: 'inperplas.com', industry: 'Plásticos', phone: '+57 (4) 4441122', city: 'Medellín', employees: 120, ownerId: 'u2', lifecycleStage: 'Lead calificado por ventas', createdAt: '2026-06-18' },
-  { id: 'co4', name: 'Papelería Cartagena', domain: 'papeleriacartagena.co', industry: 'Retail', phone: '+57 (5) 6601199', city: 'Cartagena', employees: 30, ownerId: 'u3', lifecycleStage: 'Cliente', createdAt: '2026-03-25' },
-  { id: 'co5', name: 'Medio de Contención Producciones', domain: 'mediodecontencion.com', industry: 'Medios', phone: '+57 (601) 3320088', city: 'Bogotá', employees: 18, ownerId: 'u2', lifecycleStage: 'Lead', createdAt: '2026-08-01' },
+  { id: 'co1', name: 'Sucroal S.A.', domain: 'sucroal.com.co', ownerId: 'u1', createdAt: '2026-05-12' },
+  { id: 'co2', name: 'Clínica Longevidad', domain: 'clinicalongevidad.co', ownerId: 'u1', createdAt: '2026-07-02' },
+  { id: 'co3', name: 'INPERPLAS', domain: 'inperplas.com', ownerId: 'u2', createdAt: '2026-06-18' },
+  { id: 'co4', name: 'Papelería Cartagena', domain: 'papeleriacartagena.co', ownerId: 'u3', createdAt: '2026-03-25' },
+  { id: 'co5', name: 'Medio de Contención Producciones', domain: 'mediodecontencion.com', ownerId: 'u2', createdAt: '2026-08-01' },
 ]
 
 export const contacts: Contact[] = [

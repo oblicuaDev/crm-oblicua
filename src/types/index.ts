@@ -34,6 +34,8 @@ export type Contact = {
   lifecycleStage: LifecycleStage
   leadStatus: LeadStatus
   createdAt: string
+  /** La mantiene la base al crear o archivar actividades. */
+  lastActivityAt?: string
   lastContacted?: string
   city?: string
 }
@@ -47,17 +49,16 @@ export type LifecycleStage =
 
 export type LeadStatus = 'Nuevo' | 'En proceso' | 'Conectado' | 'Abierto' | 'Sin interés'
 
+/** Empresa comercial (cliente o prospecto). Los demás atributos son campos personalizados. */
 export type Company = {
   id: string
   name: string
+  /** Dominio web normalizado, p. ej. «acme.com». */
   domain: string
-  industry: string
-  phone: string
-  city: string
-  employees: number
   ownerId: string
-  lifecycleStage: LifecycleStage
   createdAt: string
+  /** La mantiene la base al crear o archivar actividades. */
+  lastActivityAt?: string
 }
 
 export type DealStage =
@@ -170,12 +171,13 @@ export function quoteTotals(quote: Pick<Quote, 'lineItems' | 'taxPct'>) {
   return { listTotal, discount, subtotal, tax, total: subtotal + tax }
 }
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox'
+export type FieldType = 'text' | 'textarea' | 'number' | 'digits' | 'date' | 'select' | 'checkbox'
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   text: 'Texto de una línea',
   textarea: 'Texto multilínea',
   number: 'Número',
+  digits: 'Solo dígitos (documentos, códigos)',
   date: 'Fecha',
   select: 'Lista desplegable',
   checkbox: 'Casilla de verificación',
