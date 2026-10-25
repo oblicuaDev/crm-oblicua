@@ -42,7 +42,7 @@ export async function loadContactModule(organizationId: string) {
     supabase.from('contacts').select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at')
       .eq('organization_id', organizationId).is('deleted_at', null).order('created_at', { ascending: false }),
     supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at')
-      .eq('organization_id', organizationId).in('object_type', ['contact', 'company']).is('deleted_at', null)
+      .eq('organization_id', organizationId).in('object_type', ['contact', 'company', 'deal']).is('deleted_at', null)
       .order('created_at', { ascending: true }),
     supabase.from('contact_custom_values').select('contact_id,field_id,value')
       .eq('organization_id', organizationId).is('deleted_at', null),
@@ -97,12 +97,12 @@ export async function archiveCustomField(fieldId: string, userId: string) {
   if (error) throw error
 }
 
-/** Guarda (crea o actualiza) el valor de un campo personalizado de un contacto o una empresa. */
+/** Guarda (crea o actualiza) el valor de un campo personalizado de un contacto, empresa o negocio. */
 export async function saveFieldValue(
-  objectType: 'contact' | 'company', organizationId: string, userId: string, recordId: string, fieldId: string, value: string,
+  objectType: 'contact' | 'company' | 'deal', organizationId: string, userId: string, recordId: string, fieldId: string, value: string,
 ) {
-  const table = objectType === 'contact' ? 'contact_custom_values' : 'company_custom_values'
-  const column = objectType === 'contact' ? 'contact_id' : 'company_id'
+  const table = `${objectType}_custom_values`
+  const column = `${objectType}_id`
   const { data: existing, error: lookupError } = await supabase.from(table)
     .select('id').eq('organization_id', organizationId)
     .eq(column, recordId).eq('field_id', fieldId).is('deleted_at', null).maybeSingle()

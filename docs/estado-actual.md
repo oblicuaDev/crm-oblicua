@@ -1,346 +1,249 @@
-# Estado actual del CRM y esquema de datos
+# Estado actual del CRM
 
-**Corte: 24 de octubre de 2026.** Este documento describe lo implementado en
-las rutas, el estado de React y las migraciones de este repositorio. Los archivos
-de `supabase/migrations/` son la fuente de verdad del esquema.
+**Corte: 25 de octubre de 2026 · rama `Negocios`.** Este documento resume qué
+está construido, cómo funciona, el esquema de datos y las reglas de trabajo del
+proyecto. Los archivos de `supabase/migrations/` son la fuente de verdad del
+esquema; `supabase/tests/` contiene las pruebas que lo verifican.
+
+---
+
+## Directriz principal: la personalización vive en los datos de la cuenta
+
+Oblicua CRM es **multicuenta**: cada empresa usuaria (`organizations`) tiene su
+propia lógica de negocio. Por eso:
+
+> **Toda personalización a nivel de cuenta se guarda en la base de datos (o en
+> archivos propios de la cuenta en Storage), nunca en el código fuente del CRM.**
+
+- Campos personalizados, opciones de listas, pipelines, etapas, nombres de
+  etapas, qué etapa significa «ganado» o «perdido», logos, y cualquier
+  configuración futura (plantillas, automatizaciones, permisos por rol…) son
+  **filas por `organization_id`**, administradas desde **Configuración**.
+- El código solo define el **comportamiento genérico** (cómo se muestra un campo
+  de tipo «lista», cómo se mueve un negocio entre etapas…), nunca el contenido
+  específico de una cuenta. Ejemplo correcto: el campo «Documento de identidad»
+  de Visa Fácil se creó como fila en `custom_fields`; ninguna línea de código lo
+  menciona.
+- **No** se agregan columnas a las tablas de objetos para una necesidad de una
+  cuenta: para eso existen los campos personalizados.
+- Las reglas que deben cumplirse siempre (validaciones, permisos, aislamiento
+  entre cuentas) se aplican **en Postgres** (checks, triggers y RLS), no solo en
+  el cliente: el cliente valida para dar buenos mensajes, la base garantiza.
+- Si una regla es global para todas las cuentas (p. ej. la lista de correos
+  gratuitos), vive en una función de la base y, si el cliente la necesita, se
+  replica con un comentario que indique dónde está la original.
+
+---
 
 ## Arquitectura
 
-El cliente usa React 19, TypeScript, Vite 8, React Router 7 y Tailwind CSS 4.
-`AuthContext` mantiene la sesión y carga el perfil y la empresa del usuario.
-`CrmContext` carga contactos y sus campos desde Supabase; los demás objetos
-comerciales siguen en memoria. `AccountGate` exige sesión, perfil activo y
-empresa activa para abrir las rutas privadas.
+- **Cliente:** React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4.
+- **Backend:** Supabase (Postgres + Auth + Storage). No hay servidor propio: el
+  cliente consulta con la clave pública y **la RLS es la autorización efectiva**.
+- `AuthContext`: sesión, perfil y empresa usuaria. `AccountGate` exige sesión,
+  perfil activo y cuenta activa para las rutas privadas.
+- `CrmContext`: carga y muta contactos, empresas, negocios, pipelines, campos
+  personalizados, actividades y asociaciones. Las mutaciones de propietario y
+  de negocios son **optimistas** (se revierten si la base rechaza el cambio).
+- `ToastContext`: notificaciones flotantes (`success`, `error`, `warning`).
+- Variables de entorno: solo `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en
+  `.env.local` (excluido de Git). **Nunca** una clave `service_role` en el cliente.
 
-Una **empresa usuaria** (`organizations`) es el espacio de datos de una cuenta.
-Una **empresa comercial** de `/companies` es un objeto distinto y hoy no tiene
-tabla SQL. El fundador de cada empresa usuaria recibe `superadmin` en Postgres.
-El estado heredado de la interfaz lo representa como `admin`, pero la RLS usa el
-rol real de `profiles` y no esa representación visual.
+### Componentes compartidos (usar siempre para objetos nuevos)
 
-| Área | Estado | Persistencia |
+Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
+
+| Pieza | Archivo | Qué hace |
 | --- | --- | --- |
-| Registro, login, perfil | Funcional | Supabase Auth, `organizations`, `profiles` |
-| Logo de empresa usuaria | Funcional y opcional | Storage privado y `organizations.logo_path` |
-| Contactos y campos de contacto | Funcional | `contacts`, `custom_fields`, `contact_custom_values` |
-| Dashboard | Vista con cálculos del prototipo | Contactos reales y demás objetos en memoria |
-| Empresas comerciales, negocios, tareas, cotizaciones | Interfaces de prototipo | Memoria de React; se pierden al recargar |
-| Notas, actividades, comentarios y asociaciones | Parcial o pendiente | Memoria de React o sin implementar |
-| Equipo y matriz de permisos | Vista inicial | Perfil actual real; matriz en memoria |
+| Lista | `components/list/RecordListPage.tsx` | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas, paginación de 50, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) |
+| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador y acciones), `AssociationCard` |
+| Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
+| Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo |
+| Notas | `components/NoteComposer.tsx` | Ventana flotante arrastrable, texto enriquecido saneado (`lib/richText.ts`) |
+| Importación | `components/ImportRecordsModal.tsx` + `lib/recordExcel.ts` | Plantilla y lectura de Excel **en el navegador** (el archivo no se sube) |
+| UI base | `components/ui.tsx` | `Drawer` animado, `Modal`, `ConfirmDialog`, `SortableHeader`, `MoneyInput`, botones e inputs |
 
-`src/data/seed.ts` conserva datos de referencia, pero no se cargan registros
-comerciales de demostración en una cuenta nueva. Al salir o cambiar de usuario,
-se desmonta el estado comercial en memoria.
+---
 
 ## Módulos
 
-### Registro de cuenta y bienvenida (`/register`, `/welcome`)
+| Módulo | Estado | Persistencia |
+| --- | --- | --- |
+| Registro, login, perfil, logo | Funcional | `auth.users`, `organizations`, `profiles`, Storage |
+| Contactos | Funcional | `contacts`, `contact_custom_values` |
+| Empresas | Funcional | `companies`, `company_custom_values`, `contact_companies` |
+| Negocios y pipelines | Funcional | `deals`, `deal_custom_values`, `pipelines`, `pipeline_stages`, `deal_contacts`, `deal_companies` |
+| Notas (cronología) | Funcional | `activities` |
+| Campos personalizados | Funcional (contactos, empresas, negocios) | `custom_fields` |
+| Dashboard | Parcial: contactos y negocios reales; tareas y cotizaciones de prototipo | Mixto |
+| Tareas, cotizaciones, productos, comentarios | Prototipo en memoria | Se pierden al recargar |
+| Equipo y matriz de permisos | Vista inicial | Perfil real; matriz en memoria (no autoriza nada) |
 
-El wizard pide nombre, apellidos, correo, cargo, contraseña y confirmación;
-después, nombre y NIT de la empresa, más logo JPG/PNG opcional de máximo **200 KB
-(204800 bytes)**. El cliente normaliza el NIT y valida tipo, firma y tamaño del
-archivo. `supabase.auth.signUp` crea el usuario; un trigger de `auth.users` crea
-empresa y perfil en la misma transacción. Si el NIT está repetido o un dato no
-cumple las restricciones, se revierte el alta. El trigger fija `superadmin`: no
-acepta rol ni empresa elegidos por el cliente. Se requiere confirmar el correo.
+### Registro y acceso (`/register`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
 
-El logo se sube después de confirmar e iniciar sesión. Si se seleccionó durante
-el registro, queda temporalmente en IndexedDB de ese navegador. `/welcome`
-permite subirlo, elegirlo de nuevo o continuar sin él. La ruta del objeto se
-guarda en `organizations.logo_path`.
-
-### Login y sesión (`/login`, `/forgot-password`, `/reset-password`)
-
-El login usa Supabase Auth con correo y contraseña. El navegador conserva la
-sesión en almacenamiento local y renueva el access token. La aplicación fija
-una ventana de **30 días desde el inicio de cada sesión**, asociada al
-`session_id`: la renovación del token no reinicia ese plazo. Al vencer, cierra
-la sesión local. Es un límite aplicado por el cliente, no una caducidad del
-refresh token impuesta por Postgres. Cerrar sesión o borrar los datos del
-navegador exige volver a ingresar.
-
-La recuperación envía un enlace por Supabase Auth y permite definir contraseña
-nueva en `/reset-password`. El acceso al CRM requiere volver a cargar un perfil
-y una empresa activos; una cuenta archivada queda fuera.
-
-### Configuración (`/settings/*`)
-
-- **Perfil:** muestra empresa, NIT, correo y rol. Persiste nombre, apellidos y
-  cargo en `profiles`; el correo es de solo lectura.
-- **Equipo:** muestra al usuario actual y su rol. Aún no existen invitaciones,
-  lista persistente de miembros ni alta en una empresa existente.
-- **Permisos:** permite editar una matriz visual para `admin`, `manager` y
-  `sales`. Vive solo en React, se pierde al recargar y **no autoriza consultas
-  SQL**. Las políticas RLS son la autorización efectiva.
-- **Campos:** muestra campos base y deja crear y archivar campos personalizados.
-  Los de contacto persisten; su creación y archivo requieren `superadmin` según
-  RLS. Los de empresas comerciales y negocios solo viven en memoria.
-- **Integraciones:** comprueba si responde la API de Supabase; aún no gestiona
-  integraciones externas.
+El wizard crea usuario, empresa usuaria (nombre + NIT único) y perfil en una
+sola transacción (trigger `oblicua_register_account`); el fundador queda como
+`superadmin`. Logo JPG/PNG opcional de máx. 200 KB, se sube tras confirmar el
+correo. La sesión dura 30 días desde su inicio (límite del cliente). Hoy toda
+alta pública abre una cuenta nueva: aún no hay invitaciones a una existente.
 
 ### Contactos (`/contacts`, `/contacts/:id`)
 
-Los únicos datos base son **nombre, apellido, correo y número telefónico**,
-obligatorios al crear. Cada contacto se guarda con el `organization_id` de la
-cuenta activa. La lista carga contactos no archivados, busca por esos cuatro
-datos y abre la ficha. Los demás atributos se definen por empresa en
-`custom_fields` y sus valores viven en `contact_custom_values`.
+- Campos fijos: **correo** (primero), nombre, apellido, teléfono, **propietario**
+  (por defecto quien crea; editable en tabla, vista previa y ficha) y **fecha de
+  última actividad** (la calcula la base).
+- Al crear un contacto con correo corporativo, la base **crea la empresa del
+  dominio si no existe** («oblicua.co» → «Oblicua.co») y **asocia** contacto y
+  empresa. Los correos gratuitos (Gmail, Hotmail, Outlook, Yahoo, iCloud, ISP
+  de hogar…) no generan empresa (`oblicua_private.is_free_email_domain`).
 
-Los campos cerrados (`select`, `checkbox`) son filtros: hasta cinco aparecen
-arriba y los siguientes se configuran en un panel derecho con grupos «Y»
-(todos) u «O» (cualquiera). El filtrado ocurre en el navegador sobre los
-contactos cargados; todavía no hay paginación ni filtros SQL del servidor.
+### Empresas (`/companies`, `/companies/:id`)
 
-La ficha tiene tres columnas: identidad, fecha, datos y campos personalizados
-a la izquierda; cronología en el centro; tarjetas desplegables de negocios,
-contactos, adjuntos y empresas asociadas a la derecha. Los cinco botones de
-nota, tarea, WhatsApp, registrar correo y enviar correo están visibles pero
-desactivados. La cronología solo lee actividades del estado en memoria. Las
-asociaciones y adjuntos no tienen tablas persistentes. La edición de valores
-personalizados sí se guarda en Supabase.
+- Campos fijos: **dominio web** (primero; se normaliza, es único por cuenta y
+  no admite correos gratuitos), nombre, propietario y última actividad.
+- Mismo comportamiento que contactos (lista, filtros, crear, importar, vista
+  previa, ficha con notas). Asociaciones con contactos persistentes.
 
-### Dashboard (`/`)
+### Negocios y pipelines (`/deals`, `/deals/:id`, `/settings/pipelines`)
 
-Calcula contactos creados, negocios abiertos/ganados, cotizaciones abiertas y
-tareas vencidas, más pipeline y registros recientes. Solo los contactos son
-persistentes. La fecha de referencia está **fijada en el código al 23 de agosto
-de 2026**; los rangos y vencimientos aún no sirven como indicadores actuales.
+- Campos fijos: **nombre**, **valor** (entero en COP, se formatea mientras se
+  escribe), **pipeline**, **etapa** (opciones según el pipeline elegido),
+  **propietario** (se puede elegir **otro usuario** al crear, a diferencia de
+  contactos y empresas) y última actividad.
+- **Un negocio necesita un pipeline:** si la cuenta no tiene ninguno, «Crear»,
+  «Importar» y el «+» del encabezado muestran un aviso que lleva a
+  Configuración → Pipelines (solo el superadministrador puede configurarlos).
+- Vista **Panel** (tablero por etapas del pipeline elegido, con arrastrar y
+  soltar) y vista **Lista** (tabla común, filtrable por pipeline). La vista
+  elegida se recuerda en el navegador.
+- Configuración → Pipelines: explica qué es un pipeline; crear (con 6 etapas
+  sugeridas), renombrar, reordenar etapas, marcar cada etapa como *en curso*,
+  *cierre ganado* o *cierre perdido*, agregar y eliminar. No se puede eliminar
+  una etapa ni un pipeline con negocios activos (lo impide la base).
+- Importación por Excel: pipeline y etapa por **nombre**; la etapa debe
+  pertenecer al pipeline de la fila. El propietario es quien importa.
+- Aceptar una cotización (prototipo) mueve el negocio a la etapa «ganado» de su
+  pipeline.
 
-### Empresas comerciales (`/companies`, `/companies/:id`)
+### Actividades y notas
 
-Mismo comportamiento que contactos: lista con búsqueda, fila de filtros
-(propietario, fecha de creación y campos cerrados), orden por columnas,
-paginación de 50, menú «Agregar empresas» (crear/importar), vista previa y
-ficha a tres columnas con notas. Campos base: **dominio web, nombre y
-propietario**. El dominio se normaliza (sin protocolo, `www` ni ruta), es único
-por cuenta y no admite correos gratuitos (Gmail, Yahoo, Hotmail, Outlook,
-iCloud…). Persiste en `companies` y `company_custom_values`. Contactos y
-empresas comparten `RecordListPage`, `RecordParts`, `RecordOwnerSelect`,
-`NoteComposer` e `ImportRecordsModal` para mantener las funciones uniformes.
-La asociación contacto ↔ empresa es persistente y automática por dominio del correo; la asociación manual («Agregar») y con negocios está pendiente.
+Notas con autor (`created_by`), texto enriquecido saneado con lista blanca
+(negrita, cursiva, subrayado, enlaces http/https/mailto), plegables, con
+buscador y eliminación lógica solo por su autor. Una nota pertenece a **un**
+registro: contacto, empresa o negocio. Los demás tipos de actividad (llamada,
+reunión, correo, WhatsApp, tarea) están en la interfaz pero deshabilitados.
 
-### Negocios (`/deals`, `/deals/:id`)
+### Campos personalizados (Configuración → Campos)
 
-La lista alterna tablero por etapas y tabla, con búsqueda y filtros. Puede
-mover negocios entre etapas en memoria y la ficha muestra sus datos y
-asociaciones disponibles. El botón «Agregar negocios» de la lista aún no tiene
-acción; el menú global ofrece creación en memoria. No hay `public.deals` ni
-relación SQL entre contactos y negocios.
+Por cuenta y por objeto (contacto, empresa, negocio). Tipos: texto, texto
+multilínea, número, **solo dígitos** (documentos y códigos; conserva ceros a la
+izquierda), fecha, lista desplegable y casilla. La base valida el tipo y las
+opciones en cada guardado. Solo el superadministrador crea y archiva campos.
+Los campos de lista y casilla aparecen como filtros en las tablas.
 
-### Tareas (`/tasks`)
+### Pendiente
 
-Permite crear, filtrar, cambiar estado y asociar tareas a objetos del estado
-actual. Todo se pierde al recargar. La pantalla utiliza una fecha «hoy» fija de
-**23 de agosto de 2026** para sus filtros de vencimiento. No existe tabla SQL.
+- Asociación manual («+ Agregar») entre registros y adjuntos.
+- Archivar/restaurar contactos, empresas y negocios desde la interfaz.
+- Tareas, cotizaciones, productos y comentarios persistentes.
+- Invitar usuarios a una cuenta existente; permisos por rol reales.
+- Paginación y filtros del lado del servidor (hoy se cargan todos los registros
+  de la cuenta y se filtran en el navegador).
 
-### Cotizaciones (`/quotes`, `/quotes/new`, `/quotes/:id`, `/quotes/:id/edit`)
+---
 
-Hay listado con filtros y editor por pasos, líneas de producto, descuentos,
-IVA, condiciones y cálculo de totales. Crear, editar, cambiar estado y eliminar
-modifican solo React. La numeración `COT-2026-...` se calcula en memoria y no
-garantiza unicidad. El catálogo de productos tampoco tiene tabla. No hay envío
-real ni documentos persistentes.
+## Esquema de datos
 
-### Actividades, comentarios, búsqueda y creación rápida
-
-Los componentes de actividades y comentarios permiten registros temporales en
-las fichas donde están integrados. La ficha nueva de contacto muestra su
-cronología de solo lectura y deja pendiente la captura desde sus botones. La
-búsqueda global busca en contactos cargados y en empresas comerciales y
-negocios en memoria; no consulta un índice del servidor. «Crear registro» abre
-formularios rápidos: contactos persiste, y empresas comerciales, negocios y
-tareas solo cambian memoria.
-
-## Esquema de base de datos
-
-Hay **cinco tablas propias en `public`**, además de `auth.users` y Storage
-administrados por Supabase. No hay tablas para empresas comerciales, negocios,
-tareas, cotizaciones, productos, notas, actividades, comentarios, adjuntos ni
-sus asociaciones.
+Todas las tablas propias tienen `organization_id`, `created_at`, `updated_at`,
+`created_by` y borrado lógico (`deleted_at`, `deleted_by`); **no hay borrado
+físico**. Las relaciones usan FK compuestas `(organization_id, id)` para que
+ningún registro pueda apuntar a otra cuenta.
 
 ```mermaid
 erDiagram
-    AUTH_USERS ||--|| PROFILES : "id"
-    AUTH_USERS ||--o{ ORGANIZATIONS : "created_by"
-    ORGANIZATIONS ||--o{ PROFILES : "organization_id"
-    ORGANIZATIONS ||--o{ CONTACTS : "organization_id"
-    ORGANIZATIONS ||--o{ CUSTOM_FIELDS : "organization_id"
-    CONTACTS ||--o{ CONTACT_CUSTOM_VALUES : "organization_id + contact_id"
-    CUSTOM_FIELDS ||--o{ CONTACT_CUSTOM_VALUES : "organization_id + field_id"
+    ORGANIZATIONS ||--o{ PROFILES : "miembros"
+    ORGANIZATIONS ||--o{ CUSTOM_FIELDS : "configura"
+    ORGANIZATIONS ||--o{ PIPELINES : "configura"
+    PIPELINES ||--o{ PIPELINE_STAGES : "etapas"
+    PROFILES ||--o{ CONTACTS : "propietario"
+    PROFILES ||--o{ COMPANIES : "propietario"
+    PROFILES ||--o{ DEALS : "propietario"
+    PIPELINE_STAGES ||--o{ DEALS : "etapa"
+    CONTACTS ||--o{ CONTACT_COMPANIES : ""
+    COMPANIES ||--o{ CONTACT_COMPANIES : ""
+    DEALS ||--o{ DEAL_CONTACTS : ""
+    DEALS ||--o{ DEAL_COMPANIES : ""
+    CONTACTS ||--o{ CONTACT_CUSTOM_VALUES : "valores"
+    COMPANIES ||--o{ COMPANY_CUSTOM_VALUES : "valores"
+    DEALS ||--o{ DEAL_CUSTOM_VALUES : "valores"
+    CONTACTS ||--o{ ACTIVITIES : "notas"
+    COMPANIES ||--o{ ACTIVITIES : "notas"
+    DEALS ||--o{ ACTIVITIES : "notas"
 ```
 
-### `auth.users`
-
-Supabase gestiona identidad, correo y contraseña. `auth.users.id` es
-`profiles.id`. El trigger `oblicua_register_account` llama a
-`oblicua_private.register_account()` tras el alta. Hoy toda alta pública abre
-una empresa nueva.
-
-### `public.organizations` — empresa usuaria
-
-| Columna | Tipo y regla | Uso |
+| Tabla | Columnas propias | Reglas clave |
 | --- | --- | --- |
-| `id` | `uuid` PK, generado | Identificador del tenant |
-| `name` | `text` obligatorio, 2–160 caracteres | Nombre de cuenta |
-| `nit` | `text` obligatorio, 6–15 dígitos y dígito opcional | NIT normalizado |
-| `logo_path` | `text` opcional, debe empezar por `id/` | Ruta en Storage |
-| `created_at`, `updated_at` | `timestamptz` obligatorios | Auditoría |
-| `created_by` | `uuid` obligatorio → `auth.users.id` | Fundador |
-| `deleted_at`, `deleted_by` | `timestamptz` y `uuid` → `auth.users.id`, juntos o nulos | Borrado lógico |
+| `organizations` | `name`, `nit`, `logo_path` | NIT único (también su base sin dígito de verificación) |
+| `profiles` | `first_name`, `last_name`, `job_title`, `role` | `role`: `superadmin`, `admin`, `manager`, `sales`; el cliente no puede cambiarlo |
+| `contacts` | `first_name`, `last_name`, `email`, `phone`, `owner_id`, `last_activity_at` | Al insertar, `owner_id` = quien crea; trigger de empresa automática por dominio |
+| `companies` | `name`, `domain`, `owner_id`, `last_activity_at` | Dominio normalizado, único activo por cuenta, sin correos gratuitos |
+| `contact_companies` | `contact_id`, `company_id` | Par activo único |
+| `pipelines` | `name`, `position` | Nombre activo único por cuenta; solo superadmin escribe |
+| `pipeline_stages` | `pipeline_id`, `name`, `position`, `outcome` | `outcome`: `open`, `won`, `lost`; solo superadmin escribe |
+| `deals` | `name`, `amount` (bigint ≥ 0), `pipeline_id`, `stage_id`, `owner_id`, `last_activity_at` | La etapa debe pertenecer al pipeline (FK compuesta + trigger); propietario puede ser otro usuario activo |
+| `deal_contacts`, `deal_companies` | `deal_id` + `contact_id` / `company_id` | Par activo único |
+| `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
+| `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
+| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html` | Exactamente un registro destino; solo el autor edita o archiva |
 
-`nit` es único. Un índice adicional impide duplicar la parte base del NIT con
-y sin dígito de verificación. Un trigger mantiene `updated_at`.
+Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
+`is_superadmin`, `is_free_email_domain`, `company_domain_from_email`, validadores
+de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
+`last_activity_at`) y `protect_pipeline_in_use`. Expuesta: `public.organization_members()`
+(miembros activos de la propia cuenta con su correo).
 
-### `public.profiles` — usuario y pertenencia
+### Seguridad (RLS)
 
-| Columna | Tipo y regla | Uso |
-| --- | --- | --- |
-| `id` | `uuid` PK → `auth.users.id` | Un perfil por usuario |
-| `organization_id` | `uuid` obligatorio → `organizations.id` | Empresa del usuario |
-| `first_name`, `last_name` | `text` obligatorios, 1–80 caracteres | Nombre y apellidos |
-| `job_title` | `text` obligatorio, 1–120 caracteres | Cargo |
-| `role` | `text`: `superadmin`, `admin`, `manager`, `sales` | Rol SQL |
-| `created_at`, `updated_at` | `timestamptz` obligatorios | Auditoría |
-| `deleted_at`, `deleted_by` | `timestamptz` y `uuid` → `auth.users.id`, juntos o nulos | Borrado lógico |
+- `anon` no tiene acceso a ninguna tabla propia.
+- Cada usuario solo lee y escribe filas de **su** cuenta activa.
+- Configuración (campos, pipelines, etapas, logo) solo la escribe el
+  `superadmin`.
+- Archivar exige que quien archiva quede como `deleted_by`; donde hace falta,
+  una política permite al autor leer sus filas archivadas (Postgres valida la
+  fila nueva de un `UPDATE` contra las políticas de lectura).
 
-`organization_id NOT NULL` obliga a que cada usuario de aplicación pertenezca
-a una empresa. No existe aún flujo para agregar usuarios a una existente.
+---
 
-### `public.contacts` — cuatro campos base
+## Migraciones (en orden)
 
-| Columna | Tipo y regla | Uso |
-| --- | --- | --- |
-| `id` | `uuid` PK, generado | Contacto |
-| `organization_id` | `uuid` obligatorio → `organizations.id` | Empresa dueña |
-| `first_name`, `last_name` | `text` obligatorios, 1–80 caracteres | Nombre y apellido |
-| `email` | `text` obligatorio, patrón básico de correo | Correo |
-| `phone` | `text` obligatorio, 3–40 caracteres | Teléfono |
-| `owner_id` | `uuid` obligatorio → `profiles(organization_id, id)` | Propietario; editable |
-| `created_at`, `updated_at` | `timestamptz` obligatorios | Auditoría |
-| `created_by` | `uuid` obligatorio → `auth.users.id` | Creador |
-| `deleted_at`, `deleted_by` | `timestamptz` y `uuid` → `auth.users.id`, juntos o nulos | Borrado lógico |
+1. `20261024170007_account_registration.sql` — cuentas, perfiles, alta atómica, RLS, bucket de logos.
+2. `20261024170741_unique_company_nit.sql` — NIT base único.
+3. `20261025001101_contact_module.sql` — contactos, campos y valores.
+4. `20261025001643_archived_custom_field_access.sql` — lectura de campos archivados por superadmin.
+5. `20261025120000_contact_owner.sql` — propietario de contactos y lectura de perfiles de la cuenta.
+6. `20261025130000_organization_members.sql` — miembros con correo.
+7. `20261025140000_activities_notes.sql` — notas.
+8. `20261025150000_activities_archive_access.sql` — archivado de actividades por su autor.
+9. `20261026090000_company_module.sql` — empresas, valores y notas de empresa.
+10. `20261026100000_contact_company_auto_association.sql` — empresa automática por dominio y asociación.
+11. `20261026110000_free_email_domains.sql` / 12. `20261026120000_free_email_domains_exact.sql` — lista única de correos gratuitos.
+13. `20261026130000_last_activity_at.sql` — fecha de última actividad.
+14. `20261026140000_digits_field_type.sql` — tipo «Solo dígitos».
+15. `20261027090000_deal_module.sql` — pipelines, etapas, negocios, valores, asociaciones y notas de negocio.
 
-`(organization_id, id)` también es único para permitir FK compuestas. El
-correo **no** es único. Existen índices parciales de contactos activos por
-empresa y fecha, y por email en minúsculas.
+Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
+los cambios van en una migración nueva.
 
-### `public.custom_fields` — definición de campos
-
-| Columna | Tipo y regla | Uso |
-| --- | --- | --- |
-| `id` | `uuid` PK, generado | Campo |
-| `organization_id` | `uuid` obligatorio → `organizations.id` | Empresa dueña |
-| `object_type` | `text`: `contact`, `company`, `deal` | Tipo de registro |
-| `field_key` | `text`, patrón `^[a-z][a-z0-9_]{0,63}$` | Nombre interno |
-| `label` | `text` obligatorio, 1–120 caracteres | Etiqueta |
-| `field_type` | `text`, `textarea`, `number`, `digits`, `date`, `select`, `checkbox` | Tipo de entrada |
-| `options` | `text[]`, 1–100 para `select`; vacío en otros tipos | Valores cerrados |
-| `required` | `boolean`, predeterminado `false` | Exigencia del formulario |
-| `description` | `text` opcional | Ayuda |
-| `created_at`, `updated_at` | `timestamptz` obligatorios | Auditoría |
-| `created_by` | `uuid` obligatorio → `auth.users.id` | Creador |
-| `deleted_at`, `deleted_by` | `timestamptz` y `uuid` → `auth.users.id`, juntos o nulos | Borrado lógico |
-
-`(organization_id, object_type, field_key)` es único **entre campos activos**.
-El esquema permite definiciones `company` y `deal`, pero la UI solo persiste
-las de contacto.
-
-### `public.contact_custom_values` — valores por contacto
-
-| Columna | Tipo y regla | Uso |
-| --- | --- | --- |
-| `id` | `uuid` PK, generado | Fila de valor |
-| `organization_id` | `uuid` obligatorio | Empresa del contacto y del campo |
-| `contact_id` | `uuid` obligatorio | Contacto |
-| `field_id` | `uuid` obligatorio | Definición |
-| `value` | `text` obligatorio, máximo 4000 caracteres | Valor serializado |
-| `created_at`, `updated_at` | `timestamptz` obligatorios | Auditoría |
-| `created_by` | `uuid` obligatorio → `auth.users.id` | Creador |
-| `deleted_at`, `deleted_by` | `timestamptz` y `uuid` → `auth.users.id`, juntos o nulos | Borrado lógico |
-
-Las FK compuestas `(organization_id, contact_id)` y `(organization_id,
-field_id)` impiden cruzar empresas. `(contact_id, field_id)` es único incluso
-si la fila se archiva. Un trigger exige un campo de contacto activo y valida
-opciones de lista, `true`/`false`, número y formato de fecha. Todos los valores
-se serializan como texto; no se agregan columnas a `contacts`.
-
-### Storage: `organization-logos`
-
-Bucket privado, limitado a `image/jpeg` o `image/png` y 204800 bytes por objeto.
-La ruta comienza por el UUID de la empresa. La lectura se restringe a quien
-puede acceder a esa empresa; la inserción exige `superadmin` activo. El cliente
-lee con URL firmada breve. No hay políticas de `UPDATE` ni `DELETE` de objetos;
-los logos anteriores se conservan al reemplazar uno.
-
-## RLS, soft delete y límites del esquema
-
-- RLS está habilitada en las cinco tablas. `anon` no tiene acceso directo.
-  Los usuarios autenticados leen datos de su empresa activa; en `profiles`
-  leen su propio perfil. Las políticas de escritura validan empresa y usuario.
-- Solo `superadmin` puede crear y archivar definiciones de campos o cambiar la
-  ruta del logo. El cliente no puede modificar `profiles.role`, la empresa del
-  perfil ni `organization_id` de contactos, campos o valores.
-- No se concede `DELETE` físico. Todas las tablas propias tienen
-  `deleted_at`/`deleted_by` y las consultas normales ocultan archivados.
-  Archivar campos de contacto ya tiene UI; archivar/restaurar contactos y
-  restaurar campos aún no. El superadministrador puede leer campos archivados
-  para una futura restauración.
-- El formulario exige los campos personalizados marcados `required` al crear
-  un contacto. La base valida el valor **cuando se envía**, pero todavía no
-  obliga a que todo contacto tenga una fila para cada campo requerido.
-- No existen FK persistentes hacia empresas comerciales, negocios, adjuntos o
-  actividades. Las asociaciones visibles del prototipo viven en React.
-
-## Migraciones, pruebas y configuración
-
-Las migraciones vigentes, en orden, son:
-
-1. `20261024170007_account_registration.sql`: empresas, perfiles, alta
-   atómica, RLS y bucket.
-2. `20261024170741_unique_company_nit.sql`: NIT base único.
-3. `20261025001101_contact_module.sql`: contactos, campos, valores y RLS.
-4. `20261025001643_archived_custom_field_access.sql`: lectura de campos
-   archivados por `superadmin`.
-5. `20261025120000_contact_owner.sql`: `contacts.owner_id` (propietario,
-   FK compuesta a `profiles` de la misma empresa, por defecto el creador y
-   obligatorio como creador al insertar) y lectura de perfiles de la empresa.
-6. `20261025130000_organization_members.sql`: miembros de la cuenta con correo.
-7. `20261025140000_activities_notes.sql`: tabla `activities` (notas con autor).
-8. `20261025150000_activities_archive_access.sql`: archivado de actividades por su autor.
-9. `20261026090000_company_module.sql`: `companies`, `company_custom_values` y
-   notas de empresa (`activities.company_id`).
-10. `20261026100000_contact_company_auto_association.sql`: tabla
-   `contact_companies` y trigger que, al crear un contacto con correo
-   corporativo, crea la empresa del dominio si no existe («oblicua.co» →
-   «Oblicua.co») y asocia contacto y empresa. Los correos gratuitos no generan
-   empresa. Se aplicó también a los contactos existentes.
-11. `20261026110000_free_email_domains.sql` y `20261026120000_free_email_domains_exact.sql`:
-   lista única de correos gratuitos (`oblicua_private.is_free_email_domain`).
-12. `20261026130000_last_activity_at.sql`: `last_activity_at` en contactos y
-   empresas, mantenida por trigger al crear o archivar actividades; el cliente
-   no puede escribirla.
-13. `20261026140000_digits_field_type.sql`: tipo de campo `digits` («Solo
-   dígitos») para todas las cuentas, validado en contactos y empresas.
-
-El frontend toma `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` de `.env.local` al
-compilar. Vite expone **solo esas dos variables públicas** mediante una lista
-explícita. `.env.local` está excluido de Git; una clave `service_role` nunca
-debe ir al cliente.
+## Pruebas y verificación
 
 ```sh
 npm run build
 npm run lint
-npm run test:config
-npm run test:auth
-npm run supabase:check
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/account_registration.sql
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_module.sql
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_owner.sql
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/activities.sql
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/company_module.sql
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/contact_company_association.sql
-DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/last_activity.sql
+for t in account_registration contact_module contact_owner activities company_module \
+         contact_company_association last_activity deal_module; do
+  DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
+done
 ```
 
-Las pruebas SQL se ejecutan en transacciones que revierten sus registros. La
-explicación detallada del backend y Auth está en `docs/backend.md`.
+Cada prueba SQL corre en una transacción que se revierte y termina con una fila
+`PASS: …`. Toda regla nueva de la base debe venir con su prueba.

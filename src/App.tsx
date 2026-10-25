@@ -24,6 +24,7 @@ import SettingsLayout from './pages/settings/SettingsLayout'
 import Team from './pages/settings/Team'
 import Permissions from './pages/settings/Permissions'
 import Fields from './pages/settings/Fields'
+import Pipelines from './pages/settings/Pipelines'
 import Profile from './pages/settings/Profile'
 import Integrations from './pages/settings/Integrations'
 
@@ -62,6 +63,7 @@ function App() {
             <Route path="team" element={<Team />} />
             <Route path="permissions" element={<Permissions />} />
             <Route path="fields" element={<Fields />} />
+            <Route path="pipelines" element={<Pipelines />} />
             <Route path="integrations" element={<Integrations />} />
           </Route>
         </Route>

@@ -35,6 +35,8 @@ function QuoteEditor() {
     currentUser,
     addQuote,
     updateQuote,
+    contactsForDeal,
+    companiesForDeal,
   } = useCrm()
 
   const existing = id ? quotes.find((q) => q.id === id) : undefined
@@ -47,9 +49,9 @@ function QuoteEditor() {
   )
   const [dealId, setDealId] = useState(existing?.dealId ?? presetDealId)
   const [contactId, setContactId] = useState(
-    existing?.contactId ?? presetDeal?.contactIds[0] ?? '',
+    existing?.contactId ?? (presetDeal ? contactsForDeal(presetDeal.id)[0]?.id : undefined) ?? '',
   )
-  const [companyId, setCompanyId] = useState(existing?.companyId ?? presetDeal?.companyId ?? '')
+  const [companyId, setCompanyId] = useState(existing?.companyId ?? (presetDeal ? companiesForDeal(presetDeal.id)[0]?.id : undefined) ?? '')
   const [ownerId, setOwnerId] = useState(existing?.ownerId ?? currentUser.id)
   const [status, setStatus] = useState<QuoteStatus>(existing?.status ?? 'Borrador')
   const [expiresAt, setExpiresAt] = useState(existing?.expiresAt ?? '2026-09-30')
@@ -165,8 +167,8 @@ function QuoteEditor() {
                   setDealId(v)
                   const d = deals.find((x) => x.id === v)
                   if (d) {
-                    setCompanyId(d.companyId ?? '')
-                    setContactId(d.contactIds[0] ?? '')
+                    setCompanyId(companiesForDeal(d.id)[0]?.id ?? '')
+                    setContactId(contactsForDeal(d.id)[0]?.id ?? '')
                   }
                 }}
                 options={[

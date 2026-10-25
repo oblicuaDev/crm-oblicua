@@ -61,34 +61,35 @@ export type Company = {
   lastActivityAt?: string
 }
 
-export type DealStage =
-  | 'Exploración'
-  | 'Presentación programada'
-  | 'En seguimiento'
-  | 'Bloqueado'
-  | 'Cierre ganado'
-  | 'Cierre perdido'
+/** Proceso de venta configurable por cuenta (p. ej. «Ventas», «Renovaciones»). */
+export type Pipeline = {
+  id: string
+  name: string
+  position: number
+}
 
-export const DEAL_STAGES: DealStage[] = [
-  'Exploración',
-  'Presentación programada',
-  'En seguimiento',
-  'Bloqueado',
-  'Cierre ganado',
-  'Cierre perdido',
-]
+/** Resultado de una etapa: en curso, cierre ganado o cierre perdido. */
+export type StageOutcome = 'open' | 'won' | 'lost'
+
+export type PipelineStage = {
+  id: string
+  pipelineId: string
+  name: string
+  position: number
+  outcome: StageOutcome
+}
 
 export type Deal = {
   id: string
   name: string
+  /** Valor entero en la moneda de la cuenta (COP). */
   amount: number
-  stage: DealStage
-  closeDate: string
+  pipelineId: string
+  stageId: string
   ownerId: string
-  companyId?: string
-  contactIds: string[]
   createdAt: string
-  priority: 'Baja' | 'Media' | 'Alta'
+  /** La mantiene la base al crear o archivar actividades. */
+  lastActivityAt?: string
 }
 
 export type Activity = {

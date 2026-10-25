@@ -13,7 +13,7 @@ const objectTabs: { value: ObjectType; label: string }[] = [
 const defaultFields: Record<ObjectType, string[]> = {
   contact: ['Correo electrónico', 'Nombre', 'Apellido', 'Número telefónico', 'Propietario', 'Fecha de última actividad'],
   company: ['Dominio web de la empresa', 'Nombre de la empresa', 'Propietario', 'Fecha de última actividad'],
-  deal: ['Nombre', 'Valor', 'Etapa', 'Fecha de cierre', 'Prioridad', 'Propietario', 'Empresa', 'Contactos'],
+  deal: ['Nombre del negocio', 'Valor del negocio', 'Pipeline', 'Etapa del negocio', 'Propietario', 'Fecha de última actividad'],
 }
 
 function slugify(label: string) {

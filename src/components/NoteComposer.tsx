@@ -14,7 +14,7 @@ const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize(
  * puede arrastrar por toda la interfaz desde su barra de título.
  */
 export default function NoteComposer({ target: initialTarget, onClose }: { target?: ActivityTarget; onClose: () => void }) {
-  const { contacts, companies, addNote } = useCrm()
+  const { contacts, companies, deals, addNote } = useCrm()
   const toast = useToast()
   const [targetRef, setTargetRef] = useState<ActivityTarget | null>(initialTarget ?? null)
   const [query, setQuery] = useState('')
@@ -30,7 +30,8 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
   const options = useMemo<Option[]>(() => [
     ...contacts.map((c) => ({ objectType: 'contact' as const, id: c.id, title: `${c.firstName} ${c.lastName}`, subtitle: c.email })),
     ...companies.map((c) => ({ objectType: 'company' as const, id: c.id, title: c.name, subtitle: c.domain })),
-  ], [contacts, companies])
+    ...deals.map((d) => ({ objectType: 'deal' as const, id: d.id, title: d.name, subtitle: 'Negocio' })),
+  ], [contacts, companies, deals])
   const target = targetRef ? options.find((o) => o.objectType === targetRef.objectType && o.id === targetRef.id) : undefined
 
   const matches = useMemo(() => {
@@ -127,14 +128,14 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
             </span>
           ) : (
             <div className="relative flex-1">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar contacto o empresa…" aria-label="Buscar registro asociado"
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar contacto, empresa o negocio…" aria-label="Buscar registro asociado"
                 className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-teal-500" />
               {matches.length > 0 && (
                 <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
                   {matches.map((c) => (
                     <li key={`${c.objectType}-${c.id}`}>
                       <button type="button" onClick={() => { setTargetRef({ objectType: c.objectType, id: c.id }); setQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
-                        <span className="block text-sm text-navy-700">{c.title} <span className="text-xs text-navy-500">· {c.objectType === 'contact' ? 'Contacto' : 'Empresa'}</span></span>
+                        <span className="block text-sm text-navy-700">{c.title} <span className="text-xs text-navy-500">· {c.objectType === 'contact' ? 'Contacto' : c.objectType === 'company' ? 'Empresa' : 'Negocio'}</span></span>
                         <span className="block text-xs text-navy-500">{c.subtitle}</span>
                       </button>
                     </li>

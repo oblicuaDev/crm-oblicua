@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Avatar, Badge, Card, Select, cop, formatDate } from '../components/ui'
-import { DEAL_STAGES, quoteTotals } from '../types'
+import { quoteTotals } from '../types'
 
 const TODAY = new Date('2026-08-23')
 
@@ -14,7 +14,7 @@ const rangeOptions = [
 ]
 
 function Dashboard() {
-  const { contacts, deals, tasks, quotes, users, currentUser, userById } = useCrm()
+  const { contacts, deals, tasks, quotes, users, currentUser, userById, stages, pipelines, stagesFor } = useCrm()
   const [range, setRange] = useState('30')
   const [ownerFilter, setOwnerFilter] = useState('all')
 
@@ -32,10 +32,12 @@ function Dashboard() {
   const filteredDeals = deals.filter((d) => byOwner(d.ownerId))
   const filteredTasks = tasks.filter((t) => byOwner(t.assigneeId))
 
-  const openDeals = filteredDeals.filter(
-    (d) => d.stage !== 'Cierre ganado' && d.stage !== 'Cierre perdido',
-  )
-  const wonDeals = filteredDeals.filter((d) => d.stage === 'Cierre ganado')
+  // Ganado/perdido salen del resultado de la etapa que configuró la cuenta.
+  const outcomeOf = (stageId: string) => stages.find((stage) => stage.id === stageId)?.outcome ?? 'open'
+  const openDeals = filteredDeals.filter((d) => outcomeOf(d.stageId) === 'open')
+  const wonDeals = filteredDeals.filter((d) => outcomeOf(d.stageId) === 'won')
+  const boardPipeline = pipelines[0]
+  const boardStages = boardPipeline ? stagesFor(boardPipeline.id) : []
   const pipelineValue = openDeals.reduce((s, d) => s + d.amount, 0)
   const wonValue = wonDeals.reduce((s, d) => s + d.amount, 0)
   const overdueTasks = filteredTasks.filter(
@@ -92,19 +94,20 @@ function Dashboard() {
       <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
         {/* Pipeline por etapa */}
         <Card className="p-4">
-          <p className="font-semibold text-navy-700 mb-4">Negocios por etapa del pipeline</p>
+          <p className="font-semibold text-navy-700 mb-4">Negocios por etapa{boardPipeline ? ` · ${boardPipeline.name}` : ''}</p>
           <div className="space-y-3">
-            {DEAL_STAGES.map((stage) => {
-              const stageDeals = filteredDeals.filter((d) => d.stage === stage)
+            {boardStages.length === 0 && <p className="text-sm text-navy-500">Aún no hay pipelines configurados.</p>}
+            {boardStages.map((stage) => {
+              const stageDeals = filteredDeals.filter((d) => d.stageId === stage.id)
               const total = stageDeals.reduce((s, d) => s + d.amount, 0)
               const maxCount = Math.max(
                 1,
-                ...DEAL_STAGES.map((s) => filteredDeals.filter((d) => d.stage === s).length),
+                ...boardStages.map((s) => filteredDeals.filter((d) => d.stageId === s.id).length),
               )
               return (
-                <Link key={stage} to="/deals" className="block group">
+                <Link key={stage.id} to="/deals" className="block group">
                   <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="text-navy-700 group-hover:text-teal-600">{stage}</span>
+                    <span className="text-navy-700 group-hover:text-teal-600">{stage.name}</span>
                     <span className="text-navy-500">
                       {stageDeals.length} · {cop.format(total)}
                     </span>
@@ -112,9 +115,9 @@ function Dashboard() {
                   <div className="h-2 bg-canvas rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
-                        stage === 'Cierre ganado'
+                        stage.outcome === 'won'
                           ? 'bg-green-500'
-                          : stage === 'Cierre perdido'
+                          : stage.outcome === 'lost'
                             ? 'bg-orange-600'
                             : 'bg-teal-500'
                       }`}

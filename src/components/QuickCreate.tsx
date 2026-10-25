@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Button, Input, Label, Modal, Select, Textarea } from './ui'
-import { DEAL_STAGES, type DealStage, type ObjectType } from '../types'
+import type { ObjectType } from '../types'
 import NewContactDrawer from './NewContactDrawer'
 import NewCompanyDrawer from './NewCompanyDrawer'
+import NewDealDrawer from './NewDealDrawer'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -61,103 +62,9 @@ export default function QuickCreate() {
 
       {creating === 'contact' && <NewContactDrawer open onClose={() => setCreating(null)} />}
       {creating === 'company' && <NewCompanyDrawer open onClose={() => setCreating(null)} />}
-      {creating === 'deal' && <DealForm onClose={() => setCreating(null)} />}
+      {creating === 'deal' && <NewDealDrawer open onClose={() => setCreating(null)} />}
       {creating === 'task' && <TaskForm onClose={() => setCreating(null)} />}
     </>
-  )
-}
-
-function DealForm({ onClose }: { onClose: () => void }) {
-  const { addDeal, companies, users, currentUser } = useCrm()
-  const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const [amount, setAmount] = useState('')
-  const [stage, setStage] = useState<DealStage>('Exploración')
-  const [closeDate, setCloseDate] = useState('2026-09-30')
-  const [companyId, setCompanyId] = useState('')
-  const [priority, setPriority] = useState<'Baja' | 'Media' | 'Alta'>('Media')
-  const [ownerId, setOwnerId] = useState(currentUser.id)
-
-  return (
-    <Modal open title="Crear negocio" onClose={onClose}>
-      <div className="space-y-4">
-        <div>
-          <Label>Nombre del negocio</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Valor (COP)</Label>
-            <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </div>
-          <div>
-            <Label>Fecha de cierre</Label>
-            <Input type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Etapa</Label>
-            <Select
-              value={stage}
-              onChange={(v) => setStage(v as DealStage)}
-              options={DEAL_STAGES.map((s) => ({ value: s, label: s }))}
-              className="w-full"
-            />
-          </div>
-          <div>
-            <Label>Prioridad</Label>
-            <Select
-              value={priority}
-              onChange={(v) => setPriority(v as 'Baja' | 'Media' | 'Alta')}
-              options={['Baja', 'Media', 'Alta'].map((p) => ({ value: p, label: p }))}
-              className="w-full"
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Empresa</Label>
-            <Select
-              value={companyId}
-              onChange={setCompanyId}
-              options={[
-                { value: '', label: 'Sin empresa' },
-                ...companies.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              className="w-full"
-            />
-          </div>
-          <div>
-            <Label>Propietario</Label>
-            <Select
-              value={ownerId}
-              onChange={setOwnerId}
-              options={users.filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))}
-              className="w-full"
-            />
-          </div>
-        </div>
-        <FormActions
-          onClose={onClose}
-          disabled={!name.trim()}
-          onSubmit={() => {
-            const id = addDeal({
-              name: name.trim(),
-              amount: Number(amount) || 0,
-              stage,
-              closeDate,
-              ownerId,
-              companyId: companyId || undefined,
-              contactIds: [],
-              priority,
-            })
-            onClose()
-            navigate(`/deals/${id}`)
-          }}
-        />
-      </div>
-    </Modal>
   )
 }
 

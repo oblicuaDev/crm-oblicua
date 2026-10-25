@@ -121,7 +121,7 @@ const activityLabels: Record<Activity['type'], string> = {
 
 /** Cronología de notas y actividades de un registro (contacto o empresa). */
 export function ActivityTimeline({ objectType, objectId, description }: {
-  objectType: 'contact' | 'company'
+  objectType: 'contact' | 'company' | 'deal'
   objectId: string
   description: string
 }) {

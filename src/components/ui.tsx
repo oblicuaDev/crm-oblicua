@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ActivityType } from '../types'
 
@@ -107,7 +107,8 @@ export function Select({
   onChange,
   options,
   className = '',
-}: {
+  ...rest
+}: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange'> & {
   value: string
   onChange: (v: string) => void
   options: { value: string; label: string }[]
@@ -115,6 +116,7 @@ export function Select({
 }) {
   return (
     <select
+      {...rest}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={`bg-white border border-border-light rounded-md px-2.5 py-1.5 text-sm text-navy-700 ${className}`}
@@ -224,7 +226,7 @@ export function Drawer({
   )
 }
 
-export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input(props: React.ComponentProps<'input'>) {
   const custom = props.className ?? ''
   // Solo ocupa todo el ancho si quien lo usa no fijó uno propio (w-64, w-36…).
   const width = /\bw-/.test(custom) ? '' : 'w-full'
@@ -316,5 +318,47 @@ export function SortableHeader<K extends string>({
         </span>
       </button>
     </th>
+  )
+}
+
+/**
+ * Valor monetario entero (COP): solo admite dígitos y se muestra formateado
+ * mientras se escribe, p. ej. «$ 15.000.000».
+ */
+export function MoneyInput({ value, onChange, className = '', ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+  value: number | null
+  onChange: (value: number | null) => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  const display = value === null ? '' : cop.format(value)
+  // El texto se reformatea en cada tecla: el cursor se deja al final para que
+  // los dígitos se agreguen y se borren en orden.
+  useLayoutEffect(() => {
+    const input = ref.current
+    if (input && document.activeElement === input) input.setSelectionRange(display.length, display.length)
+  }, [display])
+  return (
+    <Input
+      {...props}
+      ref={ref}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      value={display}
+      onChange={(event) => {
+        const digits = event.target.value.replace(/\D/g, '').slice(0, 15)
+        onChange(digits ? Number(digits) : null)
+      }}
+      onKeyDown={(event) => {
+        // Retroceso borra siempre el último dígito, aunque el cursor esté tras un separador.
+        if (event.key === 'Backspace' && value !== null && event.currentTarget.selectionStart === event.currentTarget.selectionEnd) {
+          event.preventDefault()
+          const digits = String(value).slice(0, -1)
+          onChange(digits ? Number(digits) : null)
+        }
+        props.onKeyDown?.(event)
+      }}
+      className={className}
+    />
   )
 }

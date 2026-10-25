@@ -3,19 +3,19 @@ import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import UserPicker from './UserPicker'
 
-/** Propietario de un contacto o una empresa: relación directa con un usuario del CRM. */
+/** Propietario de un contacto, empresa o negocio: relación directa con un usuario del CRM. */
 export default function RecordOwnerSelect({ objectType, recordId, className = '', inline = false }: {
-  objectType: 'contact' | 'company'
+  objectType: 'contact' | 'company' | 'deal'
   recordId: string
   className?: string
   inline?: boolean
 }) {
-  const { contacts, companies, users, setRecordOwner } = useCrm()
+  const { contacts, companies, deals, users, setRecordOwner } = useCrm()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const record = objectType === 'contact'
     ? contacts.find((item) => item.id === recordId)
-    : companies.find((item) => item.id === recordId)
+    : objectType === 'company' ? companies.find((item) => item.id === recordId) : deals.find((item) => item.id === recordId)
   if (!record) return null
 
   async function change(ownerId: string) {

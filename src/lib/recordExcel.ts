@@ -5,8 +5,8 @@ import { domainError, normalizeDomain } from './domain'
 export type BaseColumn = {
   key: string
   label: string
-  /** Mensaje de error, o null si el valor es válido. */
-  validate: (value: string) => string | null
+  /** Mensaje de error, o null si el valor es válido. Recibe la fila ya normalizada hasta esta columna. */
+  validate: (value: string, row: Record<string, string>) => string | null
   normalize?: (value: string) => string
   help?: string
   /** No puede repetirse en el archivo ni con registros existentes. */
@@ -38,6 +38,41 @@ export const CONTACT_IMPORT: ImportConfig = {
     { key: 'lastName', label: 'Apellido', validate: lengthRule('Apellido', 1, 80) },
     { key: 'phone', label: 'Número telefónico', validate: lengthRule('Teléfono', 3, 40) },
   ],
+}
+
+const normalizeName = (value: string) => value.trim().toLocaleLowerCase('es-CO').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+/**
+ * Negocios: pipeline y etapa se escriben por nombre y se traducen al id de la
+ * configuración de la cuenta; la etapa debe pertenecer al pipeline de la fila.
+ */
+export function dealImportConfig(pipelines: { id: string; name: string }[], stages: { id: string; pipelineId: string; name: string }[]): ImportConfig {
+  const pipelineByName = new Map(pipelines.map((p) => [normalizeName(p.name), p.id]))
+  return {
+    sheetName: 'Negocios',
+    fileName: 'plantilla-negocios.xlsx',
+    plural: 'negocios',
+    columns: [
+      { key: 'name', label: 'Nombre del negocio', validate: lengthRule('Nombre del negocio', 1, 200) },
+      { key: 'amount', label: 'Valor del negocio',
+        normalize: (v) => v.replace(/[^0-9]/g, '') || '0',
+        validate: (v) => (/^[$\s0-9.,]*$/.test(v) && v.replace(/[^0-9]/g, '').length <= 15 ? null : 'Valor del negocio: solo números enteros'),
+        help: 'Número entero, sin decimales. Puede llevar puntos de miles o el signo $.' },
+      { key: 'pipeline', label: 'Pipeline',
+        normalize: (v) => pipelineByName.get(normalizeName(v)) ?? v,
+        validate: (v) => (pipelineByName.has(normalizeName(v)) ? null : `Pipeline «${v}» no existe`),
+        help: `Nombre exacto de un pipeline: ${pipelines.map((p) => p.name).join(', ') || '(no hay pipelines)'}.` },
+      { key: 'stage', label: 'Etapa del negocio',
+        normalize: (v) => v,
+        validate: (v, row) => {
+          const stage = stages.find((s) => s.pipelineId === row.pipeline && normalizeName(s.name) === normalizeName(v))
+          if (!stage) return `Etapa «${v}» no existe en ese pipeline`
+          row.stage = stage.id
+          return null
+        },
+        help: 'Nombre de una etapa del pipeline de la misma fila.' },
+    ],
+  }
 }
 
 export const COMPANY_IMPORT: ImportConfig = {
@@ -149,7 +184,7 @@ function normalizeValue(field: CustomField, raw: string): { value?: string; erro
     }
     case 'digits': {
       // Excel suele quitar ceros iniciales o agregar espacios: se limpian los separadores.
-      const v = raw.replace(/[\s.\-]/g, '')
+      const v = raw.replace(/[\s.-]/g, '')
       return /^[0-9]+$/.test(v) ? { value: v } : { error: `«${field.label}» solo admite dígitos` }
     }
     case 'date': {
@@ -207,7 +242,7 @@ export async function parseImportFile(config: ImportConfig, file: File, fields: 
 
     const problems: string[] = []
     for (const column of config.columns) {
-      const problem = column.validate(base[column.key])
+      const problem = column.validate(base[column.key], base)
       if (problem) problems.push(problem)
       else if (column.normalize) base[column.key] = column.normalize(base[column.key])
       if (!problem && column.unique) {

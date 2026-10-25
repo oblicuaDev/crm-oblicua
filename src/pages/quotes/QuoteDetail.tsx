@@ -24,6 +24,7 @@ function QuoteDetail() {
     setQuoteStatus,
     deleteQuote,
     moveDeal,
+    stagesFor,
     addActivity,
     currentUser,
   } = useCrm()
@@ -54,13 +55,15 @@ function QuoteDetail() {
 
   function accept() {
     setQuoteStatus(quote!.id, 'Aceptada')
-    if (deal) moveDeal(deal.id, 'Cierre ganado')
+    // Aceptar mueve el negocio a la etapa «ganado» de su pipeline, si existe.
+    const won = deal ? stagesFor(deal.pipelineId).find((stage) => stage.outcome === 'won') : undefined
+    if (deal && won) void moveDeal(deal.id, won.id).catch(() => undefined)
     addActivity({
       type: 'note',
       objectType: 'deal',
       objectId: quote!.dealId,
       authorId: currentUser.id,
-      body: `Cotización ${quote!.number} aceptada por el cliente. El negocio pasa a Cierre ganado.`,
+      body: `Cotización ${quote!.number} aceptada por el cliente. El negocio pasa a su etapa de cierre ganado.`,
     })
   }
 

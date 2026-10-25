@@ -11,7 +11,7 @@ import { Button, Modal } from './ui'
 export default function ImportRecordsModal({ open, onClose, objectType, config, onImport, existing }: {
   open: boolean
   onClose: () => void
-  objectType: 'contact' | 'company'
+  objectType: 'contact' | 'company' | 'deal'
   config: ImportConfig
   /** Guarda las filas válidas; devuelve cuántas se crearon. */
   onImport: (rows: ImportRow[], onProgress: (done: number) => void) => Promise<number>
@@ -21,10 +21,10 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
   const { fieldsFor } = useCrm()
   const toast = useToast()
   const fields = fieldsFor(objectType)
-  const singular = objectType === 'contact' ? 'contacto' : 'empresa'
+  const singular = { contact: 'contacto', company: 'empresa', deal: 'negocio' }[objectType]
   // Concordancia de género: «contacto creado» / «empresa creada».
-  const created = objectType === 'contact' ? 'creado' : 'creada'
-  const ready = objectType === 'contact' ? 'listo' : 'lista'
+  const created = objectType === 'company' ? 'creada' : 'creado'
+  const ready = objectType === 'company' ? 'lista' : 'listo'
   const inputRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState<ParsedImport | null>(null)

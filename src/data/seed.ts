@@ -5,7 +5,6 @@ import type {
   Contact,
   CustomField,
   CustomValues,
-  Deal,
   PermissionSet,
   Product,
   Quote,
@@ -46,16 +45,6 @@ export const contacts: Contact[] = [
   { id: 'c8', firstName: 'Rocio', lastName: 'Quintero', email: 'rocio.q@inperplas.com', phone: '+57 (315) 9087766', jobTitle: 'Directora administrativa', companyId: 'co3', ownerId: 'u2', lifecycleStage: 'Lead calificado por ventas', leadStatus: 'Sin interés', createdAt: '2026-08-10', city: 'Medellín' },
 ]
 
-export const deals: Deal[] = [
-  { id: 'd1', name: 'Nuevo sitio web Sucroal', amount: 11500000, stage: 'Bloqueado', closeDate: '2026-09-30', ownerId: 'u1', companyId: 'co1', contactIds: ['c2', 'c6'], createdAt: '2026-06-01', priority: 'Alta' },
-  { id: 'd2', name: 'Clínica Longevidad - Portal de pacientes', amount: 13500000, stage: 'Presentación programada', closeDate: '2026-09-15', ownerId: 'u1', companyId: 'co2', contactIds: ['c1'], createdAt: '2026-07-05', priority: 'Alta' },
-  { id: 'd3', name: 'INPERPLAS - Control de inventarios', amount: 18200000, stage: 'Exploración', closeDate: '2026-10-20', ownerId: 'u2', companyId: 'co3', contactIds: ['c3', 'c8'], createdAt: '2026-06-20', priority: 'Media' },
-  { id: 'd4', name: 'Papelería Cartagena - Funciones adicionales', amount: 4725000, stage: 'En seguimiento', closeDate: '2026-09-05', ownerId: 'u3', companyId: 'co4', contactIds: ['c7', 'c4'], createdAt: '2026-08-01', priority: 'Media' },
-  { id: 'd5', name: 'Medio de Contención - Acompañamiento IA', amount: 9800000, stage: 'En seguimiento', closeDate: '2026-10-01', ownerId: 'u2', companyId: 'co5', contactIds: ['c5'], createdAt: '2026-08-05', priority: 'Alta' },
-  { id: 'd6', name: 'Sucroal - Mantenimiento anual', amount: 32000000, stage: 'Cierre ganado', closeDate: '2026-08-10', ownerId: 'u1', companyId: 'co1', contactIds: ['c2'], createdAt: '2026-05-15', priority: 'Alta' },
-  { id: 'd7', name: 'Papelería Cartagena - Migración ERP', amount: 6400000, stage: 'Cierre perdido', closeDate: '2026-07-28', ownerId: 'u3', companyId: 'co4', contactIds: ['c7'], createdAt: '2026-05-30', priority: 'Baja' },
-  { id: 'd8', name: 'Clínica Longevidad - App móvil', amount: 21000000, stage: 'Exploración', closeDate: '2026-11-15', ownerId: 'u1', companyId: 'co2', contactIds: ['c1'], createdAt: '2026-08-12', priority: 'Media' },
-]
 
 export const activities: Activity[] = [
   { id: 'a1', type: 'email', objectType: 'contact', objectId: 'c1', authorId: 'u1', createdAt: '2026-08-21T18:36:00', subject: 'Re: Portal de pacientes', body: 'Le comparto la propuesta ajustada con el alcance de la fase 1 y los tiempos estimados.', direction: 'saliente' },

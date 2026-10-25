@@ -44,8 +44,9 @@ const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize(
 export default function RecordListPage<T extends ListRecord>({
   objectType, title, subtitle, plural, addLabel, ownerLabel, records, loading, error,
   searchPlaceholder, searchText, columns, emptyMessage, renderCreate, renderImport, renderPreview,
+  toolbarExtra, alternateView,
 }: {
-  objectType: 'contact' | 'company'
+  objectType: 'contact' | 'company' | 'deal'
   title: string
   subtitle: string
   /** «contactos», «empresas»: para contadores y mensajes. */
@@ -62,6 +63,10 @@ export default function RecordListPage<T extends ListRecord>({
   renderCreate: (open: boolean, onClose: () => void) => ReactNode
   renderImport: (open: boolean, onClose: () => void) => ReactNode
   renderPreview: (id: string | null, onClose: () => void) => ReactNode
+  /** Controles adicionales junto a «Filtros» (p. ej. selector de pipeline). */
+  toolbarExtra?: ReactNode
+  /** Vista alternativa (p. ej. tablero) sobre los registros ya filtrados; reemplaza la tabla. */
+  alternateView?: (records: T[], openPreview: (id: string) => void) => ReactNode
 }) {
   const { users, fieldsFor, valuesFor } = useCrm()
   // Por defecto: más recientes primero.
@@ -154,6 +159,7 @@ export default function RecordListPage<T extends ListRecord>({
         ⚲ Filtros{activeCount ? ` (${activeCount})` : ''}
       </Button>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-teal-500 hover:text-teal-600">Limpiar filtros</button>}
+      {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
     </div>
     {showFilters && <div id={filtersId} className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light p-3">
       <label className="text-xs font-medium text-navy-500">{ownerLabel}
@@ -174,6 +180,7 @@ export default function RecordListPage<T extends ListRecord>({
       {extraFields.length > 0 && <Button onClick={() => setShowMore(true)}>Más filtros</Button>}
     </div>}
     {error && <p role="alert" className="mb-4 rounded-md bg-orange-600/10 px-4 py-3 text-sm text-orange-600">{error}</p>}
+    {alternateView ? alternateView(sorted, setPreviewId) : <>
     <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[650px]">
       <thead><tr className="border-b border-border-light text-left text-navy-500">
         {columns.map((column) => column.sortValue || column.key === 'createdAt'
@@ -198,6 +205,7 @@ export default function RecordListPage<T extends ListRecord>({
         <Button size="sm" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Siguiente ›</Button>
       </nav>}
     </div>
+    </>}
     {showMore && <div className="fixed inset-0 z-40 flex justify-end bg-navy-900/35" onClick={() => setShowMore(false)}>
       <aside className="w-full max-w-sm h-full bg-white shadow-xl p-5 overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4 mb-5"><div><h2 className="font-semibold text-navy-700">Filtros de {plural}</h2><p className="text-xs text-navy-500 mt-1">Agrupa campos con «Y» para exigir todos, o con «O» para aceptar cualquiera.</p></div><button onClick={() => setShowMore(false)} aria-label="Cerrar filtros" className="text-xl text-navy-500">×</button></div>

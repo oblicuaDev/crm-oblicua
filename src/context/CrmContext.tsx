@@ -3,6 +3,10 @@ import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { useAuth } from './AuthContext'
 import { archiveActivity, createNote, loadActivities, type ActivityTarget } from '../lib/activityRepository'
+import {
+  archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadDealModule,
+  renamePipeline, updateDeal, updateStage, type DealAssociations, type DealImportRow, type DealInput,
+} from '../lib/dealRepository'
 import { createCompany, importCompanies as importCompanyRows, loadCompanies, loadContactCompanies, updateCompanyOwner, type CompanyImportRow, type ContactCompanyLink } from '../lib/companyRepository'
 import { archiveCustomField, createContact, createCustomField, loadContactModule, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
@@ -13,8 +17,10 @@ import type {
   CustomField,
   CustomValues,
   Deal,
-  DealStage,
   ObjectType,
+  Pipeline,
+  PipelineStage,
+  StageOutcome,
   PermissionSet,
   Product,
   Quote,
@@ -57,14 +63,34 @@ type CrmState = {
   commentsFor: (activityId: string) => Comment[]
   addTask: (t: Omit<Task, 'id' | 'createdAt'>) => void
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
-  setRecordOwner: (objectType: 'contact' | 'company', id: string, ownerId: string) => Promise<void>
+  setRecordOwner: (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => Promise<void>
   importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
   addCompany: (c: Pick<Company, 'name' | 'domain'>) => Promise<string>
   importCompanies: (rows: CompanyImportRow[], onProgress?: (done: number) => void) => Promise<number>
-  addDeal: (d: Omit<Deal, 'id' | 'createdAt'>) => string
+  addDeal: (input: DealInput) => Promise<string>
+  updateDealFields: (id: string, patch: Partial<DealInput>) => Promise<void>
+  importDeals: (rows: DealImportRow[], onProgress?: (done: number) => void) => Promise<number>
+  dealLoading: boolean
+  dealError: string
+  pipelines: Pipeline[]
+  stages: PipelineStage[]
+  stagesFor: (pipelineId: string) => PipelineStage[]
+  stageById: (stageId: string) => PipelineStage | undefined
+  pipelineById: (pipelineId: string) => Pipeline | undefined
+  contactsForDeal: (dealId: string) => Contact[]
+  companiesForDeal: (dealId: string) => Company[]
+  dealsForContact: (contactId: string) => Deal[]
+  dealsForCompany: (companyId: string) => Deal[]
+  addPipeline: (name: string, stages: { name: string; outcome: StageOutcome }[]) => Promise<void>
+  renamePipelineById: (id: string, name: string) => Promise<void>
+  removePipeline: (id: string) => Promise<void>
+  addStage: (pipelineId: string, name: string, outcome: StageOutcome) => Promise<void>
+  editStage: (id: string, patch: Partial<Pick<PipelineStage, 'name' | 'outcome'>>) => Promise<void>
+  moveStage: (id: string, direction: -1 | 1) => Promise<void>
+  removeStage: (id: string) => Promise<void>
   search: (query: string) => SearchResult[]
   updateTask: (id: string, patch: Partial<Task>) => void
-  moveDeal: (dealId: string, stage: DealStage) => void
+  moveDeal: (dealId: string, stageId: string) => Promise<void>
   updateUser: (id: string, patch: Partial<User>) => void
   setRolePermission: (role: Role, key: keyof PermissionSet, value: never) => void
   addQuote: (q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => string
@@ -107,6 +133,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [companyError, setCompanyError] = useState('')
   const [contactCompanyLinks, setContactCompanyLinks] = useState<ContactCompanyLink[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
+  const [dealLoading, setDealLoading] = useState(true)
+  const [dealError, setDealError] = useState('')
+  const [pipelines, setPipelines] = useState<Pipeline[]>([])
+  const [stages, setStages] = useState<PipelineStage[]>([])
+  const [dealLinks, setDealLinks] = useState<DealAssociations>({ dealContacts: [], dealCompanies: [] })
   const [activities, setActivities] = useState<Activity[]>([])
   const [comments, setComments] = useState<Comment[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
@@ -135,6 +166,17 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       }).catch(() => {
         if (!cancelled) setCompanyError('No se pudieron cargar las empresas. Revisa la conexión con Supabase.')
       }).finally(() => { if (!cancelled) setCompanyLoading(false) })
+      void loadDealModule(organization.id, fieldKeys).then((module) => {
+        if (cancelled) return
+        setPipelines(module.pipelines)
+        setStages(module.stages)
+        setDeals(module.deals)
+        setDealLinks(module.associations)
+        setCustomValues((prev) => ({ ...prev, ...module.values }))
+        setDealError('')
+      }).catch(() => {
+        if (!cancelled) setDealError('No se pudieron cargar los negocios. Revisa la conexión con Supabase.')
+      }).finally(() => { if (!cancelled) setDealLoading(false) })
       void loadContactCompanies(organization.id).then((links) => { if (!cancelled) setContactCompanyLinks(links) }).catch(() => undefined)
       void loadActivities(organization.id).then((loaded) => { if (!cancelled) setActivities(loaded) }).catch(() => undefined)
       void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
@@ -142,6 +184,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       if (!cancelled) {
         setContactError('No se pudieron cargar los contactos. Revisa la conexión con Supabase.')
         setCompanyLoading(false)
+        setDealLoading(false)
       }
     }).finally(() => { if (!cancelled) setContactLoading(false) })
     return () => { cancelled = true }
@@ -153,9 +196,10 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     ])
   }, [])
 
-  const touchLastActivity = useCallback((objectType: 'contact' | 'company', id: string, value: string | undefined) => {
+  const touchLastActivity = useCallback((objectType: 'contact' | 'company' | 'deal', id: string, value: string | undefined) => {
     if (objectType === 'contact') setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
-    else setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
+    else if (objectType === 'company') setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
+    else setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, lastActivityAt: value } : d)))
   }, [])
 
   const addNote = useCallback(async (target: ActivityTarget, bodyHtml: string) => {
@@ -170,7 +214,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     const removed = activities.find((a) => a.id === activityId)
     await archiveActivity(activityId, currentUserId)
     setActivities((prev) => prev.filter((a) => a.id !== activityId))
-    if (removed && (removed.objectType === 'contact' || removed.objectType === 'company')) {
+    if (removed && (removed.objectType === 'contact' || removed.objectType === 'company' || removed.objectType === 'deal')) {
       // Recalcula igual que la base: la más reciente de las que quedan.
       const latest = activities
         .filter((a) => a.id !== activityId && a.objectType === removed.objectType && a.objectId === removed.objectId)
@@ -222,10 +266,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))
   }, [])
 
-  const moveDeal = useCallback((dealId: string, stage: DealStage) => {
-    setDeals((prev) => prev.map((d) => (d.id === dealId ? { ...d, stage } : d)))
-  }, [])
-
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)))
   }, [])
@@ -259,7 +299,16 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   }, [organization, currentUserId, refreshCompanies])
 
   // Cambio optimista del propietario; si falla se revierte.
-  const setRecordOwner = useCallback(async (objectType: 'contact' | 'company', id: string, ownerId: string) => {
+  const setRecordOwner = useCallback(async (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => {
+    if (objectType === 'deal') {
+      const previous = deals.find((d) => d.id === id)?.ownerId
+      setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, ownerId } : d)))
+      try { await updateDeal(id, { ownerId }) } catch (cause) {
+        if (previous) setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, ownerId: previous } : d)))
+        throw cause
+      }
+      return
+    }
     if (objectType === 'contact') {
       const previous = contacts.find((c) => c.id === id)?.ownerId
       setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, ownerId } : c)))
@@ -275,7 +324,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       if (previous) setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, ownerId: previous } : c)))
       throw cause
     }
-  }, [contacts, companies])
+  }, [contacts, companies, deals])
 
   const importContacts = useCallback(async (rows: ContactImportRow[], onProgress?: (done: number) => void) => {
     if (!organization) throw new Error('No hay empresa activa')
@@ -325,11 +374,121 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     return created.length
   }, [organization, currentUserId, customFields])
 
-  const addDeal = useCallback((d: Omit<Deal, 'id' | 'createdAt'>) => {
-    const id = `d${Date.now()}`
-    setDeals((prev) => [{ ...d, id, createdAt: new Date().toISOString().slice(0, 10) }, ...prev])
-    return id
+  const addDeal = useCallback(async (input: DealInput) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await createDeal(organization.id, currentUserId, input)
+    setDeals((prev) => [created, ...prev])
+    return created.id
+  }, [organization, currentUserId])
+
+  // Cambio optimista de cualquier campo base del negocio; si falla se revierte.
+  const updateDealFields = useCallback(async (id: string, patch: Partial<DealInput>) => {
+    const previous = deals.find((d) => d.id === id)
+    if (!previous) return
+    setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)))
+    try { await updateDeal(id, patch) } catch (cause) {
+      setDeals((prev) => prev.map((d) => (d.id === id ? previous : d)))
+      throw cause
+    }
+  }, [deals])
+
+  const moveDeal = useCallback((dealId: string, stageId: string) => {
+    const stage = stages.find((item) => item.id === stageId)
+    return updateDealFields(dealId, stage ? { stageId, pipelineId: stage.pipelineId } : { stageId })
+  }, [stages, updateDealFields])
+
+  const importDeals = useCallback(async (rows: DealImportRow[], onProgress?: (done: number) => void) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await importDealRows(organization.id, currentUserId, rows, onProgress)
+    const keyById = new Map(customFields.filter((f) => f.objectType === 'deal').map((f) => [f.id, f.key]))
+    setDeals((prev) => [...created, ...prev])
+    setCustomValues((prev) => {
+      const next = { ...prev }
+      created.forEach((deal, index) => {
+        const record: Record<string, string> = {}
+        for (const [fieldId, value] of Object.entries(rows[index].values)) {
+          const key = keyById.get(fieldId)
+          if (key && value !== '') record[key] = value
+        }
+        next[`deal:${deal.id}`] = record
+      })
+      return next
+    })
+    return created.length
+  }, [organization, currentUserId, customFields])
+
+  const stagesFor = useCallback((pipelineId: string) =>
+    stages.filter((stage) => stage.pipelineId === pipelineId).sort((a, b) => a.position - b.position), [stages])
+  const stageById = useCallback((stageId: string) => stages.find((stage) => stage.id === stageId), [stages])
+  const pipelineById = useCallback((pipelineId: string) => pipelines.find((pipeline) => pipeline.id === pipelineId), [pipelines])
+  const contactsForDeal = useCallback((dealId: string) => {
+    const ids = new Set(dealLinks.dealContacts.filter((l) => l.dealId === dealId).map((l) => l.contactId))
+    return contacts.filter((c) => ids.has(c.id))
+  }, [dealLinks, contacts])
+  const companiesForDeal = useCallback((dealId: string) => {
+    const ids = new Set(dealLinks.dealCompanies.filter((l) => l.dealId === dealId).map((l) => l.companyId))
+    return companies.filter((c) => ids.has(c.id))
+  }, [dealLinks, companies])
+  const dealsForContact = useCallback((contactId: string) => {
+    const ids = new Set(dealLinks.dealContacts.filter((l) => l.contactId === contactId).map((l) => l.dealId))
+    return deals.filter((d) => ids.has(d.id))
+  }, [dealLinks, deals])
+  const dealsForCompany = useCallback((companyId: string) => {
+    const ids = new Set(dealLinks.dealCompanies.filter((l) => l.companyId === companyId).map((l) => l.dealId))
+    return deals.filter((d) => ids.has(d.id))
+  }, [dealLinks, deals])
+
+  // ─── Configuración de pipelines ───
+  const addPipeline = useCallback(async (name: string, initialStages: { name: string; outcome: StageOutcome }[]) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await createPipeline(organization.id, currentUserId, name, pipelines.length, initialStages)
+    setPipelines((prev) => [...prev, created.pipeline])
+    setStages((prev) => [...prev, ...created.stages])
+  }, [organization, currentUserId, pipelines.length])
+
+  const renamePipelineById = useCallback(async (id: string, name: string) => {
+    await renamePipeline(id, name)
+    setPipelines((prev) => prev.map((p) => (p.id === id ? { ...p, name: name.trim() } : p)))
   }, [])
+
+  const removePipeline = useCallback(async (id: string) => {
+    await archivePipeline(id, currentUserId)
+    setPipelines((prev) => prev.filter((p) => p.id !== id))
+    setStages((prev) => prev.filter((s) => s.pipelineId !== id))
+  }, [currentUserId])
+
+  const addStage = useCallback(async (pipelineId: string, name: string, outcome: StageOutcome) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const position = Math.max(-1, ...stages.filter((s) => s.pipelineId === pipelineId).map((s) => s.position)) + 1
+    const created = await createStage(organization.id, currentUserId, pipelineId, name, position, outcome)
+    setStages((prev) => [...prev, created])
+  }, [organization, currentUserId, stages])
+
+  const editStage = useCallback(async (id: string, patch: Partial<Pick<PipelineStage, 'name' | 'outcome'>>) => {
+    await updateStage(id, patch)
+    setStages((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+  }, [])
+
+  // Intercambia la posición con la etapa vecina.
+  const moveStage = useCallback(async (id: string, direction: -1 | 1) => {
+    const stage = stages.find((s) => s.id === id)
+    if (!stage) return
+    const ordered = stages.filter((s) => s.pipelineId === stage.pipelineId).sort((a, b) => a.position - b.position)
+    const index = ordered.findIndex((s) => s.id === id)
+    const neighbor = ordered[index + direction]
+    if (!neighbor) return
+    // Posiciones explícitas por si había empates.
+    const positions = new Map(ordered.map((s, i) => [s.id, i]))
+    positions.set(stage.id, index + direction)
+    positions.set(neighbor.id, index)
+    await Promise.all(ordered.filter((s) => s.position !== positions.get(s.id)).map((s) => updateStage(s.id, { position: positions.get(s.id)! })))
+    setStages((prev) => prev.map((s) => (positions.has(s.id) ? { ...s, position: positions.get(s.id)! } : s)))
+  }, [stages])
+
+  const removeStage = useCallback(async (id: string) => {
+    await archiveStage(id, currentUserId)
+    setStages((prev) => prev.filter((s) => s.id !== id))
+  }, [currentUserId])
 
   const search = useCallback(
     (query: string): SearchResult[] => {
@@ -367,18 +526,18 @@ export function CrmProvider({ children }: { children: ReactNode }) {
         }))
 
       const dealHits: SearchResult[] = deals
-        .filter((d) => normalize([d.name, d.stage].join(' ')).includes(q))
+        .filter((d) => normalize([d.name, stages.find((st) => st.id === d.stageId)?.name ?? ''].join(' ')).includes(q))
         .map((d) => ({
           objectType: 'deal' as const,
           id: d.id,
           title: d.name,
-          subtitle: d.stage,
+          subtitle: stages.find((st) => st.id === d.stageId)?.name ?? '',
           to: `/deals/${d.id}`,
         }))
 
       return [...contactHits, ...companyHits, ...dealHits]
     },
-    [contacts, companies, deals],
+    [contacts, companies, deals, stages],
   )
 
   const addQuote = useCallback((q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => {
@@ -428,7 +587,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   )
 
   const addCustomField = useCallback(async (f: Omit<CustomField, 'id' | 'createdAt'>) => {
-    if (f.objectType === 'contact' || f.objectType === 'company') {
+    if (f.objectType === 'contact' || f.objectType === 'company' || f.objectType === 'deal') {
       if (!organization) throw new Error('No hay empresa activa')
       const created = await createCustomField(organization.id, currentUserId, f)
       setCustomFields((prev) => [...prev, created])
@@ -446,13 +605,13 @@ export function CrmProvider({ children }: { children: ReactNode }) {
 
   const deleteCustomField = useCallback(async (id: string) => {
     const field = customFields.find((item) => item.id === id)
-    if (field?.objectType === 'contact' || field?.objectType === 'company') await archiveCustomField(id, currentUserId)
+    if (field) await archiveCustomField(id, currentUserId)
     setCustomFields((prev) => prev.filter((f) => f.id !== id))
   }, [customFields, currentUserId])
 
   const setCustomValue = useCallback(
     async (objectType: ObjectType, id: string, key: string, value: string) => {
-      if (objectType === 'contact' || objectType === 'company') {
+      if (objectType === 'contact' || objectType === 'company' || objectType === 'deal') {
         const field = customFields.find((item) => item.objectType === objectType && item.key === key)
         if (!field || !organization) throw new Error('Campo o empresa no disponible')
         await saveFieldValue(objectType, organization.id, currentUserId, id, field.id, value)
@@ -542,6 +701,26 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       addCompany,
       importCompanies,
       addDeal,
+      updateDealFields,
+      importDeals,
+      dealLoading,
+      dealError,
+      pipelines,
+      stages,
+      stagesFor,
+      stageById,
+      pipelineById,
+      contactsForDeal,
+      companiesForDeal,
+      dealsForContact,
+      dealsForCompany,
+      addPipeline,
+      renamePipelineById,
+      removePipeline,
+      addStage,
+      editStage,
+      moveStage,
+      removeStage,
       search,
       updateTask,
       moveDeal,
@@ -561,7 +740,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
       rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,
-      addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, search,
+      addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, dealLoading, dealError, pipelines, stages,
+      stagesFor, stageById, pipelineById, contactsForDeal, companiesForDeal, dealsForContact, dealsForCompany,
+      addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage, search,
       updateTask, moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
       deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,
     ],

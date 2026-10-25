@@ -9,15 +9,15 @@ import { Avatar, Card, cop, formatDate, formatDateTime } from '../../components/
 
 export default function ContactDetail() {
   const { id = '' } = useParams()
-  const { contacts, contactLoading, contactError, deals, companiesForContact } = useCrm()
+  const { contacts, contactLoading, contactError, dealsForContact, stageById, companiesForContact } = useCrm()
   const contact = contacts.find((item) => item.id === id)
   const [noteOpen, setNoteOpen] = useState(false)
   if (contactLoading) return <p className="p-6 text-sm text-navy-500">Cargando contacto…</p>
   if (!contact) return <div className="p-6 text-sm text-navy-500">{contactError || 'Contacto no encontrado.'} <Link to="/contacts" className="text-teal-500">Volver a contactos</Link></div>
 
   // Las asociaciones persistentes llegan con la acción «Agregar».
-  const relatedDeals: Related[] = deals.filter((deal) => deal.contactIds.includes(contact.id)).map((deal) => ({
-    id: deal.id, title: deal.name, subtitle: `${cop.format(deal.amount)} · ${deal.stage}`, to: `/deals/${deal.id}`,
+  const relatedDeals: Related[] = dealsForContact(contact.id).map((deal) => ({
+    id: deal.id, title: deal.name, subtitle: `${cop.format(deal.amount)} · ${stageById(deal.stageId)?.name ?? ''}`, to: `/deals/${deal.id}`,
   }))
 
   const relatedCompanies: Related[] = companiesForContact(contact.id).map((company) => ({
