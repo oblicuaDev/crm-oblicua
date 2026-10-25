@@ -1,5 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { CrmProvider, useCrm } from './context/CrmContext'
+import { CrmProvider } from './context/CrmContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import AccountGate from './components/AccountGate'
+import Register from './pages/Register'
+import Welcome from './pages/Welcome'
+import ResetPassword from './pages/ResetPassword'
 import AppLayout from './layouts/AppLayout'
 import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
@@ -19,19 +24,22 @@ import Team from './pages/settings/Team'
 import Permissions from './pages/settings/Permissions'
 import Fields from './pages/settings/Fields'
 import Profile from './pages/settings/Profile'
+import Integrations from './pages/settings/Integrations'
 
 function ProtectedRoutes() {
-  const { isAuthenticated } = useCrm()
-  if (!isAuthenticated) return <Navigate to="/login" replace />
-  return <AppLayout />
+  const { profile } = useAuth()
+  return <AccountGate><CrmProvider key={profile?.id}><AppLayout /></CrmProvider></AccountGate>
 }
 
 function App() {
   return (
-    <CrmProvider>
+    <AuthProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/welcome" element={<AccountGate><Welcome /></AccountGate>} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         <Route element={<ProtectedRoutes />}>
           <Route path="/" element={<Dashboard />} />
@@ -52,12 +60,13 @@ function App() {
             <Route path="team" element={<Team />} />
             <Route path="permissions" element={<Permissions />} />
             <Route path="fields" element={<Fields />} />
+            <Route path="integrations" element={<Integrations />} />
           </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </CrmProvider>
+    </AuthProvider>
   )
 }
 

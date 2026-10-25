@@ -1,19 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  activities as seedActivities,
-  comments as seedComments,
-  companies as seedCompanies,
-  contacts as seedContacts,
-  customFields as seedCustomFields,
-  customValues as seedCustomValues,
-  deals as seedDeals,
-  products as seedProducts,
-  quotes as seedQuotes,
-  rolePermissions as seedRolePermissions,
-  tasks as seedTasks,
-  users as seedUsers,
-} from '../data/seed'
+import { rolePermissions as seedRolePermissions } from '../data/seed'
+import { useAuth } from './AuthContext'
+import { archiveContactField, createContact, createContactField, loadContactModule, saveContactFieldValue } from '../lib/contactRepository'
 import type {
   Activity,
   Comment,
@@ -36,6 +25,8 @@ import type {
 type CrmState = {
   users: User[]
   contacts: Contact[]
+  contactLoading: boolean
+  contactError: string
   companies: Company[]
   deals: Deal[]
   activities: Activity[]
@@ -48,9 +39,7 @@ type CrmState = {
   rolePermissions: Record<Role, PermissionSet>
   currentUser: User
   /* auth */
-  isAuthenticated: boolean
-  login: (email: string) => void
-  logout: () => void
+  logout: () => Promise<void>
   /* mutations */
   addActivity: (a: Omit<Activity, 'id' | 'createdAt'>) => void
   addComment: (activityId: string, body: string) => void
@@ -58,7 +47,7 @@ type CrmState = {
   deleteComment: (id: string) => void
   commentsFor: (activityId: string) => Comment[]
   addTask: (t: Omit<Task, 'id' | 'createdAt'>) => void
-  addContact: (c: Omit<Contact, 'id' | 'createdAt'>) => string
+  addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
   addCompany: (c: Omit<Company, 'id' | 'createdAt'>) => string
   addDeal: (d: Omit<Deal, 'id' | 'createdAt'>) => string
   search: (query: string) => SearchResult[]
@@ -71,10 +60,10 @@ type CrmState = {
   deleteQuote: (id: string) => void
   setQuoteStatus: (id: string, status: QuoteStatus) => void
   quotesForDeal: (dealId: string) => Quote[]
-  addCustomField: (f: Omit<CustomField, 'id' | 'createdAt'>) => void
+  addCustomField: (f: Omit<CustomField, 'id' | 'createdAt'>) => Promise<void>
   updateCustomField: (id: string, patch: Partial<CustomField>) => void
-  deleteCustomField: (id: string) => void
-  setCustomValue: (objectType: ObjectType, id: string, key: string, value: string) => void
+  deleteCustomField: (id: string) => Promise<void>
+  setCustomValue: (objectType: ObjectType, id: string, key: string, value: string) => Promise<void>
   fieldsFor: (objectType: ObjectType) => CustomField[]
   valuesFor: (objectType: ObjectType, id: string) => Record<string, string>
   /* lookups */
@@ -93,47 +82,40 @@ export type SearchResult = {
 const CrmContext = createContext<CrmState | null>(null)
 
 export function CrmProvider({ children }: { children: ReactNode }) {
-  const [users, setUsers] = useState<User[]>(seedUsers)
-  const [contacts, setContacts] = useState<Contact[]>(seedContacts)
-  const [companies, setCompanies] = useState<Company[]>(seedCompanies)
-  const [deals, setDeals] = useState<Deal[]>(seedDeals)
-  const [activities, setActivities] = useState<Activity[]>(seedActivities)
-  const [comments, setComments] = useState<Comment[]>(seedComments)
-  const [tasks, setTasks] = useState<Task[]>(seedTasks)
-  const [products] = useState<Product[]>(seedProducts)
-  const [quotes, setQuotes] = useState<Quote[]>(seedQuotes)
-  const [customFields, setCustomFields] = useState<CustomField[]>(seedCustomFields)
-  const [customValues, setCustomValues] = useState<CustomValues>(seedCustomValues)
+  const { currentUser: authenticatedUser, organization, logout } = useAuth()
+  if (!authenticatedUser) throw new Error('Se requiere una cuenta con empresa activa')
+  const currentUser = authenticatedUser
+  const currentUserId = currentUser.id
+  const [users, setUsers] = useState<User[]>([currentUser])
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [contactLoading, setContactLoading] = useState(true)
+  const [contactError, setContactError] = useState('')
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [deals, setDeals] = useState<Deal[]>([])
+  const [activities, setActivities] = useState<Activity[]>([])
+  const [comments, setComments] = useState<Comment[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [products] = useState<Product[]>([])
+  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [customFields, setCustomFields] = useState<CustomField[]>([])
+  const [customValues, setCustomValues] = useState<CustomValues>({})
   const [rolePermissions, setRolePermissions] =
     useState<Record<Role, PermissionSet>>(seedRolePermissions)
-  // Sesión solo para el demo: se guarda en sessionStorage para sobrevivir recargas.
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => sessionStorage.getItem('crm-auth') === '1',
-  )
-  const [currentUserId, setCurrentUserId] = useState(
-    () => sessionStorage.getItem('crm-user') ?? 'u1',
-  )
 
-  const currentUser = users.find((u) => u.id === currentUserId) ?? users[0]
-
-  const login = useCallback(
-    (email: string) => {
-      const match = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
-      if (match) {
-        setCurrentUserId(match.id)
-        sessionStorage.setItem('crm-user', match.id)
-      }
-      setIsAuthenticated(true)
-      sessionStorage.setItem('crm-auth', '1')
-    },
-    [users],
-  )
-
-  const logout = useCallback(() => {
-    setIsAuthenticated(false)
-    sessionStorage.removeItem('crm-auth')
-  }, [])
-
+  useEffect(() => {
+    if (!organization) return
+    let cancelled = false
+    void loadContactModule(organization.id).then(({ contacts: loadedContacts, fields, values }) => {
+      if (cancelled) return
+      setContacts(loadedContacts)
+      setCustomFields(fields)
+      setCustomValues(values)
+      setContactError('')
+    }).catch(() => {
+      if (!cancelled) setContactError('No se pudieron cargar los contactos. Revisa la conexión con Supabase.')
+    }).finally(() => { if (!cancelled) setContactLoading(false) })
+    return () => { cancelled = true }
+  }, [organization])
   const addActivity = useCallback((a: Omit<Activity, 'id' | 'createdAt'>) => {
     setActivities((prev) => [
       { ...a, id: `a${Date.now()}`, createdAt: new Date().toISOString() },
@@ -199,14 +181,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  const addContact = useCallback((c: Omit<Contact, 'id' | 'createdAt'>) => {
-    const id = `c${Date.now()}`
-    setContacts((prev) => [
-      { ...c, id, createdAt: new Date().toISOString().slice(0, 10) },
-      ...prev,
-    ])
-    return id
-  }, [])
+  const addContact = useCallback(async (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await createContact(organization.id, currentUserId, c)
+    setContacts((prev) => [created, ...prev])
+    return created.id
+  }, [organization, currentUserId])
 
   const addCompany = useCallback((c: Omit<Company, 'id' | 'createdAt'>) => {
     const id = `co${Date.now()}`
@@ -319,30 +299,43 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [quotes],
   )
 
-  const addCustomField = useCallback((f: Omit<CustomField, 'id' | 'createdAt'>) => {
+  const addCustomField = useCallback(async (f: Omit<CustomField, 'id' | 'createdAt'>) => {
+    if (f.objectType === 'contact') {
+      if (!organization) throw new Error('No hay empresa activa')
+      const created = await createContactField(organization.id, currentUserId, f)
+      setCustomFields((prev) => [...prev, created])
+      return
+    }
     setCustomFields((prev) => [
       ...prev,
       { ...f, id: `f${Date.now()}`, createdAt: new Date().toISOString().slice(0, 10) },
     ])
-  }, [])
+  }, [organization, currentUserId])
 
   const updateCustomField = useCallback((id: string, patch: Partial<CustomField>) => {
     setCustomFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
   }, [])
 
-  const deleteCustomField = useCallback((id: string) => {
+  const deleteCustomField = useCallback(async (id: string) => {
+    const field = customFields.find((item) => item.id === id)
+    if (field?.objectType === 'contact') await archiveContactField(id, currentUserId)
     setCustomFields((prev) => prev.filter((f) => f.id !== id))
-  }, [])
+  }, [customFields, currentUserId])
 
   const setCustomValue = useCallback(
-    (objectType: ObjectType, id: string, key: string, value: string) => {
+    async (objectType: ObjectType, id: string, key: string, value: string) => {
+      if (objectType === 'contact') {
+        const field = customFields.find((item) => item.objectType === 'contact' && item.key === key)
+        if (!field || !organization) throw new Error('Campo o empresa no disponible')
+        await saveContactFieldValue(organization.id, currentUserId, id, field.id, value)
+      }
       const recordKey = `${objectType}:${id}`
       setCustomValues((prev) => ({
         ...prev,
         [recordKey]: { ...(prev[recordKey] ?? {}), [key]: value },
       }))
     },
-    [],
+    [customFields, organization, currentUserId],
   )
 
   const fieldsFor = useCallback(
@@ -373,6 +366,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     () => ({
       users,
       contacts,
+      contactLoading,
+      contactError,
       companies,
       deals,
       activities,
@@ -393,8 +388,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       quotesForDeal,
       rolePermissions,
       currentUser,
-      isAuthenticated,
-      login,
       logout,
       addActivity,
       addTask,
@@ -416,10 +409,10 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       userById,
     }),
     [
-      users, contacts, companies, deals, activities, tasks, customFields, customValues,
+      users, contacts, contactLoading, contactError, companies, deals, activities, tasks, customFields, customValues,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
-      rolePermissions, currentUser, isAuthenticated, login, logout, addActivity, addTask,
+      rolePermissions, currentUser, logout, addActivity, addTask,
       addContact, addCompany, addDeal, search,
       updateTask, moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
       deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,

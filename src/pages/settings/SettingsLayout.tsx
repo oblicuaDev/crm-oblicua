@@ -6,6 +6,7 @@ const tabs = [
   { to: '/settings/team', label: 'Equipo' },
   { to: '/settings/permissions', label: 'Permisos' },
   { to: '/settings/fields', label: 'Campos' },
+  { to: '/settings/integrations', label: 'Integraciones' },
 ]
 
 function SettingsLayout() {

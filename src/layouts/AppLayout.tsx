@@ -4,6 +4,8 @@ import { useCrm } from '../context/CrmContext'
 import { Avatar } from '../components/ui'
 import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
+import { useAuth } from '../context/AuthContext'
+import OrganizationLogo from '../components/OrganizationLogo'
 
 const navItems = [
   { to: '/', label: 'Inicio', end: true, icon: HomeIcon },
@@ -16,8 +18,10 @@ const navItems = [
 
 function AppLayout() {
   const { currentUser, logout } = useCrm()
+  const { organization, profile } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
 
   return (
     <div className="flex h-screen bg-canvas text-navy-700 font-sans">
@@ -51,6 +55,8 @@ function AppLayout() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-14 border-b border-border-light bg-white flex items-center gap-4 px-5 shrink-0">
+          <OrganizationLogo />
+          <span className="text-sm font-medium text-navy-700 truncate max-w-44" title={organization?.name}>{organization?.name}</span>
           <GlobalSearch />
           <QuickCreate />
 
@@ -78,6 +84,7 @@ function AppLayout() {
                     <div className="px-3 py-2 border-b border-border-light">
                       <p className="text-sm font-medium text-navy-700">{currentUser.name}</p>
                       <p className="text-xs text-navy-500">{currentUser.email}</p>
+                      <p className="text-xs text-navy-500">{profile?.role === 'superadmin' ? 'Superadministrador' : profile?.role}</p>
                     </div>
                     <Link
                       to="/settings/profile"
@@ -94,9 +101,13 @@ function AppLayout() {
                       Administrar equipo
                     </Link>
                     <button
-                      onClick={() => {
-                        logout()
-                        navigate('/login')
+                      onClick={async () => {
+                        try {
+                          await logout()
+                          navigate('/login')
+                        } catch {
+                          setLogoutError('No se pudo cerrar sesión. Inténtalo de nuevo.')
+                        }
                       }}
                       className="w-full text-left px-3 py-2 text-sm text-orange-600 hover:bg-canvas"
                     >
@@ -108,6 +119,7 @@ function AppLayout() {
             </div>
           </div>
         </header>
+        {logoutError && <p role="alert" className="px-5 py-2 text-sm text-orange-600">{logoutError}</p>}
 
         <main className="flex-1 overflow-y-auto">
           <Outlet />

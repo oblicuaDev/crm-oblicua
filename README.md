@@ -1,78 +1,116 @@
 # Oblicua CRM
 
-Oblicua CRM es una aplicación CRM desarrollada a medida en Oblicua para la operación comercial interna y la de nuestros clientes. Actualmente es un prototipo frontend navegable en español, con datos de demostración y operaciones en memoria.
+CRM a medida para Oblicua y otras empresas. Frontend en React 19, TypeScript,
+Vite 8, React Router 7 y Tailwind CSS 4, con Supabase Auth, Postgres y Storage
+para cuentas, empresas usuarias, perfiles, logos y contactos.
 
-## Ejecutar localmente
+## Ejecutar
 
-Requiere Node.js compatible con Vite 8 (20.19+ o 22.12+) y npm.
+Node.js 22.12+ y npm. Para las pruebas con eliminación de tipos, usar Node.js
+22.18+ (verificado con 22.23.1).
 
 ```sh
 npm ci
+# Solo si no existe: copiar .env.example a .env.local y completar los valores.
 npm run dev
 ```
 
-Abrir la URL que muestra Vite (por defecto, http://localhost:5173).
-La pantalla de acceso permite seleccionar usuarios demo. Cualquier contraseña funciona; no existe autenticación real.
+Configurar en `.env.local`, sin prefijo `VITE_`:
 
-```sh
-npm run build    # Comprobación de TypeScript y compilación en dist/
-npm run lint     # Análisis estático con Oxlint
-npm run preview  # Vista local de la compilación
+```env
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
 ```
 
-Para desplegar, el servidor debe resolver las rutas de la SPA hacia `index.html`, ya que se utiliza `BrowserRouter`.
+El archivo está excluido de Git. Únicamente estos dos valores públicos se
+incorporan al navegador mediante una lista explícita en Vite. No colocar claves
+secretas ni `service_role` en variables del cliente. Reiniciar Vite al cambiarlas.
+En despliegue, configurarlas antes de compilar y redirigir las rutas de la SPA
+hacia `index.html`.
 
-## Funcionalidades implementadas
+## Cuentas implementadas
 
-- Dashboard con indicadores comerciales, pipeline, contactos recientes y tareas próximas.
-- Contactos y empresas con listados, filtros, creación rápida y fichas de detalle.
-- Negocios con vista de lista y tablero; cambio de etapa mediante arrastrar y soltar.
-- Registro de notas, llamadas, reuniones, correos y WhatsApp, con comentarios sobre actividades.
-- Tareas con responsables, prioridades, vencimientos y estados.
-- Cotizaciones vinculadas a negocios, con editor por pasos, catálogo de productos, descuentos, IVA y totales en COP. Aceptar una cotización desde su detalle marca el negocio como ganado.
-- Búsqueda global de contactos, empresas y negocios, con normalización de acentos.
-- Configuración de perfil, equipo, matriz de permisos por rol y campos personalizados.
+- `/register`: wizard de dos pasos con nombre, apellidos, correo, cargo,
+  contraseña y confirmación; luego nombre de empresa, NIT y logo opcional.
+- Registro atómico de usuario, empresa y perfil. El servidor asigna al fundador
+  el rol `superadmin`; no acepta empresa ni rol elegidos en el cliente.
+- Cada perfil pertenece obligatoriamente a una empresa. Los NIT se normalizan,
+  y no se permite duplicar una cuenta agregando o quitando el dígito de
+  verificación.
+- `/login`: correo y contraseña reales mediante Supabase Auth. Ya no se acepta
+  cualquier contraseña ni se utiliza el acceso demo de `sessionStorage`.
+- Confirmación de correo, recuperación y restablecimiento de contraseña,
+  restauración de sesión y cierre de sesión.
+- Rutas del CRM protegidas por sesión, perfil y empresa activa.
+- Logos JPG/PNG de máximo 200 KB (204800 bytes), con vista previa, validación de
+  firma y tipo en cliente y límites de tamaño/MIME en Storage privado.
+- Si el registro requiere confirmar el correo, el logo se conserva localmente
+  en IndexedDB y se sube al ingresar. Si se cambia de navegador, puede elegirse
+  de nuevo. Nunca se conserva la contraseña del wizard.
+- Perfil personal editable y persistente. El logo y nombre de empresa se
+  muestran en la cabecera.
+
+La configuración remota de Auth está preparada para `localhost:5173` y
+`127.0.0.1:5173`. Al desplegar, agregar las URLs reales de `/welcome` y
+`/reset-password` a los redirects autorizados de Supabase y cambiar Site URL.
+La confirmación de la primera cuenta se probó con un correo real. La entrega de
+mensajes de recuperación todavía depende del servicio de correo configurado en
+Supabase y queda por probar.
+
+## Módulos comerciales del prototipo
+
+Dashboard, contactos, empresas comerciales, negocios con tablero, tareas,
+actividades y comentarios, cotizaciones con productos/descuentos/IVA, búsqueda
+global y campos personalizados.
+
+**Los contactos y sus campos personalizados se guardan en Supabase por empresa.**
+La lista incluye filtros de campos cerrados y la ficha muestra la cronología y
+las asociaciones. Las notas, actividades, empresas comerciales, negocios,
+adjuntos y otros módulos comerciales siguen en memoria o pendientes de
+integración; sus cambios se pierden al recargar. Los datos de `src/data/seed.ts`
+se conservan como referencia del prototipo, sin cargar registros comerciales en
+las cuentas nuevas. Las invitaciones de equipo y la administración persistente
+de permisos aún no están implementadas.
 
 ## Arquitectura
 
-React 19, TypeScript, Vite 8, React Router 7 y Tailwind CSS 4. No hay backend, base de datos ni integración externa de CRM.
-
 ```text
-src/
-  App.tsx                Rutas y control de acceso demo
-  context/CrmContext.tsx Estado compartido, consultas y mutaciones
-  data/seed.ts           Datos iniciales del prototipo
-  types/index.ts         Modelo de dominio y cálculos de cotizaciones
-  components/            Interfaz reutilizable y acciones comunes
-  layouts/               Estructura de navegación
-  pages/                 Dashboard y módulos del CRM
+src/context/AuthContext.tsx  Sesión y perfil/empresa autorizados
+src/context/CrmContext.tsx   Estado de contactos y módulos del prototipo
+src/lib/contactRepository.ts Persistencia de contactos y campos
+src/lib/supabase.ts          Cliente único de Supabase
+src/pages/Register.tsx      Wizard de registro
+src/pages/Welcome.tsx       Finalización del logo después de confirmar correo
+supabase/migrations/        Esquema, políticas, trigger y bucket privado
+supabase/tests/             Pruebas transaccionales de autorización
 ```
 
-Las entidades y sus relaciones están tipadas. `CrmProvider` centraliza el estado mediante React Context y hooks; las pantallas consultan y modifican ese estado sin llamadas a una API.
+Consultar [estado de cada módulo y esquema de base de datos](docs/estado-actual.md)
+y [decisiones del backend](docs/backend.md).
 
-## Estado y limitaciones conocidas
+## Comprobaciones
 
-Revisión del 24 de octubre de 2026:
+```sh
+npm run build
+npm run lint
+npm run test:config
+npm run test:auth
+npm run supabase:check
+supabase db query --linked --file supabase/tests/account_registration.sql
+supabase db query --linked --file supabase/tests/contact_module.sql
+```
 
-- Los cambios en registros, tareas, cotizaciones, permisos y perfil se pierden al recargar. Solo la sesión demo y el usuario seleccionado se guardan en `sessionStorage`.
-- El acceso acepta correos desconocidos y no valida contraseñas ni el estado activo del usuario. La matriz de permisos se puede editar, pero no se aplica en las rutas ni en las mutaciones.
-- Recuperación de contraseña, invitaciones y envío de cotizaciones son simulaciones. Registrar un correo o WhatsApp no envía mensajes.
-- Dashboard y tareas usan el 23 de agosto de 2026 como fecha de referencia. El editor también propone un vencimiento fijo; estos valores deben revisarse antes de operar con fechas reales.
-- La numeración de cotizaciones usa el tamaño del arreglo y el año 2026 fijo. No garantiza unicidad al eliminar registros y crear nuevos. Varios identificadores usan `Date.now()`.
-- Los cálculos monetarios usan números de JavaScript sin una política explícita de redondeo; se necesitan validaciones de importes, descuentos y reglas de transición antes de uso operativo.
-- TypeScript no tiene `strict` habilitado. No hay suite de pruebas automatizadas ni configuración de integración continua.
-- Los datos iniciales incluyen nombres, correos y teléfonos; deben revisarse antes de distribuir una demo fuera del contexto previsto.
+Las pruebas SQL se revierten al terminar y no envían correos. Comprueban registro
+atómico, fundador superadmin, NIT único, aislamiento entre empresas, edición de
+perfil, bloqueo de cambios de rol/empresa, bloqueo de DELETE y pérdida y
+restauración de acceso por soft delete, campos y valores de contactos y bloqueo
+de acceso entre empresas. Build y pruebas locales pasan; lint conserva advertencias
+por exportar componentes junto con utilidades. Vite advierte que el bundle
+principal supera 500 KB; su división queda pendiente.
 
-## Validación realizada
+## Próximas etapas
 
-- `npm run build`: correcto.
-- `npm run lint`: sin errores; cinco advertencias `react/only-export-components` en `src/components/ui.tsx` y `src/pages/quotes/QuoteDetail.tsx` por mezclar componentes con utilidades exportadas.
-- Esta revisión cubre código, tipos y compilación; no constituye una prueba de todos los flujos en navegador.
-
-## Próximos pasos sugeridos
-
-1. Incorporar persistencia, API y autenticación real, con autorización aplicada en el servidor.
-2. Validar entradas y relaciones; definir identificadores, numeración de cotizaciones y redondeo monetario.
-3. Sustituir las fechas fijas y precisar qué indicadores responden al filtro de periodo del dashboard.
-4. Agregar pruebas de acceso, permisos, cotizaciones y persistencia, junto con comprobaciones de build y lint en CI.
-5. Completar integraciones de envío y revisar accesibilidad y comportamiento en pantallas pequeñas.
+Persistir las entidades comerciales restantes con `organization_id`, políticas
+RLS y borrado lógico; incorporar invitaciones y roles; sustituir fechas fijas del dashboard y
+tareas; definir numeración y redondeo monetario; completar pruebas del correo y
+las operaciones comerciales.

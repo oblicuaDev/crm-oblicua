@@ -9,9 +9,9 @@ const objectTabs: { value: ObjectType; label: string }[] = [
   { value: 'deal', label: 'Negocios' },
 ]
 
-/** Campos base del CRM — se muestran como referencia (no editables en el demo). */
+/** Campos base del CRM. */
 const defaultFields: Record<ObjectType, string[]> = {
-  contact: ['Nombre', 'Apellido', 'Correo', 'Teléfono', 'Cargo', 'Empresa', 'Ciudad', 'Propietario', 'Etapa del ciclo de vida', 'Estado del lead'],
+  contact: ['Nombre', 'Apellido', 'Correo electrónico', 'Número telefónico'],
   company: ['Nombre', 'Dominio', 'Industria', 'Teléfono', 'Ciudad', 'Empleados', 'Propietario', 'Etapa del ciclo de vida'],
   deal: ['Nombre', 'Valor', 'Etapa', 'Fecha de cierre', 'Prioridad', 'Propietario', 'Empresa', 'Contactos'],
 }
@@ -29,6 +29,7 @@ function Fields() {
   const { fieldsFor, addCustomField, deleteCustomField } = useCrm()
   const [tab, setTab] = useState<ObjectType>('contact')
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
 
   const fields = fieldsFor(tab)
   const tabLabel = objectTabs.find((t) => t.value === tab)!.label
@@ -66,6 +67,7 @@ function Fields() {
       </div>
 
       <Card className="overflow-hidden mb-5">
+        {error && <p role="alert" className="px-4 py-3 text-sm text-orange-600">{error}</p>}
         <div className="px-4 py-3 border-b border-border-light">
           <p className="text-sm font-medium text-navy-700">
             Campos personalizados de {tabLabel.toLowerCase()}
@@ -122,10 +124,14 @@ function Fields() {
                   <td className="py-2.5 px-4 text-navy-500">{formatDate(f.createdAt)}</td>
                   <td className="py-2.5 px-4 text-right">
                     <button
-                      onClick={() => deleteCustomField(f.id)}
+                      onClick={async () => {
+                        setError('')
+                        try { await deleteCustomField(f.id) }
+                        catch { setError('No se pudo archivar el campo. Inténtalo de nuevo.') }
+                      }}
                       className="text-xs text-orange-600 hover:underline"
                     >
-                      Eliminar
+                      Archivar
                     </button>
                   </td>
                 </tr>
@@ -180,6 +186,8 @@ function NewFieldModal({
   const [description, setDescription] = useState('')
   const [required, setRequired] = useState(false)
   const [optionsText, setOptionsText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   function reset() {
     setLabel('')
@@ -192,6 +200,7 @@ function NewFieldModal({
   return (
     <Modal open={open} title={`Crear campo en ${objectLabel}`} onClose={onClose}>
       <div className="space-y-4">
+        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
         <div>
           <Label>Etiqueta del campo</Label>
           <Input
@@ -261,28 +270,37 @@ function NewFieldModal({
           </Button>
           <Button
             variant="primary"
-            onClick={() => {
-              if (!label.trim()) return
-              onCreate({
+            disabled={saving}
+            onClick={async () => {
+              const key = slugify(label)
+              const options = optionsText.split('\n').map((option) => option.trim()).filter(Boolean)
+              if (!label.trim() || !/^[a-z][a-z0-9_]{0,63}$/.test(key)) {
+                setError('Escribe una etiqueta que comience con una letra.')
+                return
+              }
+              if (type === 'select' && options.length === 0) {
+                setError('Agrega al menos una opción para la lista.')
+                return
+              }
+              setSaving(true)
+              setError('')
+              try { await onCreate({
                 objectType,
                 label: label.trim(),
-                key: slugify(label),
+                key,
                 type,
                 required,
                 description: description.trim() || undefined,
-                options:
-                  type === 'select'
-                    ? optionsText
-                        .split('\n')
-                        .map((o) => o.trim())
-                        .filter(Boolean)
-                    : undefined,
+                options: type === 'select' ? [...new Set(options)] : undefined,
               })
-              reset()
-              onClose()
+                reset()
+                onClose()
+              } catch {
+                setError('No se pudo crear el campo. Revisa si el nombre interno ya existe.')
+              } finally { setSaving(false) }
             }}
           >
-            Crear campo
+            {saving ? 'Guardando…' : 'Crear campo'}
           </Button>
         </div>
       </div>

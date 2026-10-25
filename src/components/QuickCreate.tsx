@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Button, Input, Label, Modal, Select, Textarea } from './ui'
 import { DEAL_STAGES, type DealStage, type ObjectType } from '../types'
+import NewContactModal from './NewContactModal'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -57,96 +58,11 @@ export default function QuickCreate() {
         )}
       </div>
 
-      {creating === 'contact' && <ContactForm onClose={() => setCreating(null)} />}
+      {creating === 'contact' && <NewContactModal open onClose={() => setCreating(null)} />}
       {creating === 'company' && <CompanyForm onClose={() => setCreating(null)} />}
       {creating === 'deal' && <DealForm onClose={() => setCreating(null)} />}
       {creating === 'task' && <TaskForm onClose={() => setCreating(null)} />}
     </>
-  )
-}
-
-function ContactForm({ onClose }: { onClose: () => void }) {
-  const { addContact, companies, users, currentUser } = useCrm()
-  const navigate = useNavigate()
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [jobTitle, setJobTitle] = useState('')
-  const [companyId, setCompanyId] = useState('')
-  const [ownerId, setOwnerId] = useState(currentUser.id)
-
-  return (
-    <Modal open title="Crear contacto" onClose={onClose}>
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Nombre</Label>
-            <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-          </div>
-          <div>
-            <Label>Apellido</Label>
-            <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
-          </div>
-        </div>
-        <div>
-          <Label>Correo</Label>
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Teléfono</Label>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </div>
-          <div>
-            <Label>Cargo</Label>
-            <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Empresa</Label>
-            <Select
-              value={companyId}
-              onChange={setCompanyId}
-              options={[
-                { value: '', label: 'Sin empresa' },
-                ...companies.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              className="w-full"
-            />
-          </div>
-          <div>
-            <Label>Propietario</Label>
-            <Select
-              value={ownerId}
-              onChange={setOwnerId}
-              options={users.filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))}
-              className="w-full"
-            />
-          </div>
-        </div>
-        <FormActions
-          onClose={onClose}
-          disabled={!firstName.trim() || !lastName.trim()}
-          onSubmit={() => {
-            const id = addContact({
-              firstName: firstName.trim(),
-              lastName: lastName.trim(),
-              email: email.trim(),
-              phone: phone.trim(),
-              jobTitle: jobTitle.trim(),
-              companyId: companyId || undefined,
-              ownerId,
-              lifecycleStage: 'Lead',
-              leadStatus: 'Nuevo',
-            })
-            onClose()
-            navigate(`/contacts/${id}`)
-          }}
-        />
-      </div>
-    </Modal>
   )
 }
 
