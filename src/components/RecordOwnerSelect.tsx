@@ -10,12 +10,10 @@ export default function RecordOwnerSelect({ objectType, recordId, className = ''
   className?: string
   inline?: boolean
 }) {
-  const { contacts, companies, deals, users, setRecordOwner } = useCrm()
+  const { recordOf, users, setRecordOwner } = useCrm()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const record = objectType === 'contact'
-    ? contacts.find((item) => item.id === recordId)
-    : objectType === 'company' ? companies.find((item) => item.id === recordId) : deals.find((item) => item.id === recordId)
+  const record = recordOf(objectType, recordId)
   if (!record) return null
 
   async function change(ownerId: string) {

@@ -51,9 +51,9 @@ export function Badge({
   const tones = {
     neutral: 'bg-canvas text-navy-700 border-border-light',
     warning: 'bg-tan-300/25 text-tan-700 border-tan-300/40',
-    success: 'bg-green-500/12 text-green-600 border-green-500/25',
-    danger: 'bg-orange-600/12 text-orange-600 border-orange-600/25',
-    info: 'bg-teal-500/12 text-teal-600 border-teal-500/25',
+    success: 'bg-success-50 text-success-600 border-success-500/25',
+    danger: 'bg-danger-50 text-danger-600 border-danger-500/25',
+    info: 'bg-link-50 text-link-600 border-link-500/25',
   }[tone]
   return (
     <span className={`inline-block border rounded px-2 py-0.5 text-xs font-medium ${tones}`}>
@@ -72,9 +72,9 @@ export function Button({
   size?: 'sm' | 'md'
 }) {
   const variants = {
-    primary: 'bg-green-500 hover:bg-green-600 text-white border-transparent',
+    primary: 'bg-success-500 hover:bg-success-600 text-white border-transparent',
     secondary: 'bg-white hover:bg-canvas text-navy-700 border-border',
-    ghost: 'bg-transparent hover:bg-canvas text-teal-500 border-transparent',
+    ghost: 'bg-transparent hover:bg-canvas text-link-500 border-transparent',
   }[variant]
   const sizes = { sm: 'px-2.5 py-1 text-xs', md: 'px-4 py-2 text-sm' }[size]
   return (
@@ -237,7 +237,7 @@ export function Input(props: React.ComponentProps<'input'>) {
   return (
     <input
       {...props}
-      className={`${width} ${shape} bg-white border border-border-light py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-teal-500 ${custom}`}
+      className={`${width} ${shape} bg-white border border-border-light py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${custom}`}
     />
   )
 }
@@ -246,7 +246,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   return (
     <textarea
       {...props}
-      className={`w-full bg-white border border-border-light rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-teal-500 ${props.className ?? ''}`}
+      className={`w-full bg-white border border-border-light rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${props.className ?? ''}`}
     />
   )
 }
@@ -280,7 +280,7 @@ export function ConfirmDialog({
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onCancel} disabled={busy}>Cancelar</Button>
           <Button type="button" onClick={onConfirm} disabled={busy}
-            className="!bg-[#d93f3f] hover:!bg-[#c03535] !text-white !border-transparent">
+            className="!bg-danger-500 hover:!bg-danger-600 !text-white !border-transparent">
             {busy ? 'Eliminando…' : confirmLabel}
           </Button>
         </div>

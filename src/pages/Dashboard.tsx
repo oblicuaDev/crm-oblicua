@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Avatar, Badge, Card, Select, cop, formatDate } from '../components/ui'
-import { quoteTotals } from '../types'
+import { quoteTotals, type Contact } from '../types'
+import { useDealStageSummary, useRecordList } from '../hooks/useRecordData'
 
 const TODAY = new Date('2026-08-23')
 
@@ -14,7 +15,7 @@ const rangeOptions = [
 ]
 
 function Dashboard() {
-  const { contacts, deals, tasks, quotes, users, currentUser, userById, stages, pipelines, stagesFor } = useCrm()
+  const { tasks, quotes, users, currentUser, userById, stages, pipelines, stagesFor, recordOf } = useCrm()
   const [range, setRange] = useState('30')
   const [ownerFilter, setOwnerFilter] = useState('all')
 
@@ -25,21 +26,25 @@ function Dashboard() {
     return d
   }, [range])
 
-  const inRange = (iso: string) => new Date(iso) >= cutoff
   const byOwner = (ownerId: string) => ownerFilter === 'all' || ownerId === ownerFilter
 
-  const filteredContacts = contacts.filter((c) => inRange(c.createdAt) && byOwner(c.ownerId))
-  const filteredDeals = deals.filter((d) => byOwner(d.ownerId))
+  // Conteos y sumas calculados en la base; de los contactos solo se traen los 6 más recientes.
+  const ownerId = ownerFilter === 'all' ? undefined : ownerFilter
+  const recent = useRecordList('contact', { ownerId, from: range === 'all' ? undefined : cutoff.toISOString() }, 0, 6)
+  const recentContacts = recent.ids.map((id) => recordOf('contact', id)).filter((c): c is Contact => Boolean(c))
+  const { summary } = useDealStageSummary({ ownerId })
   const filteredTasks = tasks.filter((t) => byOwner(t.assigneeId))
 
   // Ganado/perdido salen del resultado de la etapa que configuró la cuenta.
   const outcomeOf = (stageId: string) => stages.find((stage) => stage.id === stageId)?.outcome ?? 'open'
-  const openDeals = filteredDeals.filter((d) => outcomeOf(d.stageId) === 'open')
-  const wonDeals = filteredDeals.filter((d) => outcomeOf(d.stageId) === 'won')
+  const totalsBy = (outcome: string) => [...summary].filter(([stageId]) => outcomeOf(stageId) === outcome)
+    .reduce((sum, [, stage]) => ({ count: sum.count + stage.count, amount: sum.amount + stage.amount }), { count: 0, amount: 0 })
+  const openDeals = totalsBy('open')
+  const wonDeals = totalsBy('won')
   const boardPipeline = pipelines[0]
   const boardStages = boardPipeline ? stagesFor(boardPipeline.id) : []
-  const pipelineValue = openDeals.reduce((s, d) => s + d.amount, 0)
-  const wonValue = wonDeals.reduce((s, d) => s + d.amount, 0)
+  const pipelineValue = openDeals.amount
+  const wonValue = wonDeals.amount
   const overdueTasks = filteredTasks.filter(
     (t) => t.status !== 'Completada' && new Date(t.dueDate) < TODAY,
   )
@@ -69,16 +74,16 @@ function Dashboard() {
 
       {/* KPIs */}
       <div className="grid grid-cols-5 gap-4 mb-6">
-        <Stat label="Contactos creados" value={filteredContacts.length} to="/contacts" />
+        <Stat label="Contactos creados" value={recent.total} to="/contacts" />
         <Stat
           label="Negocios abiertos"
-          value={openDeals.length}
+          value={openDeals.count}
           sub={cop.format(pipelineValue)}
           to="/deals"
         />
         <Stat
           label="Negocios ganados"
-          value={wonDeals.length}
+          value={wonDeals.count}
           sub={cop.format(wonValue)}
           to="/deals"
         />
@@ -98,30 +103,27 @@ function Dashboard() {
           <div className="space-y-3">
             {boardStages.length === 0 && <p className="text-sm text-navy-500">Aún no hay pipelines configurados.</p>}
             {boardStages.map((stage) => {
-              const stageDeals = filteredDeals.filter((d) => d.stageId === stage.id)
-              const total = stageDeals.reduce((s, d) => s + d.amount, 0)
-              const maxCount = Math.max(
-                1,
-                ...boardStages.map((s) => filteredDeals.filter((d) => d.stageId === s.id).length),
-              )
+              const count = summary.get(stage.id)?.count ?? 0
+              const total = summary.get(stage.id)?.amount ?? 0
+              const maxCount = Math.max(1, ...boardStages.map((s) => summary.get(s.id)?.count ?? 0))
               return (
                 <Link key={stage.id} to="/deals" className="block group">
                   <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="text-navy-700 group-hover:text-teal-600">{stage.name}</span>
+                    <span className="text-navy-700 group-hover:text-link-600">{stage.name}</span>
                     <span className="text-navy-500">
-                      {stageDeals.length} · {cop.format(total)}
+                      {count} · {cop.format(total)}
                     </span>
                   </div>
                   <div className="h-2 bg-canvas rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
                         stage.outcome === 'won'
-                          ? 'bg-green-500'
+                          ? 'bg-success-500'
                           : stage.outcome === 'lost'
-                            ? 'bg-orange-600'
-                            : 'bg-teal-500'
+                            ? 'bg-danger-500'
+                            : 'bg-link-500'
                       }`}
-                      style={{ width: `${(stageDeals.length / maxCount) * 100}%` }}
+                      style={{ width: `${(count / maxCount) * 100}%` }}
                     />
                   </div>
                 </Link>
@@ -133,11 +135,11 @@ function Dashboard() {
         {/* Contactos recientes */}
         <Card className="p-4">
           <p className="font-semibold text-navy-700 mb-3">Contactos creados</p>
-          {filteredContacts.length === 0 ? (
+          {recentContacts.length === 0 ? (
             <p className="text-sm text-navy-500">Sin contactos en este periodo.</p>
           ) : (
             <div className="space-y-2">
-              {filteredContacts.slice(0, 6).map((c) => (
+              {recentContacts.map((c) => (
                 <Link
                   key={c.id}
                   to={`/contacts/${c.id}`}
@@ -145,7 +147,7 @@ function Dashboard() {
                 >
                   <Avatar initials={`${c.firstName[0]}${c.lastName[0]}`} size="md" />
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-teal-500 truncate">
+                    <p className="text-sm font-medium text-link-500 truncate">
                       {c.firstName} {c.lastName}
                     </p>
                     <p className="text-xs text-navy-500 truncate">
@@ -214,7 +216,7 @@ function Stat({
   const card = (
     <Card className={`p-4 h-full ${to ? 'hover:border-border transition-colors' : ''}`}>
       <p
-        className={`text-3xl font-semibold ${tone === 'danger' ? 'text-orange-600' : 'text-navy-700'}`}
+        className={`text-3xl font-semibold ${tone === 'danger' ? 'text-danger-500' : 'text-navy-700'}`}
       >
         {value}
       </p>

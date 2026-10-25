@@ -68,7 +68,7 @@ export default function Welcome() {
         </label>
         {logo && <div className="mb-4"><LogoPreview file={logo} /></div>}
       </>}
-      {error && <p role="alert" className="text-sm text-orange-600 mb-4">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger-500 mb-4">{error}</p>}
       <div className="flex flex-wrap gap-3">
         <Button variant="primary" disabled={busy} onClick={finish}>{busy ? 'Guardando…' : logo ? 'Guardar logo y entrar' : 'Entrar al CRM'}</Button>
         {logo && <Button disabled={busy} onClick={() => { setLogo(null); setError('') }}>Continuar sin logo</Button>}

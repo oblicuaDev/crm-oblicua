@@ -12,8 +12,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   if (!session) return <Navigate to="/login" replace />
   if (!profile || !organization || error) return (
     <AuthLayout title="No pudimos abrir tu cuenta">
-      <p role="alert" className="text-sm text-orange-600 mb-4">{error || 'Tu usuario debe pertenecer a una empresa activa.'}</p>
-      {signOutError && <p role="alert" className="text-sm text-orange-600">{signOutError}</p>}
+      <p role="alert" className="text-sm text-danger-500 mb-4">{error || 'Tu usuario debe pertenecer a una empresa activa.'}</p>
+      {signOutError && <p role="alert" className="text-sm text-danger-500">{signOutError}</p>}
       <div className="flex gap-3"><Button onClick={refresh}>Reintentar</Button><Button onClick={async () => { try { await logout() } catch { setSignOutError('No se pudo cerrar sesión. Inténtalo de nuevo.') } }}>Cerrar sesión</Button></div>
     </AuthLayout>
   )

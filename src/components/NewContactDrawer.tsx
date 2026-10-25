@@ -6,6 +6,7 @@ import { Button, Drawer, Input } from './ui'
 import CustomFieldsForm from './CustomFieldsForm'
 import { missingRequired } from '../lib/customFields'
 import { companyDomainFromEmail, companyNameFromDomain } from '../lib/domain'
+import { findCompanyByDomain } from '../lib/recordQueries'
 
 export default function NewContactDrawer({
   open,
@@ -22,7 +23,7 @@ export default function NewContactDrawer({
 }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const { addContact, companies, fieldsFor, setCustomValue } = useCrm()
+  const { addContact, fieldsFor, setCustomValue } = useCrm()
   const fields = fieldsFor('contact')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -45,6 +46,9 @@ export default function NewContactDrawer({
     if (missing) { setError(`Completa el campo «${missing.label}».`); return }
     setBusy(true)
     let id = createdId
+    // Empresa existente del dominio del correo, consultada antes de que la base cree una nueva.
+    const domain = companyDomainFromEmail(email)
+    const existing = domain && !id ? await findCompanyByDomain(domain).catch(() => undefined) : undefined
     try {
       if (!id) {
         id = await addContact({ firstName, lastName, email, phone })
@@ -63,8 +67,6 @@ export default function NewContactDrawer({
       await onCreated?.(id)
       onClose()
       // La base asocia (y si hace falta crea) la empresa del dominio del correo.
-      const domain = companyDomainFromEmail(email)
-      const existing = domain ? companies.find((company) => company.domain === domain) : undefined
       const companyNote = domain ? (existing ? ` · Asociado a ${existing.name}` : ` · Empresa ${companyNameFromDomain(domain)} creada y asociada`) : ''
       toast.success('Contacto creado', {
         description: `${firstName.trim()} ${lastName.trim()}${companyNote}`,
@@ -97,7 +99,7 @@ export default function NewContactDrawer({
           <Input className="mt-1" type="tel" required minLength={3} maxLength={40} value={phone} disabled={Boolean(createdId) || busy} onChange={(e) => setPhone(e.target.value)} />
         </label>
         <CustomFieldsForm fields={fields} values={values} onChange={setValue} />
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
       </form>
   </>)
   if (embedded) return <div className="space-y-4">{body}<div className="border-t border-border-light pt-3">{footer}</div></div>

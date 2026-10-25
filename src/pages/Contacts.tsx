@@ -9,34 +9,32 @@ import { Avatar, formatDateTime } from '../components/ui'
 import type { Contact } from '../types'
 
 export default function Contacts() {
-  const { contacts, users, contactLoading, contactError, importContacts } = useCrm()
+  const { importContacts } = useCrm()
   const columns: ListColumn<Contact>[] = [
     {
-      key: 'name', label: 'Nombre', sortValue: (c) => `${c.firstName} ${c.lastName}`,
+      key: 'name', label: 'Nombre', sortable: true,
       render: (c, { openPreview }) => <NameCell to={`/contacts/${c.id}`} label={`${c.firstName} ${c.lastName}`} onPreview={openPreview}
         avatar={<Avatar initials={`${c.firstName[0] ?? ''}${c.lastName[0] ?? ''}`} size="md" />} />,
     },
-    { key: 'email', label: 'Correo electrónico', sortValue: (c) => c.email, render: (c) => c.email },
-    { key: 'phone', label: 'Número telefónico', sortValue: (c) => c.phone, render: (c) => c.phone },
+    { key: 'email', label: 'Correo electrónico', sortable: true, render: (c) => c.email },
+    { key: 'phone', label: 'Número telefónico', sortable: true, render: (c) => c.phone },
     {
       key: 'owner', label: 'Propietario', className: 'py-2 px-4',
-      sortValue: (c) => users.find((user) => user.id === c.ownerId)?.name ?? '',
+      sortable: true,
       render: (c) => <RecordOwnerSelect objectType="contact" recordId={c.id} />,
     },
     {
       key: 'lastActivityAt', label: 'Fecha de última actividad', className: 'py-3 px-4 text-navy-500',
-      sortValue: (c) => c.lastActivityAt ?? '',
+      sortable: true,
       render: (c) => (c.lastActivityAt ? formatDateTime(c.lastActivityAt) : '—'),
     },
     { key: 'createdAt', label: 'Fecha de creación', className: 'py-3 px-4 text-navy-500', render: (c) => formatDateTime(c.createdAt) },
   ]
 
-  return <RecordListPage<Contact>
+  return <RecordListPage
     objectType="contact" title="Contactos" subtitle="Personas vinculadas a tu empresa." plural="contactos"
     addLabel="Agregar contactos" ownerLabel="Propietario del contacto"
-    records={contacts} loading={contactLoading} error={contactError}
     searchPlaceholder="Buscar por nombre, correo o teléfono"
-    searchText={(c) => [c.firstName, c.lastName, c.email, c.phone].join(' ')}
     columns={columns}
     emptyMessage="Aún no hay contactos. Agrega el primero para comenzar."
     renderCreate={(open, onClose) => <NewContactDrawer open={open} onClose={onClose} />}

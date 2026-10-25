@@ -1,17 +1,16 @@
 import { supabase } from './supabase'
-import type { CustomValues, Deal, Pipeline, PipelineStage, StageOutcome } from '../types'
+import type { Deal, Pipeline, PipelineStage, StageOutcome } from '../types'
 
 type PipelineRow = { id: string; name: string; position: number }
 type StageRow = { id: string; pipeline_id: string; name: string; position: number; outcome: StageOutcome }
-type DealRow = {
+export type DealRow = {
   id: string; name: string; amount: number; pipeline_id: string; stage_id: string
   owner_id: string; created_at: string; last_activity_at: string | null
 }
-type ValueRow = { deal_id: string; field_id: string; value: string }
 
-const DEAL_COLUMNS = 'id,name,amount,pipeline_id,stage_id,owner_id,created_at,last_activity_at'
+export const DEAL_COLUMNS = 'id,name,amount,pipeline_id,stage_id,owner_id,created_at,last_activity_at'
 
-function dealFromRow(row: DealRow): Deal {
+export function dealFromRow(row: DealRow): Deal {
   return {
     id: row.id, name: row.name, amount: Number(row.amount), pipelineId: row.pipeline_id, stageId: row.stage_id,
     ownerId: row.owner_id, createdAt: row.created_at, lastActivityAt: row.last_activity_at ?? undefined,
@@ -33,29 +32,18 @@ export function dealErrorMessage(cause: unknown): string {
   return 'No se pudo guardar. Revisa los datos y la conexión.'
 }
 
-export async function loadDealModule(organizationId: string, fieldKeys: Map<string, string>) {
-  const [pipelines, stages, deals, values] = await Promise.all([
+/** Pipelines y etapas de la cuenta (configuración, no registros). */
+export async function loadPipelines(organizationId: string) {
+  const [pipelines, stages] = await Promise.all([
     supabase.from('pipelines').select('id,name,position').eq('organization_id', organizationId).is('deleted_at', null)
       .order('position').order('created_at'),
     supabase.from('pipeline_stages').select('id,pipeline_id,name,position,outcome').eq('organization_id', organizationId)
       .is('deleted_at', null).order('position').order('created_at'),
-    supabase.from('deals').select(DEAL_COLUMNS).eq('organization_id', organizationId).is('deleted_at', null)
-      .order('created_at', { ascending: false }),
-    supabase.from('deal_custom_values').select('deal_id,field_id,value').eq('organization_id', organizationId).is('deleted_at', null),
   ])
-  for (const result of [pipelines, stages, deals, values]) if (result.error) throw result.error
-  const customValues: CustomValues = {}
-  for (const row of values.data as ValueRow[]) {
-    const key = fieldKeys.get(row.field_id)
-    if (!key) continue
-    const record = `deal:${row.deal_id}`
-    customValues[record] = { ...(customValues[record] ?? {}), [key]: row.value }
-  }
+  for (const result of [pipelines, stages]) if (result.error) throw result.error
   return {
     pipelines: (pipelines.data as PipelineRow[]).map(pipelineFromRow),
     stages: (stages.data as StageRow[]).map(stageFromRow),
-    deals: (deals.data as DealRow[]).map(dealFromRow),
-    values: customValues,
   }
 }
 

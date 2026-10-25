@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
-import type { Contact, CustomField, CustomValues, User } from '../types'
+import type { Contact, CustomField, User } from '../types'
 
-type ContactRow = {
+export type ContactRow = {
   id: string; first_name: string; last_name: string; email: string; phone: string
   created_at: string; created_by: string; owner_id: string; last_activity_at: string | null
 }
@@ -10,9 +10,9 @@ type FieldRow = {
   field_type: CustomField['type']; options: string[]; required: boolean
   description: string | null; created_at: string
 }
-type ValueRow = { contact_id: string; field_id: string; value: string }
+export const CONTACT_COLUMNS = 'id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at'
 
-function contactFromRow(row: ContactRow): Contact {
+export function contactFromRow(row: ContactRow): Contact {
   return {
     id: row.id,
     firstName: row.first_name,
@@ -37,30 +37,13 @@ function fieldFromRow(row: FieldRow): CustomField {
   }
 }
 
-export async function loadContactModule(organizationId: string) {
-  const [contactsResult, fieldsResult, valuesResult] = await Promise.all([
-    supabase.from('contacts').select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at')
-      .eq('organization_id', organizationId).is('deleted_at', null).order('created_at', { ascending: false }),
-    supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at')
-      .eq('organization_id', organizationId).in('object_type', ['contact', 'company', 'deal']).is('deleted_at', null)
-      .order('created_at', { ascending: true }),
-    supabase.from('contact_custom_values').select('contact_id,field_id,value')
-      .eq('organization_id', organizationId).is('deleted_at', null),
-  ])
-  if (contactsResult.error) throw contactsResult.error
-  if (fieldsResult.error) throw fieldsResult.error
-  if (valuesResult.error) throw valuesResult.error
-  const contacts = (contactsResult.data as ContactRow[]).map(contactFromRow)
-  const fields = (fieldsResult.data as FieldRow[]).map(fieldFromRow)
-  const fieldKeys = new Map(fields.map((field) => [field.id, field.key]))
-  const values: CustomValues = {}
-  for (const row of valuesResult.data as ValueRow[]) {
-    const key = fieldKeys.get(row.field_id)
-    if (!key) continue
-    const record = `contact:${row.contact_id}`
-    values[record] = { ...(values[record] ?? {}), [key]: row.value }
-  }
-  return { contacts, fields, values }
+/** Campos personalizados de la cuenta (configuración, no registros). */
+export async function loadCustomFields(organizationId: string) {
+  const { data, error } = await supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at')
+    .eq('organization_id', organizationId).in('object_type', ['contact', 'company', 'deal']).is('deleted_at', null)
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  return (data as FieldRow[]).map(fieldFromRow)
 }
 
 export async function createContact(
@@ -72,7 +55,7 @@ export async function createContact(
     organization_id: organizationId, created_by: userId,
     first_name: input.firstName.trim(), last_name: input.lastName.trim(),
     email: input.email.trim(), phone: input.phone.trim(),
-  }).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at').single()
+  }).select(CONTACT_COLUMNS).single()
   if (error) throw error
   return contactFromRow(data as ContactRow)
 }
@@ -156,7 +139,7 @@ export async function importContacts(organizationId: string, userId: string, row
       organization_id: organizationId, created_by: userId,
       first_name: row.firstName.trim(), last_name: row.lastName.trim(),
       email: row.email.trim(), phone: row.phone.trim(),
-    }))).select('id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at')
+    }))).select(CONTACT_COLUMNS)
     if (error) throw error
     // PostgREST devuelve las filas en el orden de inserción.
     const contacts = (data as ContactRow[]).map(contactFromRow)

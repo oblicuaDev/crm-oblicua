@@ -9,7 +9,7 @@ import type { CustomField, ObjectType } from '../types'
  * Estilo de edición en línea: el valor se lee como texto sin borde y el
  * control aparece al pasar el mouse o al enfocarlo.
  */
-export const INLINE_FIELD = '!border-transparent !bg-transparent hover:!border-border-light hover:!bg-white focus:!border-teal-500 focus:!bg-white !px-2 -mx-2 transition-colors'
+export const INLINE_FIELD = '!border-transparent !bg-transparent hover:!border-border-light hover:!bg-white focus:!border-link-500 focus:!bg-white !px-2 -mx-2 transition-colors'
 
 function EditableField({ field, stored, save }: { field: CustomField; stored: string; save: (value: string) => Promise<void> }) {
   const [draft, setDraft] = useState(stored)
@@ -31,7 +31,7 @@ function EditableField({ field, stored, save }: { field: CustomField; stored: st
 
   const empty = field.type === 'select' ? 'Selecciona…' : '—'
   return <div>
-    <label className="block text-xs text-navy-500 mb-0.5">{field.label}{field.required && <span className="text-orange-600"> *</span>}</label>
+    <label className="block text-xs text-navy-500 mb-0.5">{field.label}{field.required && <span className="text-danger-500"> *</span>}</label>
     {field.type === 'select'
       ? <Select value={draft} onChange={(value) => { void commit(value) }} className={`w-full appearance-none hover:appearance-auto focus:appearance-auto ${INLINE_FIELD}`}
           options={[{ value: '', label: empty }, ...(field.options ?? []).map((option) => ({ value: option, label: option }))]} />
@@ -44,7 +44,7 @@ function EditableField({ field, stored, save }: { field: CustomField; stored: st
               onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { setDraft(stored); event.currentTarget.blur() } }}
               className={INLINE_FIELD} />}
     {busy && <p className="text-xs text-navy-500 mt-1">Guardando…</p>}
-    {error && <p role="alert" className="text-xs text-orange-600 mt-1">{error}</p>}
+    {error && <p role="alert" className="text-xs text-danger-500 mt-1">{error}</p>}
   </div>
 }
 
@@ -52,6 +52,6 @@ export default function CustomFields({ objectType, objectId, hideEmpty = false }
   const { fieldsFor, valuesFor, setCustomValue } = useCrm()
   const fields = fieldsFor(objectType)
   const values = valuesFor(objectType, objectId)
-  if (fields.length === 0) return hideEmpty ? null : <p className="text-xs text-navy-500">No hay campos personalizados. <Link to="/settings/fields" className="text-teal-500">Crear uno</Link></p>
+  if (fields.length === 0) return hideEmpty ? null : <p className="text-xs text-navy-500">No hay campos personalizados. <Link to="/settings/fields" className="text-link-500">Crear uno</Link></p>
   return <div className="space-y-3">{fields.map((field) => <EditableField key={field.id} field={field} stored={values[field.key] ?? ''} save={(value) => setCustomValue(objectType, objectId, field.key, value)} />)}</div>
 }

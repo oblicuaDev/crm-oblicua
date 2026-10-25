@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { Badge, Button, Card, Field, cop, formatDate } from '../../components/ui'
 import { lineTotal, quoteTotals, type QuoteStatus } from '../../types'
+import { useRecordSearch } from '../../hooks/useRecordData'
 
 export const statusTone: Record<QuoteStatus, 'neutral' | 'info' | 'success' | 'danger' | 'warning'> =
   {
@@ -17,9 +18,6 @@ function QuoteDetail() {
   const navigate = useNavigate()
   const {
     quotes,
-    deals,
-    contacts,
-    companies,
     userById,
     setQuoteStatus,
     deleteQuote,
@@ -28,6 +26,10 @@ function QuoteDetail() {
     addActivity,
     currentUser,
   } = useCrm()
+  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
+  const contacts = useRecordSearch('contact', '', 200).records
+  const companies = useRecordSearch('company', '', 200).records
+  const deals = useRecordSearch('deal', '', 200).records
 
   const quote = quotes.find((q) => q.id === id)
   if (!quote) return <div className="p-6 text-navy-500">Cotización no encontrada.</div>
@@ -82,7 +84,7 @@ function QuoteDetail() {
     <div className="p-6 max-w-5xl">
       <Link
         to={deal ? `/deals/${deal.id}` : '/quotes'}
-        className="text-sm text-teal-500 hover:text-teal-600 mb-3 inline-block"
+        className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block"
       >
         ← {deal ? deal.name : 'Cotizaciones'}
       </Link>
@@ -130,7 +132,7 @@ function QuoteDetail() {
           <div className="flex items-start justify-between mb-6 pb-6 border-b border-border-light">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded bg-orange-500 text-white flex items-center justify-center font-bold text-sm">
+                <div className="w-8 h-8 rounded brand-mark text-white flex items-center justify-center font-bold text-sm">
                   O
                 </div>
                 <span className="font-semibold text-navy-700">Oblicua</span>
@@ -150,7 +152,7 @@ function QuoteDetail() {
               {company ? (
                 <Link
                   to={`/companies/${company.id}`}
-                  className="text-sm font-medium text-teal-500 hover:text-teal-600"
+                  className="text-sm font-medium text-link-500 hover:text-link-600"
                 >
                   {company.name}
                 </Link>
@@ -160,7 +162,7 @@ function QuoteDetail() {
               {contact && (
                 <Link
                   to={`/contacts/${contact.id}`}
-                  className="block text-sm text-teal-500 hover:text-teal-600"
+                  className="block text-sm text-link-500 hover:text-link-600"
                 >
                   {contact.firstName} {contact.lastName}
                 </Link>
@@ -247,7 +249,7 @@ function QuoteDetail() {
               label="Negocio"
               value={
                 deal ? (
-                  <Link to={`/deals/${deal.id}`} className="text-teal-500 hover:text-teal-600">
+                  <Link to={`/deals/${deal.id}`} className="text-link-500 hover:text-link-600">
                     {deal.name}
                   </Link>
                 ) : (

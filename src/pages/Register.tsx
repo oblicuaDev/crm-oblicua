@@ -89,14 +89,14 @@ export default function Register() {
     <AuthLayout title="Revisa tu correo" subtitle="Te enviaremos un enlace para confirmar tu cuenta, si el correo puede registrarse.">
       <p className="text-sm text-navy-700 mb-4">Confirma <strong>{email}</strong> y luego inicia sesión. Si seleccionaste un logo, lo podrás terminar de guardar al ingresar desde este navegador.</p>
       {notice && <p className="text-sm text-navy-500 mb-4" role="status">{notice}</p>}
-      <Link to="/login" className="text-teal-600 text-sm">Ir a iniciar sesión</Link>
+      <Link to="/login" className="text-link-600 text-sm">Ir a iniciar sesión</Link>
     </AuthLayout>
   )
 
   return (
     <AuthLayout title="Crea la cuenta de tu empresa" subtitle="Organiza tu equipo y tus relaciones comerciales en un solo lugar.">
       <ol aria-label="Pasos del registro" className="flex gap-3 mb-6 text-sm">
-        {['Tus datos', 'Tu empresa'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={`flex-1 rounded-md px-3 py-2 ${step === index ? 'bg-teal-500/10 text-teal-600 font-medium' : 'bg-canvas text-navy-500'}`}>{index + 1}. {label}</li>)}
+        {['Tus datos', 'Tu empresa'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={`flex-1 rounded-md px-3 py-2 ${step === index ? 'bg-link-500/10 text-link-600 font-medium' : 'bg-canvas text-navy-500'}`}>{index + 1}. {label}</li>)}
       </ol>
       <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <fieldset disabled={busy} className="space-y-4">
@@ -117,13 +117,13 @@ export default function Register() {
             <p className="rounded-md bg-canvas p-3 text-sm text-navy-500">Serás el <strong>superadministrador</strong> de esta empresa. Tus datos estarán separados de los de otras empresas.</p>
           </>}
         </fieldset>
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
         <div className="flex gap-3">
           {step === 1 && <Button type="button" disabled={busy} onClick={() => { setStep(0); setError('') }}>Atrás</Button>}
           <Button type="submit" variant="primary" className="flex-1" disabled={busy || logoBusy}>{busy ? 'Creando cuenta…' : logoBusy ? 'Validando logo…' : step === 0 ? 'Continuar' : 'Crear cuenta'}</Button>
         </div>
       </form>
-      <p className="mt-5 text-sm text-navy-500">¿Ya tienes una cuenta? <Link to="/login" className="text-teal-600">Iniciar sesión</Link></p>
+      <p className="mt-5 text-sm text-navy-500">¿Ya tienes una cuenta? <Link to="/login" className="text-link-600">Iniciar sesión</Link></p>
     </AuthLayout>
   )
 }

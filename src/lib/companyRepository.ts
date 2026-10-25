@@ -1,13 +1,12 @@
 import { supabase } from './supabase'
 import { normalizeDomain } from './domain'
-import type { Company, CustomValues } from '../types'
+import type { Company } from '../types'
 
-type CompanyRow = { id: string; name: string; domain: string; created_at: string; owner_id: string; last_activity_at: string | null }
-type ValueRow = { company_id: string; field_id: string; value: string }
+export type CompanyRow = { id: string; name: string; domain: string; created_at: string; owner_id: string; last_activity_at: string | null }
 
-const COLUMNS = 'id,name,domain,created_at,owner_id,last_activity_at'
+export const COMPANY_COLUMNS = 'id,name,domain,created_at,owner_id,last_activity_at'
 
-function companyFromRow(row: CompanyRow): Company {
+export function companyFromRow(row: CompanyRow): Company {
   return { id: row.id, name: row.name, domain: row.domain, ownerId: row.owner_id, createdAt: row.created_at, lastActivityAt: row.last_activity_at ?? undefined }
 }
 
@@ -19,30 +18,11 @@ export function companyErrorMessage(cause: unknown): string {
   return 'No se pudo guardar la empresa. Revisa los datos y la conexión.'
 }
 
-export async function loadCompanies(organizationId: string, fieldKeys: Map<string, string>) {
-  const [companiesResult, valuesResult] = await Promise.all([
-    supabase.from('companies').select(COLUMNS)
-      .eq('organization_id', organizationId).is('deleted_at', null).order('created_at', { ascending: false }),
-    supabase.from('company_custom_values').select('company_id,field_id,value')
-      .eq('organization_id', organizationId).is('deleted_at', null),
-  ])
-  if (companiesResult.error) throw companiesResult.error
-  if (valuesResult.error) throw valuesResult.error
-  const values: CustomValues = {}
-  for (const row of valuesResult.data as ValueRow[]) {
-    const key = fieldKeys.get(row.field_id)
-    if (!key) continue
-    const record = `company:${row.company_id}`
-    values[record] = { ...(values[record] ?? {}), [key]: row.value }
-  }
-  return { companies: (companiesResult.data as CompanyRow[]).map(companyFromRow), values }
-}
-
 export async function createCompany(organizationId: string, userId: string, input: Pick<Company, 'name' | 'domain'>) {
   const { data, error } = await supabase.from('companies').insert({
     organization_id: organizationId, created_by: userId,
     name: input.name.trim(), domain: normalizeDomain(input.domain),
-  }).select(COLUMNS).single()
+  }).select(COMPANY_COLUMNS).single()
   if (error) throw error
   return companyFromRow(data as CompanyRow)
 }
@@ -64,7 +44,7 @@ export async function importCompanies(organizationId: string, userId: string, ro
     const { data, error } = await supabase.from('companies').insert(chunk.map((row) => ({
       organization_id: organizationId, created_by: userId,
       name: row.name.trim(), domain: normalizeDomain(row.domain),
-    }))).select(COLUMNS)
+    }))).select(COMPANY_COLUMNS)
     if (error) throw error
     const companies = (data as CompanyRow[]).map(companyFromRow)
     const values = companies.flatMap((company, index) => Object.entries(chunk[index].values)

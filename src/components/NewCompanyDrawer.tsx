@@ -7,6 +7,7 @@ import { domainError, normalizeDomain } from '../lib/domain'
 import { Button, Drawer, Input } from './ui'
 import CustomFieldsForm from './CustomFieldsForm'
 import { missingRequired } from '../lib/customFields'
+import { useCompanyByDomain } from '../hooks/useRecordData'
 
 export default function NewCompanyDrawer({ open, onClose, embedded = false, onCreated }: {
   open: boolean
@@ -16,7 +17,7 @@ export default function NewCompanyDrawer({ open, onClose, embedded = false, onCr
 }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const { addCompany, companies, fieldsFor, setCustomValue } = useCrm()
+  const { addCompany, fieldsFor, setCustomValue } = useCrm()
   const fields = fieldsFor('company')
   const [domain, setDomain] = useState('')
   const [name, setName] = useState('')
@@ -27,7 +28,7 @@ export default function NewCompanyDrawer({ open, onClose, embedded = false, onCr
   const [error, setError] = useState('')
 
   const normalized = normalizeDomain(domain)
-  const duplicate = companies.find((company) => company.domain === normalized)
+  const duplicate = useCompanyByDomain(domainError(domain) ? '' : normalized)
   const domainProblem = domain ? domainError(domain) : null
 
   async function submit(event: React.FormEvent) {
@@ -80,8 +81,8 @@ export default function NewCompanyDrawer({ open, onClose, embedded = false, onCr
           <Input className="mt-1" required autoFocus maxLength={253} placeholder="empresa.com" value={domain}
             disabled={Boolean(createdId) || busy} onChange={(e) => setDomain(e.target.value)} onBlur={() => setDomainTouched(true)}
             aria-invalid={Boolean(domainTouched && domainProblem)} />
-          {domainTouched && domainProblem && <span role="alert" className="block mt-1 text-xs font-normal text-orange-600">{domainProblem}</span>}
-          {!domainProblem && duplicate && !createdId && <span className="block mt-1 text-xs font-normal text-orange-600">
+          {domainTouched && domainProblem && <span role="alert" className="block mt-1 text-xs font-normal text-danger-500">{domainProblem}</span>}
+          {!domainProblem && duplicate && !createdId && <span className="block mt-1 text-xs font-normal text-danger-500">
             Ya existe: <button type="button" className="underline" onClick={() => { onClose(); navigate(`/companies/${duplicate.id}`) }}>{duplicate.name}</button>
           </span>}
           {!domainProblem && normalized && normalized !== domain.trim().toLowerCase() && <span className="block mt-1 text-xs font-normal text-navy-500">Se guardará como {normalized}</span>}
@@ -90,7 +91,7 @@ export default function NewCompanyDrawer({ open, onClose, embedded = false, onCr
           <Input className="mt-1" required maxLength={160} value={name} disabled={Boolean(createdId) || busy} onChange={(e) => setName(e.target.value)} />
         </label>
         <CustomFieldsForm fields={fields} values={values} onChange={(key, value) => setValues((previous) => ({ ...previous, [key]: value }))} />
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
       </form>
   </>)
   if (embedded) return <div className="space-y-4">{body}<div className="border-t border-border-light pt-3">{footer}</div></div>

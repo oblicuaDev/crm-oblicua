@@ -2,17 +2,16 @@ import { useState } from 'react'
 import NoteComposer from './NoteComposer'
 import { RecordActions } from './record/RecordParts'
 import { Link } from 'react-router-dom'
-import { useCrm } from '../context/CrmContext'
 import CustomFields from './CustomFields'
 import RecordOwnerSelect from './RecordOwnerSelect'
 import { Avatar, Drawer, Field, formatDate, formatDateTime } from './ui'
+import { useRecord } from '../hooks/useRecordData'
 
 export default function ContactPreviewDrawer({ contactId, onClose }: { contactId: string | null; onClose: () => void }) {
-  const { contacts } = useCrm()
   // Recuerda el último contacto para que el panel no se vacíe durante la animación de cierre.
   const [lastId, setLastId] = useState(contactId)
   if (contactId && contactId !== lastId) setLastId(contactId)
-  const contact = contacts.find((item) => item.id === (contactId ?? lastId))
+  const contact = useRecord('contact', (contactId ?? lastId) ?? undefined).record
 
   const [noteOpen, setNoteOpen] = useState(false)
 
@@ -27,10 +26,10 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
           <Avatar initials={`${contact.firstName[0] ?? ''}${contact.lastName[0] ?? ''}`} size="lg" />
           <div className="min-w-0">
             <div className="flex items-baseline gap-2 min-w-0">
-              <Link to={`/contacts/${contact.id}`} className="font-semibold text-navy-700 hover:text-teal-600 truncate">{contact.firstName} {contact.lastName}</Link>
-              <Link to={`/contacts/${contact.id}`} className="shrink-0 text-xs font-medium text-teal-600 hover:underline">Ver contacto completo →</Link>
+              <Link to={`/contacts/${contact.id}`} className="font-semibold text-navy-700 hover:text-link-600 truncate">{contact.firstName} {contact.lastName}</Link>
+              <Link to={`/contacts/${contact.id}`} className="shrink-0 text-xs font-medium text-link-600 hover:underline">Ver contacto completo →</Link>
             </div>
-            <a href={`mailto:${contact.email}`} className="block text-sm text-teal-500 truncate">{contact.email}</a>
+            <a href={`mailto:${contact.email}`} className="block text-sm text-link-500 truncate">{contact.email}</a>
           </div>
         </div>
         <RecordActions onNote={() => setNoteOpen(true)} />

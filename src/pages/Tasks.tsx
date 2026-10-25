@@ -14,12 +14,18 @@ import {
   formatDate,
 } from '../components/ui'
 import type { ObjectType, TaskStatus } from '../types'
+import { useRecordSearch } from '../hooks/useRecordData'
+import type { Company, Contact, Deal } from '../types'
 
 const TODAY = '2026-08-23'
 
 function Tasks() {
-  const { tasks, users, userById, updateTask, addTask, objectLabel, contacts, companies, deals } =
+  const { tasks, users, userById, updateTask, addTask, objectLabel } =
     useCrm()
+  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
+  const contacts = useRecordSearch('contact', '', 200).records
+  const companies = useRecordSearch('company', '', 200).records
+  const deals = useRecordSearch('deal', '', 200).records
   const [search, setSearch] = useState('')
   const [assigneeFilter, setAssigneeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -135,7 +141,7 @@ function Tasks() {
           ]}
         />
         {hasFilters && (
-          <button onClick={clearFilters} className="text-sm text-teal-500 hover:text-teal-600">
+          <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">
             Limpiar filtros
           </button>
         )}
@@ -179,7 +185,7 @@ function Tasks() {
                     {t.notes && <p className="text-xs text-navy-500 mt-0.5">{t.notes}</p>}
                   </td>
                   <td className="py-2.5 px-3">
-                    <span className={overdue ? 'text-orange-600 font-medium' : 'text-navy-700'}>
+                    <span className={overdue ? 'text-danger-500 font-medium' : 'text-navy-700'}>
                       {formatDate(t.dueDate)}
                       {overdue && ' · vencida'}
                     </span>
@@ -194,7 +200,7 @@ function Tasks() {
                     {t.objectType && t.objectId ? (
                       <Link
                         to={objectPath(t.objectType, t.objectId)}
-                        className="text-teal-500 hover:text-teal-600"
+                        className="text-link-500 hover:text-link-600"
                       >
                         {objectLabel(t.objectType, t.objectId)}
                       </Link>
@@ -246,9 +252,9 @@ function NewTaskModal({
   users: ReturnType<typeof useCrm>['users']
   addTask: ReturnType<typeof useCrm>['addTask']
   options: {
-    contacts: ReturnType<typeof useCrm>['contacts']
-    companies: ReturnType<typeof useCrm>['companies']
-    deals: ReturnType<typeof useCrm>['deals']
+    contacts: Contact[]
+    companies: Company[]
+    deals: Deal[]
   }
 }) {
   const [title, setTitle] = useState('')

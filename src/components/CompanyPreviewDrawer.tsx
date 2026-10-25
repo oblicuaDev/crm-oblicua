@@ -2,18 +2,17 @@ import { useState } from 'react'
 import NoteComposer from './NoteComposer'
 import { RecordActions } from './record/RecordParts'
 import { Link } from 'react-router-dom'
-import { useCrm } from '../context/CrmContext'
 import { companyInitials } from '../lib/initials'
 import CustomFields from './CustomFields'
 import RecordOwnerSelect from './RecordOwnerSelect'
 import { Avatar, Drawer, Field, formatDate, formatDateTime } from './ui'
+import { useRecord } from '../hooks/useRecordData'
 
 export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId: string | null; onClose: () => void }) {
-  const { companies } = useCrm()
   // Recuerda la última empresa para que el panel no se vacíe durante la animación de cierre.
   const [lastId, setLastId] = useState(companyId)
   if (companyId && companyId !== lastId) setLastId(companyId)
-  const company = companies.find((item) => item.id === (companyId ?? lastId))
+  const company = useRecord('company', (companyId ?? lastId) ?? undefined).record
 
   const [noteOpen, setNoteOpen] = useState(false)
 
@@ -28,10 +27,10 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
           <Avatar initials={companyInitials(company.name)} size="lg" />
           <div className="min-w-0">
             <div className="flex items-baseline gap-2 min-w-0">
-              <Link to={`/companies/${company.id}`} className="font-semibold text-navy-700 hover:text-teal-600 truncate">{company.name}</Link>
-              <Link to={`/companies/${company.id}`} className="shrink-0 text-xs font-medium text-teal-600 hover:underline">Ver empresa completa →</Link>
+              <Link to={`/companies/${company.id}`} className="font-semibold text-navy-700 hover:text-link-600 truncate">{company.name}</Link>
+              <Link to={`/companies/${company.id}`} className="shrink-0 text-xs font-medium text-link-600 hover:underline">Ver empresa completa →</Link>
             </div>
-            <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-teal-500 truncate">{company.domain} ↗</a>
+            <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 truncate">{company.domain} ↗</a>
           </div>
         </div>
         <RecordActions onNote={() => setNoteOpen(true)} />

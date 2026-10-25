@@ -13,7 +13,7 @@ const tabs = [
 function SettingsLayout() {
   return (
     <div className="p-6">
-      <Link to="/" className="text-sm text-teal-500 hover:text-teal-600 mb-3 inline-block">
+      <Link to="/" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">
         ← Volver al CRM
       </Link>
       <h1 className="text-xl font-semibold text-navy-700 mb-4">Configuración</h1>

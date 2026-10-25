@@ -96,14 +96,14 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
           <p className="text-navy-500 mb-2">
             Incluye las columnas fijas ({config.columns.map((column) => column.label.toLowerCase()).join(', ')}) y {fields.length ? `los ${fields.length} campos personalizados de ${config.plural}` : 'los campos personalizados que crees'}. Máximo {MAX_IMPORT_ROWS} {config.plural} por archivo.
           </p>
-          <button type="button" onClick={() => { void downloadTemplate(config, fields) }} className="text-teal-600 font-medium hover:underline">
+          <button type="button" onClick={() => { void downloadTemplate(config, fields) }} className="text-link-600 font-medium hover:underline">
             Descargar plantilla de Excel
           </button>
         </div>
 
         <div>
           <p className="text-sm font-medium text-navy-700 mb-2">2. Sube el archivo diligenciado</p>
-          <label className={`flex flex-col items-center justify-center gap-1 border-2 border-dashed border-border rounded-lg px-4 py-6 text-center cursor-pointer hover:border-teal-500 ${importing ? 'pointer-events-none opacity-60' : ''}`}>
+          <label className={`flex flex-col items-center justify-center gap-1 border-2 border-dashed border-border rounded-lg px-4 py-6 text-center cursor-pointer hover:border-link-500 ${importing ? 'pointer-events-none opacity-60' : ''}`}>
             <span className="text-sm text-navy-700">{fileName || 'Selecciona un archivo .xlsx'}</span>
             <span className="text-xs text-navy-500">Se lee en tu navegador; no se guarda en el servidor.</span>
             <input ref={inputRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only"
@@ -112,10 +112,10 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
         </div>
 
         {stage === 'reading' && <p className="text-sm text-navy-500">Leyendo archivo…</p>}
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
 
         {parsed && parsed.missingColumns.length > 0 && (
-          <p role="alert" className="rounded-md bg-orange-600/10 px-3 py-2 text-sm text-orange-600">
+          <p role="alert" className="rounded-md bg-danger-500/10 px-3 py-2 text-sm text-danger-500">
             Faltan columnas en el archivo: {parsed.missingColumns.join(', ')}. Usa la plantilla descargada.
           </p>
         )}
@@ -124,7 +124,7 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
           <div className="space-y-2 text-sm">
             <p className="text-navy-700">
               <strong>{parsed.rows.length}</strong> {parsed.rows.length === 1 ? `${singular} ${ready}` : `${config.plural} ${ready}s`} para importar
-              {parsed.errors.length > 0 && <> · <span className="text-orange-600">{parsed.errors.length} con errores (se omitirán)</span></>}
+              {parsed.errors.length > 0 && <> · <span className="text-danger-500">{parsed.errors.length} con errores (se omitirán)</span></>}
             </p>
             {parsed.errors.length > 0 && (
               <ul className="max-h-36 overflow-y-auto rounded-md border border-border-light divide-y divide-border-light text-xs">
@@ -141,7 +141,7 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
         {importing && (
           <div>
             <div className="h-2 rounded-full bg-canvas overflow-hidden">
-              <div className="h-full bg-green-500 transition-[width]" style={{ width: `${(progress / Math.max(parsed?.rows.length ?? 1, 1)) * 100}%` }} />
+              <div className="h-full bg-brand-500 transition-[width]" style={{ width: `${(progress / Math.max(parsed?.rows.length ?? 1, 1)) * 100}%` }} />
             </div>
             <p className="text-xs text-navy-500 mt-1">Importando {progress} de {parsed?.rows.length}…</p>
           </div>

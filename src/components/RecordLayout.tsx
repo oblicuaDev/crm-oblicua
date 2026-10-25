@@ -39,7 +39,7 @@ export default function RecordLayout({
 }) {
   return (
     <div className="p-6">
-      <Link to={backTo} className="text-sm text-teal-500 hover:text-teal-600 mb-3 inline-block">
+      <Link to={backTo} className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">
         ← {backLabel}
       </Link>
 
@@ -82,7 +82,7 @@ export default function RecordLayout({
                   {group.items.map((item) => {
                     const content = (
                       <div className="border border-border-light rounded-md p-2.5 hover:bg-canvas transition-colors">
-                        <p className="text-sm font-medium text-teal-500 leading-snug">{item.title}</p>
+                        <p className="text-sm font-medium text-link-500 leading-snug">{item.title}</p>
                         {item.subtitle && (
                           <p className="text-xs text-navy-500 mt-0.5">{item.subtitle}</p>
                         )}

@@ -41,8 +41,7 @@ function AppLayout() {
           to="/"
           className={`flex items-center gap-2.5 mb-4 h-8 ${collapsed ? 'justify-center' : 'px-4'}`}
         >
-          <span className="w-8 h-8 shrink-0 rounded bg-orange-500 flex items-center justify-center text-white font-bold text-sm">O</span>
-          {!collapsed && <span className="text-white font-semibold text-sm truncate">Oblicua CRM</span>}
+          <img src="/oblicua-isotipo.png" alt="Oblicua" className="w-8 h-8 shrink-0 object-contain" />
         </Link>
         <nav className={`flex-1 flex flex-col gap-1 ${collapsed ? 'items-center' : 'px-3'}`}>
           {navItems.map((item) => (
@@ -125,7 +124,7 @@ function AppLayout() {
                           setLogoutError('No se pudo cerrar sesión. Inténtalo de nuevo.')
                         }
                       }}
-                      className="w-full text-left px-3 py-2 text-sm text-orange-600 hover:bg-canvas"
+                      className="w-full text-left px-3 py-2 text-sm text-danger-500 hover:bg-canvas"
                     >
                       Cerrar sesión
                     </button>
@@ -135,7 +134,7 @@ function AppLayout() {
             </div>
           </div>
         </header>
-        {logoutError && <p role="alert" className="px-5 py-2 text-sm text-orange-600">{logoutError}</p>}
+        {logoutError && <p role="alert" className="px-5 py-2 text-sm text-danger-500">{logoutError}</p>}
 
         <main className="flex-1 overflow-y-auto">
           <Outlet />

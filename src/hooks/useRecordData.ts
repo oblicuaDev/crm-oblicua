@@ -3,6 +3,7 @@ import { useCrm } from '../context/CrmContext'
 import { loadTimelinePage } from '../lib/activityRepository'
 import { loadDealsLinks, loadRecordLinks, type AssociableType } from '../lib/associationRepository'
 import { loadAttachmentsFor, loadRecordAttachments, type Attachment } from '../lib/attachments'
+import { dealStageSummary, findCompanyByDomain, listRecordIds, type ListQuery, type RecordOf } from '../lib/recordQueries'
 import type { Activity } from '../types'
 
 export const TIMELINE_PAGE_SIZE = 20
@@ -120,4 +121,129 @@ export function useDealsLinks(dealIds: string[]) {
     return () => { cancelled = true }
   }, [key])
   return links
+}
+
+/** Registros por id desde la caché; pide a la base los que falten. */
+export function useRecordsById<T extends AssociableType>(type: T, ids: string[]) {
+  const { recordOf, requestRecords, isMissing } = useCrm()
+  const key = ids.join(',')
+  useEffect(() => { if (key) requestRecords(type, key.split(',')) }, [type, key, requestRecords])
+  const records = ids.map((id) => recordOf(type, id)).filter((record): record is RecordOf<T> => Boolean(record))
+  const loading = ids.some((id) => !recordOf(type, id) && !isMissing(type, id))
+  return { records, loading }
+}
+
+/** Un registro (ficha o vista previa): de la caché o consultado por id. */
+export function useRecord<T extends AssociableType>(type: T, id: string | undefined) {
+  const { records, loading } = useRecordsById(type, id ? [id] : [])
+  return { record: records[0], loading }
+}
+
+/**
+ * Una página de una vista de lista resuelta en la base: búsqueda, filtros,
+ * orden y total. Trae los registros de la página y se recarga cuando cambian
+ * los registros de ese tipo.
+ */
+export function useRecordList(type: AssociableType, query: ListQuery, offset: number, limit: number, enabled = true) {
+  const { fetchRecords, listVersion } = useCrm()
+  const version = listVersion(type)
+  const signature = JSON.stringify(query)
+  const [state, setState] = useState<{ ids: string[]; total: number; loading: boolean; error: string; signature: string }>({
+    ids: [], total: 0, loading: true, error: '', signature: '',
+  })
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    setState((prev) => ({ ...prev, loading: true }))
+    void (async () => {
+      try {
+        const page = await listRecordIds(type, JSON.parse(signature) as ListQuery, offset, limit)
+        await fetchRecords(type, page.ids)
+        if (!cancelled) setState({ ...page, loading: false, error: '', signature })
+      } catch {
+        if (!cancelled) setState((prev) => ({ ...prev, loading: false, error: 'No se pudieron cargar los registros. Revisa la conexión.' }))
+      }
+    })()
+    return () => { cancelled = true }
+    // fetchRecords cambia con los campos; la versión ya cubre los cambios de registros.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, signature, offset, limit, version, enabled])
+  return state
+}
+
+/** Cantidad y valor por etapa con los filtros de la lista de negocios. */
+export function useDealStageSummary(query: ListQuery, enabled = true) {
+  const { listVersion } = useCrm()
+  const version = listVersion('deal')
+  const signature = JSON.stringify(query)
+  const [summary, setSummary] = useState<Map<string, { count: number; amount: number }>>(new Map())
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    dealStageSummary(JSON.parse(signature) as ListQuery)
+      .then((loaded) => { if (!cancelled) setSummary(loaded) })
+      .catch(() => undefined)
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [signature, version, enabled])
+  return { summary, loading }
+}
+
+/** Búsqueda por nombre en la base (selectores, «Para», buscador global). Sin texto: los primeros por nombre. */
+export function useRecordSearch<T extends AssociableType>(type: T, text: string, limit = 20, enabled = true) {
+  const { recordOf } = useCrm()
+  const [debounced, setDebounced] = useState(text.trim())
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(text.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [text])
+  const list = useRecordList(type, { search: debounced, sort: 'name', desc: false }, 0, limit, enabled)
+  const records = list.ids.map((id) => recordOf(type, id)).filter((record): record is RecordOf<T> => Boolean(record))
+  return { records, total: list.total, loading: list.loading || debounced !== text.trim() }
+}
+
+/** Empresa activa con ese dominio, consultada al dejar de escribir (avisa de duplicados). */
+export function useCompanyByDomain(domain: string) {
+  const { listVersion } = useCrm()
+  const version = listVersion('company')
+  const [found, setFound] = useState<{ domain: string; company?: RecordOf<'company'> }>({ domain: '' })
+  useEffect(() => {
+    if (!domain) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      findCompanyByDomain(domain).then((company) => { if (!cancelled) setFound({ domain, company }) }).catch(() => undefined)
+    }, 300)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [domain, version])
+  return domain && found.domain === domain ? found.company : undefined
+}
+
+export type RecordHit = { objectType: AssociableType; id: string; title: string; subtitle: string; to: string }
+
+const PATHS: Record<AssociableType, string> = { contact: '/contacts', company: '/companies', deal: '/deals' }
+
+/** Nombre y dato secundario de un registro para buscadores y selectores. */
+export function recordHit(type: AssociableType, record: RecordOf<AssociableType>): RecordHit {
+  const to = `${PATHS[type]}/${record.id}`
+  if (type === 'contact') { const c = record as RecordOf<'contact'>; return { objectType: type, id: c.id, title: `${c.firstName} ${c.lastName}`, subtitle: c.email, to } }
+  if (type === 'company') { const c = record as RecordOf<'company'>; return { objectType: type, id: c.id, title: c.name, subtitle: c.domain, to } }
+  return { objectType: type, id: record.id, title: (record as RecordOf<'deal'>).name, subtitle: 'Negocio', to }
+}
+
+/** Contactos, empresas y negocios que coinciden con el texto, consultados en la base. */
+export function useGlobalSearch(text: string, perType: number) {
+  const enabled = Boolean(text.trim())
+  const contacts = useRecordSearch('contact', text, perType, enabled)
+  const companies = useRecordSearch('company', text, perType, enabled)
+  const deals = useRecordSearch('deal', text, perType, enabled)
+  if (!enabled) return { hits: [] as RecordHit[], loading: false }
+  return {
+    hits: [
+      ...contacts.records.map((r) => recordHit('contact', r)),
+      ...companies.records.map((r) => recordHit('company', r)),
+      ...deals.records.map((r) => recordHit('deal', r)),
+    ],
+    loading: contacts.loading || companies.loading || deals.loading,
+  }
 }

@@ -25,10 +25,10 @@ export default function ForgotPassword() {
     <AuthLayout title={sent ? 'Revisa tu correo' : 'Recupera tu contraseña'} subtitle={sent ? 'Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña.' : 'Te enviaremos un enlace para recuperar tu acceso.'}>
       {!sent && <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm text-navy-700">Correo<Input type="email" autoComplete="email" className="mt-1" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
         <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar enlace'}</Button>
       </form>}
-      <Link to="/login" className="block mt-5 text-sm text-teal-600">Volver a iniciar sesión</Link>
+      <Link to="/login" className="block mt-5 text-sm text-link-600">Volver a iniciar sesión</Link>
     </AuthLayout>
   )
 }

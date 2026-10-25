@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useCrm } from '../context/CrmContext'
+import { useGlobalSearch } from '../hooks/useRecordData'
 import type { ObjectType } from '../types'
 import { Avatar } from './ui'
 
@@ -11,14 +11,13 @@ const typeLabels: Record<ObjectType, string> = {
 }
 
 export default function GlobalSearch() {
-  const { search } = useCrm()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const results = useMemo(() => search(query).slice(0, 10), [search, query])
+  const { hits: results, loading } = useGlobalSearch(query, 5)
 
   // Atajo "/" para enfocar el buscador, como en HubSpot.
   useEffect(() => {
@@ -91,7 +90,9 @@ export default function GlobalSearch() {
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute left-0 right-0 top-11 z-20 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-96 overflow-y-auto">
-            {results.length === 0 ? (
+            {results.length === 0 && loading ? (
+              <p className="px-3 py-4 text-sm text-navy-500 text-center">Buscando…</p>
+            ) : results.length === 0 ? (
               <p className="px-3 py-4 text-sm text-navy-500 text-center">
                 Sin resultados para «{query}»
               </p>

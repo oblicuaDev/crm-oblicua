@@ -1,19 +1,18 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useCrm } from '../context/CrmContext'
 import { companyInitials } from '../lib/initials'
 import CustomFields from './CustomFields'
 import DealFields from './DealFields'
 import NoteComposer from './NoteComposer'
 import { RecordActions } from './record/RecordParts'
 import { Avatar, Drawer, cop } from './ui'
+import { useRecord } from '../hooks/useRecordData'
 
 export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string | null; onClose: () => void }) {
-  const { deals } = useCrm()
   // Recuerda el último negocio para que el panel no se vacíe durante la animación de cierre.
   const [lastId, setLastId] = useState(dealId)
   if (dealId && dealId !== lastId) setLastId(dealId)
-  const deal = deals.find((item) => item.id === (dealId ?? lastId))
+  const deal = useRecord('deal', (dealId ?? lastId) ?? undefined).record
   const [noteOpen, setNoteOpen] = useState(false)
 
   return (<>
@@ -23,8 +22,8 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
           <Avatar initials={companyInitials(deal.name)} size="lg" />
           <div className="min-w-0">
             <div className="flex items-baseline gap-2 min-w-0">
-              <Link to={`/deals/${deal.id}`} className="font-semibold text-navy-700 hover:text-teal-600 truncate">{deal.name}</Link>
-              <Link to={`/deals/${deal.id}`} className="shrink-0 text-xs font-medium text-teal-600 hover:underline">Ver negocio completo →</Link>
+              <Link to={`/deals/${deal.id}`} className="font-semibold text-navy-700 hover:text-link-600 truncate">{deal.name}</Link>
+              <Link to={`/deals/${deal.id}`} className="shrink-0 text-xs font-medium text-link-600 hover:underline">Ver negocio completo →</Link>
             </div>
             <p className="text-sm text-navy-700">{cop.format(deal.amount)}</p>
           </div>

@@ -34,7 +34,7 @@ function Integrations() {
         Los demás módulos comerciales siguen en memoria y se pierden al recargar.
       </p>
       {status === 'error' && (
-        <p className="text-sm text-orange-600" role="alert">
+        <p className="text-sm text-danger-500" role="alert">
           No se pudo conectar. Revisa la configuración del proyecto y tu conexión a internet.
         </p>
       )}

@@ -41,12 +41,12 @@ export default function Login() {
         <label className="block text-sm text-navy-700">Contraseña
           <Input className="mt-1" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
         <Button type="submit" variant="primary" className="w-full" disabled={busy || loading}>{busy ? 'Ingresando…' : 'Iniciar sesión'}</Button>
       </form>
       <div className="mt-5 text-sm space-y-3">
-        <Link to="/forgot-password" className="block text-teal-600">¿Olvidaste tu contraseña?</Link>
-        <p className="text-navy-500">¿Tu empresa aún no tiene cuenta? <Link to="/register" className="text-teal-600">Crear cuenta</Link></p>
+        <Link to="/forgot-password" className="block text-link-600">¿Olvidaste tu contraseña?</Link>
+        {/* Registro oculto por ahora; la ruta /register sigue disponible. */}
       </div>
     </AuthLayout>
   )

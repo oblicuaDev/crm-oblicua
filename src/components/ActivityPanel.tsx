@@ -77,7 +77,7 @@ export default function ActivityPanel({
               onClick={() => setComposer(t)}
               className={`px-3 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors ${
                 composer === t
-                  ? 'border-orange-500 text-navy-700 font-medium'
+                  ? 'border-accent-500 text-navy-700 font-medium'
                   : 'border-transparent text-navy-500 hover:text-navy-700'
               }`}
             >
@@ -86,7 +86,7 @@ export default function ActivityPanel({
           ))}
           <button
             onClick={() => setTaskOpen(true)}
-            className="ml-auto px-3 py-2.5 text-sm text-teal-500 hover:text-teal-600 whitespace-nowrap"
+            className="ml-auto px-3 py-2.5 text-sm text-link-500 hover:text-link-600 whitespace-nowrap"
           >
             + Tarea
           </button>

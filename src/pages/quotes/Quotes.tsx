@@ -4,9 +4,13 @@ import { useCrm } from '../../context/CrmContext'
 import { Badge, Button, Card, Input, Select, cop, formatDate } from '../../components/ui'
 import { QUOTE_STATUSES, quoteTotals } from '../../types'
 import { statusTone } from './QuoteDetail'
+import { useRecordSearch } from '../../hooks/useRecordData'
 
 function Quotes() {
-  const { quotes, deals, companies, users, userById } = useCrm()
+  const { quotes, users, userById } = useCrm()
+  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
+  const companies = useRecordSearch('company', '', 200).records
+  const deals = useRecordSearch('deal', '', 200).records
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -98,7 +102,7 @@ function Quotes() {
           ]}
         />
         {hasFilters && (
-          <button onClick={clearFilters} className="text-sm text-teal-500 hover:text-teal-600">
+          <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">
             Limpiar filtros
           </button>
         )}
@@ -126,7 +130,7 @@ function Quotes() {
                 className="border-b border-border-light last:border-0 cursor-pointer hover:bg-canvas"
               >
                 <td className="py-2.5 px-3 text-navy-700 font-medium">{q.number}</td>
-                <td className="py-2.5 px-3 text-teal-500 font-medium">{q.title}</td>
+                <td className="py-2.5 px-3 text-link-500 font-medium">{q.title}</td>
                 <td className="py-2.5 px-3 text-navy-700">
                   {deals.find((d) => d.id === q.dealId)?.name ?? '—'}
                 </td>

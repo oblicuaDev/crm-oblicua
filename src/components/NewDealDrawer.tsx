@@ -23,7 +23,7 @@ export default function NewDealDrawer({ open, onClose, defaultPipelineId, embedd
 }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const { addDeal, pipelines, stagesFor, users, currentUser, fieldsFor, setCustomValue, dealLoading } = useCrm()
+  const { addDeal, pipelines, stagesFor, users, currentUser, fieldsFor, setCustomValue, configLoading: dealLoading } = useCrm()
   const fields = fieldsFor('deal')
   const initialPipeline = defaultPipelineId && pipelines.some((p) => p.id === defaultPipelineId) ? defaultPipelineId : pipelines[0]?.id ?? ''
   const [name, setName] = useState('')
@@ -113,7 +113,7 @@ export default function NewDealDrawer({ open, onClose, defaultPipelineId, embedd
           <div className="mt-1"><UserPicker users={users} value={ownerId} disabled={locked} onChange={setOwnerId} className="w-full" /></div>
         </div>
         <CustomFieldsForm fields={fields} values={values} onChange={(key, value) => setValues((previous) => ({ ...previous, [key]: value }))} />
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
       </form>
   </>)
   if (embedded) return <div className="space-y-4">{body}<div className="border-t border-border-light pt-3">{footer}</div></div>

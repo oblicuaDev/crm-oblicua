@@ -10,15 +10,16 @@ import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid
 import { Avatar, Card, cop } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 import { quoteTotals } from '../../types'
+import { useRecord } from '../../hooks/useRecordData'
 
 export default function DealDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const { deals, dealLoading, dealError, stageById, pipelineById, quotesForDeal } = useCrm()
-  const deal = deals.find((item) => item.id === id)
+  const { stageById, pipelineById, quotesForDeal } = useCrm()
+  const { record: deal, loading: dealLoading } = useRecord('deal', id)
   const [noteOpen, setNoteOpen] = useState(false)
-  if (dealLoading) return <p className="p-6 text-sm text-navy-500">Cargando negocio…</p>
-  if (!deal) return <div className="p-6 text-sm text-navy-500">{dealError || 'Negocio no encontrado.'} <Link to="/deals" className="text-teal-500">Volver a negocios</Link></div>
+  if (!deal && dealLoading) return <p className="p-6 text-sm text-navy-500">Cargando negocio…</p>
+  if (!deal) return <div className="p-6 text-sm text-navy-500">{'Negocio no encontrado.'} <Link to="/deals" className="text-link-500">Volver a negocios</Link></div>
 
   const stage = stageById(deal.stageId)
   // Las cotizaciones siguen siendo de prototipo (en memoria).
@@ -26,7 +27,7 @@ export default function DealDetail() {
 
   return <>
     <RecordGrid
-      back={<Link to="/deals" className="inline-block text-sm text-teal-500 hover:text-teal-600 mb-4">← Negocios</Link>}
+      back={<Link to="/deals" className="inline-block text-sm text-link-500 hover:text-link-600 mb-4">← Negocios</Link>}
       left={<>
         <Card className="p-5">
           <div className="flex items-center gap-3 mb-3"><Avatar initials={companyInitials(deal.name)} size="lg" /><div className="min-w-0">

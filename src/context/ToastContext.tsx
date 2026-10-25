@@ -26,9 +26,9 @@ type ToastApi = {
 const ToastContext = createContext<ToastApi | null>(null)
 
 const styles: Record<ToastType, { box: string; icon: string; symbol: string }> = {
-  success: { box: 'border-green-500/40 bg-[#e5f8f5]', icon: 'bg-green-500', symbol: '✓' },
-  error: { box: 'border-orange-600/40 bg-[#fdecea]', icon: 'bg-[#d93f3f]', symbol: '!' },
-  warning: { box: 'border-tan-300 bg-tan-100', icon: 'bg-[#e6a817]', symbol: '!' },
+  success: { box: 'border-success-500/40 bg-success-50', icon: 'bg-success-500', symbol: '✓' },
+  error: { box: 'border-danger-500/40 bg-danger-50', icon: 'bg-danger-500', symbol: '!' },
+  warning: { box: 'border-tan-300 bg-tan-100', icon: 'bg-tan-300', symbol: '!' },
 }
 
 let nextId = 1
@@ -79,7 +79,7 @@ function ToastItem({ toast, dismiss }: { toast: Toast; dismiss: (id: number) => 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-navy-700">{toast.title}</p>
         {toast.description && <p className="text-sm text-navy-500 mt-0.5">{toast.description}</p>}
-        {toast.action && <Link to={toast.action.to} onClick={onDismiss} className="inline-block mt-1 text-sm font-medium text-teal-600 hover:underline">{toast.action.label}</Link>}
+        {toast.action && <Link to={toast.action.to} onClick={onDismiss} className="inline-block mt-1 text-sm font-medium text-link-600 hover:underline">{toast.action.label}</Link>}
       </div>
       <button onClick={onDismiss} aria-label="Cerrar notificación" className="text-navy-500 hover:text-navy-700 text-lg leading-none">×</button>
     </div>

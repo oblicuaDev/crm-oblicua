@@ -1,21 +1,20 @@
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../lib/richText'
 import { Button } from './ui'
 import { ACCEPT_ATTRIBUTE, attachmentError, formatBytes } from '../lib/attachments'
 import type { ActivityTarget } from '../lib/activityRepository'
+import { recordHit, useGlobalSearch, useRecord } from '../hooks/useRecordData'
 
 type Option = ActivityTarget & { title: string; subtitle: string }
-
-const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /**
  * Ventana flotante para crear una nota. Arranca abajo a la derecha y se
  * puede arrastrar por toda la interfaz desde su barra de título.
  */
 export default function NoteComposer({ target: initialTarget, onClose }: { target?: ActivityTarget; onClose: () => void }) {
-  const { contacts, companies, deals, addNote } = useCrm()
+  const { addNote } = useCrm()
   const toast = useToast()
   const [targetRef, setTargetRef] = useState<ActivityTarget | null>(initialTarget ?? null)
   const [query, setQuery] = useState('')
@@ -45,19 +44,10 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
   const windowRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
-  // Opciones de «Para»: contactos y empresas con un nombre y un dato secundario.
-  const options = useMemo<Option[]>(() => [
-    ...contacts.map((c) => ({ objectType: 'contact' as const, id: c.id, title: `${c.firstName} ${c.lastName}`, subtitle: c.email })),
-    ...companies.map((c) => ({ objectType: 'company' as const, id: c.id, title: c.name, subtitle: c.domain })),
-    ...deals.map((d) => ({ objectType: 'deal' as const, id: d.id, title: d.name, subtitle: 'Negocio' })),
-  ], [contacts, companies, deals])
-  const target = targetRef ? options.find((o) => o.objectType === targetRef.objectType && o.id === targetRef.id) : undefined
-
-  const matches = useMemo(() => {
-    const q = normalize(query.trim())
-    if (!q) return []
-    return options.filter((o) => normalize(`${o.title} ${o.subtitle}`).includes(q)).slice(0, 8)
-  }, [options, query])
+  // «Para»: búsqueda en la base; el destino elegido se pide por id.
+  const { hits: matches } = useGlobalSearch(query, 4)
+  const targetRecord = useRecord(targetRef?.objectType ?? 'contact', targetRef?.id).record
+  const target: Option | undefined = targetRef && targetRecord ? { ...recordHit(targetRef.objectType, targetRecord), objectType: targetRef.objectType } : undefined
 
   // Arrastre desde la barra de título, limitado al tamaño de la ventana del navegador.
   function startDrag(event: React.PointerEvent) {
@@ -134,9 +124,9 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
       onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragOver(false); addFiles(event.dataTransfer.files) } }}
-      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-teal-500 ring-2 ring-teal-500/30' : 'border-border'}`}
+      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
     >
-      {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/85 text-sm font-medium text-teal-600">Suelta los archivos para adjuntarlos a la nota</div>}
+      {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
       <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-chrome text-white rounded-t-lg cursor-move select-none">
         <span className="text-sm font-semibold">Nota</span>
         <button type="button" onClick={onClose} aria-label="Cerrar nota" className="ml-auto text-xl leading-none text-white/80 hover:text-white">×</button>
@@ -153,7 +143,7 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
           ) : (
             <div className="relative flex-1">
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar contacto, empresa o negocio…" aria-label="Buscar registro asociado"
-                className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-teal-500" />
+                className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
               {matches.length > 0 && (
                 <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
                   {matches.map((c) => (
@@ -181,7 +171,7 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
         data-placeholder="Escribe la nota…"
         onInput={() => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? '')))}
         onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }}
-        className="rich-editor min-h-56 max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-teal-600 [&_a]:underline"
+        className="rich-editor min-h-56 max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline"
       />
 
       {(files.length > 0 || fileErrors.length > 0) && <div className="px-4 pb-3 space-y-1.5">
@@ -191,7 +181,7 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
             <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
           </li>)}
         </ul>}
-        {fileErrors.map((error) => <p key={error} role="alert" className="text-xs text-orange-600">{error}</p>)}
+        {fileErrors.map((error) => <p key={error} role="alert" className="text-xs text-danger-500">{error}</p>)}
       </div>}
 
       <div className="flex items-center gap-1 px-3 py-1.5 border-t border-border-light">
@@ -205,7 +195,7 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
           <div className="flex items-center gap-1 ml-1 flex-1">
             <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} aria-label="URL del enlace"
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink() } if (e.key === 'Escape') setLinkOpen(false) }}
-              className="flex-1 min-w-0 rounded-full border border-border-light px-3 py-1 text-xs focus:outline-none focus:border-teal-500" />
+              className="flex-1 min-w-0 rounded-full border border-border-light px-3 py-1 text-xs focus:outline-none focus:border-link-500" />
             <Button size="sm" onClick={applyLink}>Aplicar</Button>
           </div>
         )}

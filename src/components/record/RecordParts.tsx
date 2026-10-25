@@ -9,6 +9,7 @@ import type { Activity } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
 import { ENABLED_ACTIONS, RECORD_ACTIONS } from './actions'
 import type { Attachment } from '../../lib/attachments'
+import { useRecordsById } from '../../hooks/useRecordData'
 
 /**
  * Piezas compartidas de las fichas a tres columnas (contactos, empresas…):
@@ -48,7 +49,7 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
       <span className="whitespace-nowrap">{title} <span className="font-normal text-navy-500">({items.length})</span></span>
       <button type="button" disabled={!onAdd} title={onAdd ? `Agregar ${title.toLowerCase()}` : 'Próximamente'}
         onClick={(event) => { event.preventDefault(); onAdd?.() }}
-        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-teal-600 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent">
+        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-link-600 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent">
         <span className="text-base leading-none">+</span> Agregar
       </button>
     </summary>
@@ -56,10 +57,10 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
       {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
       {!loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin registros asociados.</p>}
       {items.map((item) => <div key={item.id} className="group/item relative rounded-md border border-border-light p-2.5 pr-8 hover:bg-canvas">
-        {item.to ? <Link to={item.to} className="text-sm font-medium text-teal-500">{item.title}</Link> : <span className="text-sm font-medium text-navy-700">{item.title}</span>}
+        {item.to ? <Link to={item.to} className="text-sm font-medium text-link-500">{item.title}</Link> : <span className="text-sm font-medium text-navy-700">{item.title}</span>}
         {item.subtitle && <p className="text-xs text-navy-500 mt-0.5">{item.subtitle}</p>}
         {onRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar asociación con ${item.title}`} title="Quitar asociación"
-          className="absolute right-2 top-2 text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 hover:text-[#d93f3f]">×</button>}
+          className="absolute right-2 top-2 text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 hover:text-danger-500">×</button>}
       </div>)}
     </div>
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar asociación" confirmLabel="Quitar"
@@ -125,13 +126,13 @@ function ActivityActions({ activity }: { activity: Activity }) {
 
   return <div className="relative flex justify-end -mt-1 mb-1">
     <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
-      className="text-xs font-medium text-teal-600 hover:underline">Acciones ▾</button>
+      className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
     {open && <>
       <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
       <div role="menu" className="absolute right-0 top-6 z-20 w-40 bg-white border border-border-light rounded-lg shadow-lg py-1">
         <button role="menuitem" type="button" disabled={!isAuthor} title={isAuthor ? undefined : 'Solo el autor puede eliminarla'}
           onClick={() => { setOpen(false); setConfirming(true) }}
-          className="w-full text-left px-3 py-2 text-sm text-[#d93f3f] hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent disabled:cursor-not-allowed">Eliminar</button>
+          className="w-full text-left px-3 py-2 text-sm text-danger-500 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent disabled:cursor-not-allowed">Eliminar</button>
       </div>
     </>}
     <ConfirmDialog open={confirming} busy={busy} title={`Eliminar ${label}`}
@@ -154,7 +155,7 @@ const relatedLabels = { contact: 'el contacto', company: 'la empresa', deal: 'el
 
 /** Nombre y enlace del registro o adjunto de una actividad de sistema. */
 function useRelatedRecord(attachments: Attachment[]) {
-  const { contacts, companies, deals } = useCrm()
+  const { recordOf } = useCrm()
   // Desde el «otro lado» de una asociación, el registro a mostrar es el destino de la actividad.
   return (activity: Activity, viewer?: { objectType: string; objectId: string }): { name: string; to?: string; attachment?: Attachment; type?: string } | null => {
     const fromOtherSide = viewer && activity.type === 'association' && activity.relatedType === viewer.objectType && activity.relatedId === viewer.objectId
@@ -162,9 +163,9 @@ function useRelatedRecord(attachments: Attachment[]) {
     const type = fromOtherSide ? activity.objectType : activity.relatedType
     const id = fromOtherSide ? activity.objectId : activity.relatedId
     if (!id) return null
-    if (type === 'contact') { const c = contacts.find((x) => x.id === id); return c ? { name: `${c.firstName} ${c.lastName}`, to: `/contacts/${id}`, type } : null }
-    if (type === 'company') { const c = companies.find((x) => x.id === id); return c ? { name: c.name, to: `/companies/${id}`, type } : null }
-    if (type === 'deal') { const d = deals.find((x) => x.id === id); return d ? { name: d.name, to: `/deals/${id}`, type } : null }
+    if (type === 'contact') { const c = recordOf('contact', id); return c ? { name: `${c.firstName} ${c.lastName}`, to: `/contacts/${id}`, type } : null }
+    if (type === 'company') { const c = recordOf('company', id); return c ? { name: c.name, to: `/companies/${id}`, type } : null }
+    if (type === 'deal') { const d = recordOf('deal', id); return d ? { name: d.name, to: `/deals/${id}`, type } : null }
     const attachment = attachments.find((x) => x.id === id)
     return attachment ? { name: attachment.fileName, attachment } : null
   }
@@ -172,6 +173,12 @@ function useRelatedRecord(attachments: Attachment[]) {
 
 function SystemActivityBody({ activity, viewer, attachments }: { activity: Activity; viewer: { objectType: string; objectId: string }; attachments: Attachment[] }) {
   const related = useRelatedRecord(attachments)(activity, viewer)
+  // El otro registro de la asociación se pide por id si aún no se consultó.
+  const otherSide = activity.relatedType === viewer.objectType && activity.relatedId === viewer.objectId
+  const linkedType = otherSide ? activity.objectType : activity.relatedType
+  const linkedId = otherSide ? activity.objectId : activity.relatedId
+  useRecordsById(linkedType === 'contact' || linkedType === 'company' || linkedType === 'deal' ? linkedType : 'contact',
+    activity.type === 'association' && linkedId && (linkedType === 'contact' || linkedType === 'company' || linkedType === 'deal') ? [linkedId] : [])
   if (activity.type === 'attachment') {
     return <div className="text-sm text-navy-700 flex flex-wrap items-center gap-2">Adjuntó {related?.attachment
       ? <AttachmentChip attachment={related.attachment} />
@@ -179,7 +186,7 @@ function SystemActivityBody({ activity, viewer, attachments }: { activity: Activ
   }
   const what = related?.type && related.type in relatedLabels ? relatedLabels[related.type as keyof typeof relatedLabels] : 'el registro'
   return <p className="text-sm text-navy-700">Asoció {what} {related?.to
-    ? <Link to={related.to} className="font-medium text-teal-600 hover:underline">{related.name}</Link>
+    ? <Link to={related.to} className="font-medium text-link-600 hover:underline">{related.name}</Link>
     : <span className="text-navy-500">(registro no disponible)</span>}</p>
 }
 
@@ -209,7 +216,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
       <p className="text-xs text-navy-500 mt-1">{description}</p></div>
     {all.length > 0 && <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
       placeholder="Buscar actividades" aria-label="Buscar actividades" className="mb-3" />}
-    {error && <p role="alert" className="mb-3 text-sm text-orange-600">{error}</p>}
+    {error && <p role="alert" className="mb-3 text-sm text-danger-500">{error}</p>}
     {loading && all.length === 0 && <p className="py-16 text-center text-sm text-navy-500">Cargando cronología…</p>}
     {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Ninguna actividad de las cargadas coincide con «{query}».{hasMore && ' Carga más para buscar en actividades anteriores.'}</p>}
     {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><div className="text-3xl text-navy-300 mb-3">◷</div><p className="text-sm text-navy-500">Todavía no hay notas ni actividades.</p></div>
@@ -225,7 +232,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
             {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} attachments={attachments} /> : <>
             {entry.subject && <p className="text-sm font-medium text-navy-700 mb-1">{entry.subject}</p>}
             {entry.html
-              ? <div className="text-sm text-navy-700 [&_a]:text-teal-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />
+              ? <div className="text-sm text-navy-700 [&_a]:text-link-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />
               : <p className="text-sm text-navy-700 whitespace-pre-wrap">{entry.body}</p>}
             </>}
             {noteAttachments(entry.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">

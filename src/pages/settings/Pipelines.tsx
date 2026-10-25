@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext'
 import { DEFAULT_STAGES, dealErrorMessage } from '../../lib/dealRepository'
 import { Badge, Button, Card, ConfirmDialog, Input, Select } from '../../components/ui'
 import type { Pipeline, PipelineStage, StageOutcome } from '../../types'
+import { useDealStageSummary } from '../../hooks/useRecordData'
 
 const outcomeOptions: { value: StageOutcome; label: string }[] = [
   { value: 'open', label: 'En curso' },
@@ -15,7 +16,9 @@ const outcomeOptions: { value: StageOutcome; label: string }[] = [
 /** Configuración de pipelines y etapas de la cuenta. Todo vive en la base de datos. */
 export default function Pipelines() {
   const { profile } = useAuth()
-  const { pipelines, stagesFor, deals, addPipeline, dealLoading } = useCrm()
+  const { pipelines, stagesFor, addPipeline, configLoading: dealLoading } = useCrm()
+  // Cantidad de negocios por etapa, contada en la base.
+  const { summary } = useDealStageSummary({})
   const toast = useToast()
   const canEdit = profile?.role === 'superadmin'
   const [creating, setCreating] = useState(false)
@@ -69,12 +72,12 @@ export default function Pipelines() {
     </Card>}
 
     {pipelines.map((pipeline) => <PipelineCard key={pipeline.id} pipeline={pipeline} stages={stagesFor(pipeline.id)}
-      dealCount={deals.filter((d) => d.pipelineId === pipeline.id).length} canEdit={canEdit} />)}
+      dealCount={stagesFor(pipeline.id).reduce((sum, stage) => sum + (summary.get(stage.id)?.count ?? 0), 0)} summary={summary} canEdit={canEdit} />)}
   </div>
 }
 
-function PipelineCard({ pipeline, stages, dealCount, canEdit }: { pipeline: Pipeline; stages: PipelineStage[]; dealCount: number; canEdit: boolean }) {
-  const { renamePipelineById, removePipeline, addStage, deals } = useCrm()
+function PipelineCard({ pipeline, stages, dealCount, summary, canEdit }: { pipeline: Pipeline; stages: PipelineStage[]; dealCount: number; summary: Map<string, { count: number }>; canEdit: boolean }) {
+  const { renamePipelineById, removePipeline, addStage } = useCrm()
   const toast = useToast()
   const [name, setName] = useState(pipeline.name)
   const [newStage, setNewStage] = useState('')
@@ -97,12 +100,12 @@ function PipelineCard({ pipeline, stages, dealCount, canEdit }: { pipeline: Pipe
       <Badge>{dealCount} {dealCount === 1 ? 'negocio' : 'negocios'}</Badge>
       {canEdit && <button type="button" disabled={dealCount > 0 || busy} onClick={() => setConfirming(true)}
         title={dealCount > 0 ? 'Tiene negocios activos: muévelos antes de eliminarlo' : 'Eliminar pipeline'}
-        className="ml-auto text-xs text-[#d93f3f] hover:underline disabled:text-navy-300 disabled:no-underline">Eliminar pipeline</button>}
+        className="ml-auto text-xs text-danger-500 hover:underline disabled:text-navy-300 disabled:no-underline">Eliminar pipeline</button>}
     </div>
 
     <ol className="space-y-1.5">
       {stages.map((stage, index) => <StageRow key={stage.id} stage={stage} first={index === 0} last={index === stages.length - 1}
-        dealCount={deals.filter((d) => d.stageId === stage.id).length} canEdit={canEdit} />)}
+        dealCount={summary.get(stage.id)?.count ?? 0} canEdit={canEdit} />)}
     </ol>
 
     {canEdit && <form className="flex items-center gap-2" onSubmit={(e) => {
@@ -147,6 +150,6 @@ function StageRow({ stage, first, last, dealCount, canEdit }: { stage: PipelineS
     <span className="w-20 text-right text-xs text-navy-500">{dealCount} {dealCount === 1 ? 'negocio' : 'negocios'}</span>
     <button type="button" disabled={dealCount > 0} onClick={() => { void run(() => removeStage(stage.id), 'Etapa eliminada') }}
       title={dealCount > 0 ? 'Tiene negocios: muévelos antes de eliminarla' : 'Eliminar etapa'} aria-label={`Eliminar ${stage.name}`}
-      className="w-6 text-lg leading-none text-navy-500 hover:text-[#d93f3f] disabled:opacity-30">×</button>
+      className="w-6 text-lg leading-none text-navy-500 hover:text-danger-500 disabled:opacity-30">×</button>
   </li>
 }

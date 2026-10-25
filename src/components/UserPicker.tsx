@@ -84,7 +84,7 @@ export default function UserPicker({
         onClick={(event) => { event.stopPropagation(); setOpen((v) => !v); setHighlight(0) }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-teal-500 bg-white' : 'border-transparent hover:border-border-light hover:bg-white'} px-2 -mx-2 transition-colors` : 'bg-white border border-border-light px-2.5 hover:border-border'} ${className}`}
+        className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-link-500 bg-white' : 'border-transparent hover:border-border-light hover:bg-white'} px-2 -mx-2 transition-colors` : 'bg-white border border-border-light px-2.5 hover:border-border'} ${className}`}
       >
         <span className="truncate">{selected?.name ?? 'Usuario no disponible'}</span>
         <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100' : ''}`}>▾</span>
@@ -98,7 +98,7 @@ export default function UserPicker({
           className="fixed z-[55] flex flex-col bg-white border border-border-light rounded-lg shadow-lg overflow-hidden"
         >
           <div className="p-2 border-b border-border-light">
-            <div className="flex items-center gap-2 border border-border-light rounded-full px-3 py-1.5 focus-within:border-teal-500">
+            <div className="flex items-center gap-2 border border-border-light rounded-full px-3 py-1.5 focus-within:border-link-500">
               <input
                 autoFocus
                 value={query}
@@ -128,7 +128,7 @@ export default function UserPicker({
                 onMouseEnter={() => setHighlight(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(user.id)}
-                className={`px-3 py-2 cursor-pointer ${index === highlight ? 'bg-canvas' : ''} ${user.id === value ? 'border-l-2 border-teal-500' : 'border-l-2 border-transparent'}`}
+                className={`px-3 py-2 cursor-pointer ${index === highlight ? 'bg-canvas' : ''} ${user.id === value ? 'border-l-2 border-link-500' : 'border-l-2 border-transparent'}`}
               >
                 <p className="text-sm text-navy-700 truncate">{user.name}</p>
                 {(user.email || user.jobTitle) && <p className="text-xs text-navy-500 truncate">{user.email || user.jobTitle}</p>}

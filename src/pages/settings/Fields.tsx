@@ -56,7 +56,7 @@ function Fields() {
             onClick={() => setTab(t.value)}
             className={`px-4 py-2 text-sm border-b-2 -mb-px transition-colors ${
               tab === t.value
-                ? 'border-orange-500 text-navy-700 font-medium'
+                ? 'border-accent-500 text-navy-700 font-medium'
                 : 'border-transparent text-navy-500 hover:text-navy-700'
             }`}
           >
@@ -67,7 +67,7 @@ function Fields() {
       </div>
 
       <Card className="overflow-hidden mb-5">
-        {error && <p role="alert" className="px-4 py-3 text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="px-4 py-3 text-sm text-danger-500">{error}</p>}
         <div className="px-4 py-3 border-b border-border-light">
           <p className="text-sm font-medium text-navy-700">
             Campos personalizados de {tabLabel.toLowerCase()}
@@ -129,7 +129,7 @@ function Fields() {
                         try { await deleteCustomField(f.id) }
                         catch { setError('No se pudo archivar el campo. Inténtalo de nuevo.') }
                       }}
-                      className="text-xs text-orange-600 hover:underline"
+                      className="text-xs text-danger-500 hover:underline"
                     >
                       Archivar
                     </button>
@@ -200,7 +200,7 @@ function NewFieldModal({
   return (
     <Modal open={open} title={`Crear campo en ${objectLabel}`} onClose={onClose}>
       <div className="space-y-4">
-        {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
         <div>
           <Label>Etiqueta del campo</Label>
           <Input

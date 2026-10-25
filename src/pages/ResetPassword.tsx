@@ -26,10 +26,10 @@ export default function ResetPassword() {
     finally { setBusy(false) }
   }
   return <AuthLayout title="Nueva contraseña">
-    {loading ? <p role="status">Comprobando enlace…</p> : !session ? <><p className="text-sm text-navy-500">El enlace no es válido o venció.</p><Link className="text-teal-600" to="/forgot-password">Solicitar otro enlace</Link></> : <form onSubmit={submit} className="space-y-4">
+    {loading ? <p role="status">Comprobando enlace…</p> : !session ? <><p className="text-sm text-navy-500">El enlace no es válido o venció.</p><Link className="text-link-600" to="/forgot-password">Solicitar otro enlace</Link></> : <form onSubmit={submit} className="space-y-4">
       <label className="block text-sm text-navy-700">Nueva contraseña<Input autoComplete="new-password" className="mt-1" type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <label className="block text-sm text-navy-700">Confirmar contraseña<Input autoComplete="new-password" className="mt-1" type="password" required minLength={8} maxLength={128} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} /></label>
-      {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
       <Button variant="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar contraseña'}</Button>
     </form>}
   </AuthLayout>

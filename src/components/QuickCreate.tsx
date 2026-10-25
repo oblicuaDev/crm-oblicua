@@ -6,6 +6,7 @@ import type { ObjectType } from '../types'
 import NewContactDrawer from './NewContactDrawer'
 import NewCompanyDrawer from './NewCompanyDrawer'
 import NewDealDrawer from './NewDealDrawer'
+import { useRecordSearch } from '../hooks/useRecordData'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -69,7 +70,11 @@ export default function QuickCreate() {
 }
 
 function TaskForm({ onClose }: { onClose: () => void }) {
-  const { addTask, users, currentUser, contacts, companies, deals } = useCrm()
+  const { addTask, users, currentUser } = useCrm()
+  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
+  const contacts = useRecordSearch('contact', '', 200).records
+  const companies = useRecordSearch('company', '', 200).records
+  const deals = useRecordSearch('deal', '', 200).records
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('2026-08-23')

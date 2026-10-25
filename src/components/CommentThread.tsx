@@ -21,7 +21,7 @@ export default function CommentThread({ activityId }: { activityId: string }) {
     <div className="mt-3 pt-2 border-t border-border-light">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="text-xs text-teal-500 hover:text-teal-600 font-medium"
+        className="text-xs text-link-500 hover:text-link-600 font-medium"
       >
         {comments.length === 0
           ? 'Comentar'
@@ -51,13 +51,13 @@ export default function CommentThread({ activityId }: { activityId: string }) {
                             setEditingId(c.id)
                             setEditDraft(c.body)
                           }}
-                          className="text-[11px] text-navy-500 hover:text-teal-600"
+                          className="text-[11px] text-navy-500 hover:text-link-600"
                         >
                           Editar
                         </button>
                         <button
                           onClick={() => deleteComment(c.id)}
-                          className="text-[11px] text-navy-500 hover:text-orange-600"
+                          className="text-[11px] text-navy-500 hover:text-danger-500"
                         >
                           Eliminar
                         </button>

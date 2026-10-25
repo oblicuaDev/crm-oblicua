@@ -1,34 +1,53 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Lexend", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Montserrat", "Helvetica Neue", Arial, sans-serif;
   --font-serif: "Merriweather", Georgia, "Times New Roman", serif;
 
-  /* HubSpot-inspired palette */
-  --color-navy-900: #1e2c3a; /* sidebar background */
-  --color-navy-800: #24333f;
-  --color-navy-700: #33475b; /* primary text / headers */
-  --color-navy-500: #516f90; /* secondary text */
-  --color-navy-300: #7fa0b9;
+  /*
+   * Paleta Oblicua (oblicua.co), plana: colores sólidos, cada uno con un rol.
+   * El degradado de marca solo se usa en el logo (.brand-mark).
+   */
 
-  --color-canvas: #f5f8fa; /* app background */
-  --color-chrome: #333333; /* barra lateral y encabezado */
-  --color-chrome-dark: #4a4a4a;
-  --color-border: #cbd6e2;
-  --color-border-light: #dfe3eb;
+  /* Neutros (nombres heredados «navy»: hoy son los grises de la marca). */
+  --color-navy-900: #111114; /* negro de marca: overlays, tooltips */
+  --color-navy-800: #27272e;
+  --color-navy-700: #111114; /* texto principal */
+  --color-navy-500: #585858; /* texto secundario */
+  --color-navy-300: #9ca3af; /* texto de ayuda, deshabilitado */
 
-  --color-orange-500: #ff7a59; /* brand accent */
-  --color-orange-600: #ff5c35;
+  --color-canvas: #f7f8fa; /* fondo de apoyo: hover, columnas del tablero */
+  --color-chrome: #111114; /* barra lateral y encabezado */
+  --color-chrome-dark: #27272e; /* hover y activo sobre la barra */
+  --color-border: #dee1e7;
+  --color-border-light: #eef0f3;
 
-  --color-teal-500: #00a4bd; /* links / info */
-  --color-teal-600: #00829b;
+  /* Énfasis de marca */
+  --color-brand-50: #ece9fd;
+  --color-brand-500: #4824e4; /* índigo: acción principal */
+  --color-brand-600: #3a1bc4; --color-brand-900: #1a0b4f;
+  --color-link-50: #e8f1fe;
+  --color-link-500: #1e69f8; /* azul: enlaces y acciones de texto */
+  --color-link-600: #1042a8;
+  --color-accent-50: #f7e8fe;
+  --color-accent-500: #b41af0; /* magenta: pestaña y sección activas */
 
-  --color-green-500: #00bda5; /* primary CTA */
-  --color-green-600: #00a28d;
+  /* Estados */
+  --color-success-50: #e7f8ef;
+  --color-success-500: #12b76a;
+  --color-success-600: #0e9f5b;
+  --color-danger-50: #fdecec;
+  --color-danger-500: #e5484d;
+  --color-danger-600: #c93a3f;
+  /* Advertencia (nombres heredados «tan»). */
+  --color-tan-100: #fef6e7;
+  --color-tan-300: #f5a524;
+  --color-tan-700: #8a5a00;
+}
 
-  --color-tan-100: #fef8f0;
-  --color-tan-300: #f5c26b; /* "requiere atención" tag */
-  --color-tan-700: #7c5900;
+/* Firma de marca: el degradado de oblicua.co, solo para el logo. */
+.brand-mark {
+  background: linear-gradient(120deg, #b91ef8 0%, #5f1fe5 50%, #1e69f8 100%);
 }
 
 body {

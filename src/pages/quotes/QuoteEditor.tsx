@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { loadRecordLinks } from '../../lib/associationRepository'
 import { Badge, Button, Card, Input, Label, Select, Textarea, cop } from '../../components/ui'
+import { useRecordSearch } from '../../hooks/useRecordData'
 import {
   lineTotal,
   quoteTotals,
@@ -28,15 +29,16 @@ function QuoteEditor() {
   const navigate = useNavigate()
   const {
     quotes,
-    deals,
-    contacts,
-    companies,
     users,
     products,
     currentUser,
     addQuote,
     updateQuote,
   } = useCrm()
+  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
+  const contacts = useRecordSearch('contact', '', 200).records
+  const companies = useRecordSearch('company', '', 200).records
+  const deals = useRecordSearch('deal', '', 200).records
 
   const existing = id ? quotes.find((q) => q.id === id) : undefined
   const presetDealId = params.get('deal') ?? ''
@@ -132,7 +134,7 @@ function QuoteEditor() {
     <div className="p-6 max-w-5xl">
       <Link
         to={selectedDeal ? `/deals/${selectedDeal.id}` : '/quotes'}
-        className="text-sm text-teal-500 hover:text-teal-600 mb-3 inline-block"
+        className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block"
       >
         ← {selectedDeal ? selectedDeal.name : 'Cotizaciones'}
       </Link>
@@ -330,7 +332,7 @@ function QuoteEditor() {
                     <td className="py-2 px-3 text-right">
                       <button
                         onClick={() => setLineItems((prev) => prev.filter((x) => x.id !== l.id))}
-                        className="text-navy-500 hover:text-orange-600"
+                        className="text-navy-500 hover:text-danger-500"
                         title="Eliminar línea"
                       >
                         ×

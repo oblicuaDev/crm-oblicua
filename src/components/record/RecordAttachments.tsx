@@ -22,7 +22,7 @@ export function AttachmentChip({ attachment }: { attachment: Attachment }) {
   const toast = useToast()
   return <button type="button" title={`Abrir ${attachment.fileName}`}
     onClick={() => { void attachmentUrl(attachment).then((url) => window.open(url, '_blank', 'noopener')).catch(() => toast.error('No se pudo abrir el archivo')) }}
-    className="inline-flex items-center gap-1 rounded-full border border-border-light bg-white px-3 py-1 text-xs text-teal-600 hover:bg-canvas hover:underline">
+    className="inline-flex items-center gap-1 rounded-full border border-border-light bg-white px-3 py-1 text-xs text-link-600 hover:bg-canvas hover:underline">
     <span aria-hidden="true">{fileIcon(attachment.fileName)}</span>
     <span className="max-w-56 truncate">{attachment.fileName}</span>
     <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>
@@ -64,7 +64,7 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
       <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
       <span className="whitespace-nowrap">Archivos adjuntos <span className="font-normal text-navy-500">({items.length})</span></span>
       <button type="button" onClick={(event) => { event.preventDefault(); setOpen(true) }}
-        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-teal-600 hover:bg-canvas">
+        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-link-600 hover:bg-canvas">
         <span className="text-base leading-none">+</span> Agregar
       </button>
     </summary>
@@ -76,12 +76,12 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
         return <div key={item.id} className="group/item relative flex items-start gap-2 rounded-md border border-border-light p-2.5 pr-14 hover:bg-canvas">
           <span aria-hidden="true" className="text-lg leading-none">{fileIcon(item.fileName)}</span>
           <div className="min-w-0">
-            <button type="button" onClick={() => { void openFile(item) }} className="block text-left text-sm font-medium text-teal-500 hover:underline break-all">{item.fileName}</button>
+            <button type="button" onClick={() => { void openFile(item) }} className="block text-left text-sm font-medium text-link-500 hover:underline break-all">{item.fileName}</button>
             <p className="text-xs text-navy-500">{formatBytes(item.sizeBytes)} · {formatDate(item.createdAt)}{item.activityId && ' · desde una nota'}</p>
           </div>
           <div className="absolute right-2 top-2 flex gap-2 opacity-0 group-hover/item:opacity-100 focus-within:opacity-100">
             <button type="button" onClick={() => { void openFile(item, true) }} aria-label={`Descargar ${item.fileName}`} title="Descargar" className="text-navy-500 hover:text-navy-700">↓</button>
-            {canRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar ${item.fileName}`} title="Quitar adjunto" className="text-navy-500 hover:text-[#d93f3f]">×</button>}
+            {canRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar ${item.fileName}`} title="Quitar adjunto" className="text-navy-500 hover:text-danger-500">×</button>}
           </div>
         </div>
       })}
@@ -135,11 +135,11 @@ function AttachDrawer({ objectType, objectId, onClose }: { objectType: Associabl
         onDragOver={(event) => { event.preventDefault(); setDragOver(true) }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(event) => { event.preventDefault(); setDragOver(false); void handle(event.dataTransfer.files) }}
-        className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-10 text-center transition-colors ${dragOver ? 'border-teal-500 bg-teal-500/5' : 'border-border hover:border-teal-500'}`}
+        className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-10 text-center transition-colors ${dragOver ? 'border-link-500 bg-link-500/5' : 'border-border hover:border-link-500'}`}
       >
         <span aria-hidden="true" className="text-3xl">📎</span>
         <span className="text-sm font-medium text-navy-700">Arrastra los archivos aquí</span>
-        <span className="text-sm text-teal-600 underline">o búscalos en tu computadora</span>
+        <span className="text-sm text-link-600 underline">o búscalos en tu computadora</span>
         <span className="text-xs text-navy-500">Imágenes, PDF, Word, Excel, PowerPoint o ZIP · máximo 20 MB por archivo</span>
         <input ref={inputRef} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" onChange={(event) => { if (event.target.files) void handle(event.target.files) }} />
       </label>
@@ -149,7 +149,7 @@ function AttachDrawer({ objectType, objectId, onClose }: { objectType: Associabl
           <span aria-hidden="true" className="text-lg leading-none">{fileIcon(u.name)}</span>
           <div className="min-w-0 flex-1">
             <p className="text-sm text-navy-700 break-all">{u.name}</p>
-            <p className={`text-xs ${u.status === 'error' ? 'text-orange-600' : 'text-navy-500'}`}>
+            <p className={`text-xs ${u.status === 'error' ? 'text-danger-500' : 'text-navy-500'}`}>
               {formatBytes(u.size)} · {u.status === 'uploading' ? 'Subiendo…' : u.status === 'done' ? 'Adjuntado ✓' : u.message}
             </p>
           </div>

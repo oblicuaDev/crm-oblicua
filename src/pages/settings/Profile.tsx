@@ -35,11 +35,11 @@ export default function Profile() {
           <label className="block text-sm text-navy-700">Apellidos<Input className="mt-1" required maxLength={80} value={lastName} onChange={(e) => setLastName(e.target.value)} /></label>
           <label className="block text-sm text-navy-700">Correo<Input className="mt-1" type="email" readOnly value={currentUser.email} /></label>
           <label className="block text-sm text-navy-700">Cargo<Input className="mt-1" required maxLength={120} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} /></label>
-          {message && <p role="alert" className="text-sm text-orange-600">{message}</p>}
+          {message && <p role="alert" className="text-sm text-danger-500">{message}</p>}
           <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>
         </form>
       </Card>
-      <Link className="text-sm text-teal-600" to="/forgot-password">Restablecer contraseña por correo</Link>
+      <Link className="text-sm text-link-600" to="/forgot-password">Restablecer contraseña por correo</Link>
     </div>
   )
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useCrm } from '../../context/CrmContext'
 import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
@@ -9,24 +8,24 @@ import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
+import { useRecord } from '../../hooks/useRecordData'
 
 export default function CompanyDetail() {
   const { id = '' } = useParams()
-  const { companies, companyLoading, companyError } = useCrm()
-  const company = companies.find((item) => item.id === id)
+  const { record: company, loading: companyLoading } = useRecord('company', id)
   const [noteOpen, setNoteOpen] = useState(false)
-  if (companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
-  if (!company) return <div className="p-6 text-sm text-navy-500">{companyError || 'Empresa no encontrada.'} <Link to="/companies" className="text-teal-500">Volver a empresas</Link></div>
+  if (!company && companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
+  if (!company) return <div className="p-6 text-sm text-navy-500">{'Empresa no encontrada.'} <Link to="/companies" className="text-link-500">Volver a empresas</Link></div>
 
 
   return <>
     <RecordGrid
-      back={<Link to="/companies" className="inline-block text-sm text-teal-500 hover:text-teal-600 mb-4">← Empresas</Link>}
+      back={<Link to="/companies" className="inline-block text-sm text-link-500 hover:text-link-600 mb-4">← Empresas</Link>}
       left={<>
         <Card className="p-5">
           <div className="flex items-center gap-3 mb-3"><Avatar initials={companyInitials(company.name)} size="lg" /><div className="min-w-0">
             <h1 className="text-lg font-semibold text-navy-700 leading-tight">{company.name}</h1>
-            <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-teal-500 break-all mt-0.5">{company.domain} ↗</a>
+            <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 break-all mt-0.5">{company.domain} ↗</a>
           </div></div>
           <RecordActions onNote={() => setNoteOpen(true)} />
         </Card>
