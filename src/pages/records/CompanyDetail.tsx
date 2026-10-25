@@ -3,22 +3,20 @@ import { Link, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
+import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
-import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
+import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 
 export default function CompanyDetail() {
   const { id = '' } = useParams()
-  const { companies, companyLoading, companyError, contactsForCompany } = useCrm()
+  const { companies, companyLoading, companyError } = useCrm()
   const company = companies.find((item) => item.id === id)
   const [noteOpen, setNoteOpen] = useState(false)
   if (companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
   if (!company) return <div className="p-6 text-sm text-navy-500">{companyError || 'Empresa no encontrada.'} <Link to="/companies" className="text-teal-500">Volver a empresas</Link></div>
 
-  const relatedContacts: Related[] = contactsForCompany(company.id).map((contact) => ({
-    id: contact.id, title: `${contact.firstName} ${contact.lastName}`, subtitle: contact.email, to: `/contacts/${contact.id}`,
-  }))
 
   return <>
     <RecordGrid
@@ -40,8 +38,7 @@ export default function CompanyDetail() {
       </>}
       center={<ActivityTimeline objectType="company" objectId={company.id} description="Notas y actividades relacionadas con esta empresa." />}
       right={<>
-        <AssociationCard title="Contactos" items={relatedContacts} />
-        <AssociationCard title="Negocios" items={[]} />
+        <RecordAssociations sourceType="company" sourceId={company.id} targets={['contact', 'deal']} />
         <AssociationCard title="Archivos adjuntos" items={[]} />
       </>}
     />

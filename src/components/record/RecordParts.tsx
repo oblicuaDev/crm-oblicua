@@ -13,23 +13,52 @@ import type { Activity } from '../../types'
 
 export type Related = { id: string; title: string; subtitle?: string; to?: string }
 
-export function AssociationCard({ title, items, onAdd }: { title: string; items: Related[]; onAdd?: () => void }) {
+export function AssociationCard({ title, items, onAdd, onRemove }: {
+  title: string
+  items: Related[]
+  /** Sin acción, «Agregar» se muestra deshabilitado (próximamente). */
+  onAdd?: () => void
+  /** Quita la asociación (no elimina el registro). */
+  onRemove?: (item: Related) => Promise<void>
+}) {
+  const toast = useToast()
+  const [removing, setRemoving] = useState<Related | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function confirmRemove() {
+    if (!removing || !onRemove) return
+    setBusy(true)
+    try {
+      await onRemove(removing)
+      toast.success('Asociación quitada', { description: removing.title })
+      setRemoving(null)
+    } catch {
+      toast.error('No se pudo quitar la asociación', { description: 'Revisa la conexión e inténtalo de nuevo.' })
+    } finally { setBusy(false) }
+  }
+
   return <Card className="overflow-hidden"><details open className="group">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
       <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
       <span className="whitespace-nowrap">{title} <span className="font-normal text-navy-500">({items.length})</span></span>
-      <button type="button" onClick={(event) => { event.preventDefault(); onAdd?.() }}
-        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-teal-600 hover:bg-canvas">
+      <button type="button" disabled={!onAdd} title={onAdd ? `Agregar ${title.toLowerCase()}` : 'Próximamente'}
+        onClick={(event) => { event.preventDefault(); onAdd?.() }}
+        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-teal-600 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent">
         <span className="text-base leading-none">+</span> Agregar
       </button>
     </summary>
     <div className="px-3 pb-3 space-y-2">
       {items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin registros asociados.</p>}
-      {items.map((item) => <div key={item.id} className="rounded-md border border-border-light p-2.5 hover:bg-canvas">
+      {items.map((item) => <div key={item.id} className="group/item relative rounded-md border border-border-light p-2.5 pr-8 hover:bg-canvas">
         {item.to ? <Link to={item.to} className="text-sm font-medium text-teal-500">{item.title}</Link> : <span className="text-sm font-medium text-navy-700">{item.title}</span>}
         {item.subtitle && <p className="text-xs text-navy-500 mt-0.5">{item.subtitle}</p>}
+        {onRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar asociación con ${item.title}`} title="Quitar asociación"
+          className="absolute right-2 top-2 text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 hover:text-[#d93f3f]">×</button>}
       </div>)}
     </div>
+    <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar asociación" confirmLabel="Quitar"
+      message={<>¿Quitar la asociación con <strong>{removing?.title}</strong>? El registro no se elimina.</>}
+      onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
   </details></Card>
 }
 

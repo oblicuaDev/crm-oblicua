@@ -8,7 +8,12 @@ import { Button, Drawer, Input } from './ui'
 import CustomFieldsForm from './CustomFieldsForm'
 import { missingRequired } from '../lib/customFields'
 
-export default function NewCompanyDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function NewCompanyDrawer({ open, onClose, embedded = false, onCreated }: {
+  open: boolean
+  onClose: () => void
+  embedded?: boolean
+  onCreated?: (id: string) => void | Promise<void>
+}) {
   const navigate = useNavigate()
   const toast = useToast()
   const { addCompany, companies, fieldsFor, setCustomValue } = useCrm()
@@ -51,6 +56,7 @@ export default function NewCompanyDrawer({ open, onClose }: { open: boolean; onC
       setDomainTouched(false)
       setValues({})
       setCreatedId(null)
+      await onCreated?.(id)
       onClose()
       toast.success('Empresa creada', {
         description: name.trim(),
@@ -63,17 +69,12 @@ export default function NewCompanyDrawer({ open, onClose }: { open: boolean; onC
     } finally { setBusy(false) }
   }
 
-  return (
-    <Drawer
-      open={open}
-      title="Crear empresa"
-      onClose={onClose}
-      footer={<div className="flex justify-end gap-2">
+  const footer = <div className="flex justify-end gap-2">
         {createdId && <Button type="button" onClick={() => navigate(`/companies/${createdId}`)}>Abrir ficha</Button>}
         <Button type="button" onClick={onClose}>Cancelar</Button>
         <Button type="submit" form="new-company-form" variant="primary" disabled={busy}>{busy ? 'Guardando…' : createdId ? 'Reintentar guardado' : 'Crear empresa'}</Button>
-      </div>}
-    >
+      </div>
+  const body = (<>
       <form id="new-company-form" onSubmit={submit} className="space-y-4" noValidate>
         <label className="block text-xs font-medium text-navy-500">Dominio web de la empresa
           <Input className="mt-1" required autoFocus maxLength={253} placeholder="empresa.com" value={domain}
@@ -91,6 +92,16 @@ export default function NewCompanyDrawer({ open, onClose }: { open: boolean; onC
         <CustomFieldsForm fields={fields} values={values} onChange={(key, value) => setValues((previous) => ({ ...previous, [key]: value }))} />
         {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
       </form>
+  </>)
+  if (embedded) return <div className="space-y-4">{body}<div className="border-t border-border-light pt-3">{footer}</div></div>
+  return (
+    <Drawer
+      open={open}
+      title="Crear empresa"
+      onClose={onClose}
+      footer={footer}
+    >
+      {body}
     </Drawer>
   )
 }

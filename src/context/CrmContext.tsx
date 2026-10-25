@@ -5,9 +5,10 @@ import { useAuth } from './AuthContext'
 import { archiveActivity, createNote, loadActivities, type ActivityTarget } from '../lib/activityRepository'
 import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadDealModule,
-  renamePipeline, updateDeal, updateStage, type DealAssociations, type DealImportRow, type DealInput,
+  renamePipeline, updateDeal, updateStage, type DealImportRow, type DealInput,
 } from '../lib/dealRepository'
-import { createCompany, importCompanies as importCompanyRows, loadCompanies, loadContactCompanies, updateCompanyOwner, type CompanyImportRow, type ContactCompanyLink } from '../lib/companyRepository'
+import { archiveLink, createLink, loadLinks, type AssociableType, type Link } from '../lib/associationRepository'
+import { createCompany, importCompanies as importCompanyRows, loadCompanies, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { archiveCustomField, createContact, createCustomField, loadContactModule, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
   Activity,
@@ -37,7 +38,12 @@ type CrmState = {
   contactError: string
   companies: Company[]
   companyLoading: boolean
-  contactCompanyLinks: ContactCompanyLink[]
+  links: Link[]
+  /** Registros de `targetType` asociados a un registro. */
+  relatedTo: (type: AssociableType, id: string, targetType: AssociableType) => string[]
+  associate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
+  dissociate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
+  contactsForContact: (contactId: string) => Contact[]
   companiesForContact: (contactId: string) => Company[]
   contactsForCompany: (companyId: string) => Contact[]
   companyError: string
@@ -117,6 +123,12 @@ export type SearchResult = {
   to: string
 }
 
+/** Conserva el orden de la lista original. */
+function byIds<T extends { id: string }>(records: T[], ids: string[]) {
+  const wanted = new Set(ids)
+  return records.filter((record) => wanted.has(record.id))
+}
+
 const CrmContext = createContext<CrmState | null>(null)
 
 export function CrmProvider({ children }: { children: ReactNode }) {
@@ -131,13 +143,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [companies, setCompanies] = useState<Company[]>([])
   const [companyLoading, setCompanyLoading] = useState(true)
   const [companyError, setCompanyError] = useState('')
-  const [contactCompanyLinks, setContactCompanyLinks] = useState<ContactCompanyLink[]>([])
+  const [links, setLinks] = useState<Link[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
   const [dealLoading, setDealLoading] = useState(true)
   const [dealError, setDealError] = useState('')
   const [pipelines, setPipelines] = useState<Pipeline[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
-  const [dealLinks, setDealLinks] = useState<DealAssociations>({ dealContacts: [], dealCompanies: [] })
   const [activities, setActivities] = useState<Activity[]>([])
   const [comments, setComments] = useState<Comment[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
@@ -171,13 +182,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
         setPipelines(module.pipelines)
         setStages(module.stages)
         setDeals(module.deals)
-        setDealLinks(module.associations)
         setCustomValues((prev) => ({ ...prev, ...module.values }))
         setDealError('')
       }).catch(() => {
         if (!cancelled) setDealError('No se pudieron cargar los negocios. Revisa la conexión con Supabase.')
       }).finally(() => { if (!cancelled) setDealLoading(false) })
-      void loadContactCompanies(organization.id).then((links) => { if (!cancelled) setContactCompanyLinks(links) }).catch(() => undefined)
+      void loadLinks(organization.id).then((loaded) => { if (!cancelled) setLinks(loaded) }).catch(() => undefined)
       void loadActivities(organization.id).then((loaded) => { if (!cancelled) setActivities(loaded) }).catch(() => undefined)
       void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     }).catch(() => {
@@ -189,6 +199,32 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     }).finally(() => { if (!cancelled) setContactLoading(false) })
     return () => { cancelled = true }
   }, [organization])
+  // Vínculos en ambos sentidos: A↔B se lee igual desde A o desde B.
+  const relatedTo = useCallback((type: AssociableType, id: string, targetType: AssociableType) => {
+    const ids: string[] = []
+    for (const link of links) {
+      if (link.aType === type && link.aId === id && link.bType === targetType) ids.push(link.bId)
+      else if (link.bType === type && link.bId === id && link.aType === targetType) ids.push(link.aId)
+    }
+    return ids
+  }, [links])
+
+  const associate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    if (type === targetType && id === targetId) throw new Error('Un registro no se asocia consigo mismo')
+    if (relatedTo(type, id, targetType).includes(targetId)) return
+    await createLink(organization.id, currentUserId, type, id, targetType, targetId)
+    setLinks((prev) => [...prev, { aType: type, aId: id, bType: targetType, bId: targetId }])
+  }, [organization, currentUserId, relatedTo])
+
+  const dissociate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
+    await archiveLink(currentUserId, type, id, targetType, targetId)
+    const matches = (link: Link) =>
+      (link.aType === type && link.aId === id && link.bType === targetType && link.bId === targetId) ||
+      (link.bType === type && link.bId === id && link.aType === targetType && link.aId === targetId)
+    setLinks((prev) => prev.filter((link) => !matches(link)))
+  }, [currentUserId])
+
   const addActivity = useCallback((a: Omit<Activity, 'id' | 'createdAt'>) => {
     setActivities((prev) => [
       { ...a, id: `a${Date.now()}`, createdAt: new Date().toISOString() },
@@ -282,12 +318,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const refreshCompanies = useCallback(async () => {
     if (!organization) return
     const fieldKeys = new Map(customFields.map((field) => [field.id, field.key]))
-    const [{ companies: loadedCompanies, values }, links] = await Promise.all([
-      loadCompanies(organization.id, fieldKeys), loadContactCompanies(organization.id),
+    const [{ companies: loadedCompanies, values }, loadedLinks] = await Promise.all([
+      loadCompanies(organization.id, fieldKeys), loadLinks(organization.id),
     ])
     setCompanies(loadedCompanies)
     setCustomValues((prev) => ({ ...prev, ...values }))
-    setContactCompanyLinks(links)
+    setLinks(loadedLinks)
   }, [organization, customFields])
 
   const addContact = useCallback(async (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => {
@@ -421,22 +457,10 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     stages.filter((stage) => stage.pipelineId === pipelineId).sort((a, b) => a.position - b.position), [stages])
   const stageById = useCallback((stageId: string) => stages.find((stage) => stage.id === stageId), [stages])
   const pipelineById = useCallback((pipelineId: string) => pipelines.find((pipeline) => pipeline.id === pipelineId), [pipelines])
-  const contactsForDeal = useCallback((dealId: string) => {
-    const ids = new Set(dealLinks.dealContacts.filter((l) => l.dealId === dealId).map((l) => l.contactId))
-    return contacts.filter((c) => ids.has(c.id))
-  }, [dealLinks, contacts])
-  const companiesForDeal = useCallback((dealId: string) => {
-    const ids = new Set(dealLinks.dealCompanies.filter((l) => l.dealId === dealId).map((l) => l.companyId))
-    return companies.filter((c) => ids.has(c.id))
-  }, [dealLinks, companies])
-  const dealsForContact = useCallback((contactId: string) => {
-    const ids = new Set(dealLinks.dealContacts.filter((l) => l.contactId === contactId).map((l) => l.dealId))
-    return deals.filter((d) => ids.has(d.id))
-  }, [dealLinks, deals])
-  const dealsForCompany = useCallback((companyId: string) => {
-    const ids = new Set(dealLinks.dealCompanies.filter((l) => l.companyId === companyId).map((l) => l.dealId))
-    return deals.filter((d) => ids.has(d.id))
-  }, [dealLinks, deals])
+  const contactsForDeal = useCallback((dealId: string) => byIds(contacts, relatedTo('deal', dealId, 'contact')), [contacts, relatedTo])
+  const companiesForDeal = useCallback((dealId: string) => byIds(companies, relatedTo('deal', dealId, 'company')), [companies, relatedTo])
+  const dealsForContact = useCallback((contactId: string) => byIds(deals, relatedTo('contact', contactId, 'deal')), [deals, relatedTo])
+  const dealsForCompany = useCallback((companyId: string) => byIds(deals, relatedTo('company', companyId, 'deal')), [deals, relatedTo])
 
   // ─── Configuración de pipelines ───
   const addPipeline = useCallback(async (name: string, initialStages: { name: string; outcome: StageOutcome }[]) => {
@@ -635,15 +659,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [customValues],
   )
 
-  const companiesForContact = useCallback((contactId: string) => {
-    const ids = new Set(contactCompanyLinks.filter((link) => link.contactId === contactId).map((link) => link.companyId))
-    return companies.filter((company) => ids.has(company.id))
-  }, [contactCompanyLinks, companies])
-
-  const contactsForCompany = useCallback((companyId: string) => {
-    const ids = new Set(contactCompanyLinks.filter((link) => link.companyId === companyId).map((link) => link.contactId))
-    return contacts.filter((contact) => ids.has(contact.id))
-  }, [contactCompanyLinks, contacts])
+  const companiesForContact = useCallback((contactId: string) => byIds(companies, relatedTo('contact', contactId, 'company')), [companies, relatedTo])
+  const contactsForCompany = useCallback((companyId: string) => byIds(contacts, relatedTo('company', companyId, 'contact')), [contacts, relatedTo])
+  const contactsForContact = useCallback((contactId: string) => byIds(contacts, relatedTo('contact', contactId, 'contact')), [contacts, relatedTo])
 
   const userById = useCallback((id: string) => users.find((u) => u.id === id), [users])
 
@@ -668,7 +686,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       companies,
       companyLoading,
       companyError,
-      contactCompanyLinks,
+      links,
+      relatedTo,
+      associate,
+      dissociate,
+      contactsForContact,
       companiesForContact,
       contactsForCompany,
       deals,
@@ -736,7 +758,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       userById,
     }),
     [
-      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, contactCompanyLinks, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
+      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, links, relatedTo, associate, dissociate, contactsForContact, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
       rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,

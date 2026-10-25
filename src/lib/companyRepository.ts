@@ -80,12 +80,3 @@ export async function importCompanies(organizationId: string, userId: string, ro
   return created
 }
 
-export type ContactCompanyLink = { contactId: string; companyId: string }
-
-/** Asociaciones activas contacto ↔ empresa de la cuenta. */
-export async function loadContactCompanies(organizationId: string): Promise<ContactCompanyLink[]> {
-  const { data, error } = await supabase.from('contact_companies').select('contact_id,company_id')
-    .eq('organization_id', organizationId).is('deleted_at', null)
-  if (error) throw error
-  return (data as { contact_id: string; company_id: string }[]).map((row) => ({ contactId: row.contact_id, companyId: row.company_id }))
-}

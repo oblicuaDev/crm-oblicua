@@ -10,9 +10,15 @@ import { companyDomainFromEmail, companyNameFromDomain } from '../lib/domain'
 export default function NewContactDrawer({
   open,
   onClose,
+  embedded = false,
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
+  /** Muestra solo el formulario (p. ej. dentro del panel de asociación). */
+  embedded?: boolean
+  /** Recibe el id del registro creado (p. ej. para asociarlo). */
+  onCreated?: (id: string) => void | Promise<void>
 }) {
   const navigate = useNavigate()
   const toast = useToast()
@@ -54,6 +60,7 @@ export default function NewContactDrawer({
       setPhone('')
       setValues({})
       setCreatedId(null)
+      await onCreated?.(id)
       onClose()
       // La base asocia (y si hace falta crea) la empresa del dominio del correo.
       const domain = companyDomainFromEmail(email)
@@ -70,17 +77,12 @@ export default function NewContactDrawer({
     } finally { setBusy(false) }
   }
 
-  return (
-    <Drawer
-      open={open}
-      title="Crear contacto"
-      onClose={onClose}
-      footer={<div className="flex justify-end gap-2">
+  const footer = <div className="flex justify-end gap-2">
         {createdId && <Button type="button" onClick={() => navigate(`/contacts/${createdId}`)}>Abrir ficha</Button>}
         <Button type="button" onClick={onClose}>Cancelar</Button>
         <Button type="submit" form="new-contact-form" variant="primary" disabled={busy}>{busy ? 'Guardando…' : createdId ? 'Reintentar guardado' : 'Crear contacto'}</Button>
-      </div>}
-    >
+      </div>
+  const body = (<>
       <form id="new-contact-form" onSubmit={submit} className="space-y-4">
         <label className="block text-xs font-medium text-navy-500">Correo electrónico
           <Input className="mt-1" type="email" required autoFocus maxLength={254} value={email} disabled={Boolean(createdId) || busy} onChange={(e) => setEmail(e.target.value)} />
@@ -97,6 +99,16 @@ export default function NewContactDrawer({
         <CustomFieldsForm fields={fields} values={values} onChange={setValue} />
         {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
       </form>
+  </>)
+  if (embedded) return <div className="space-y-4">{body}<div className="border-t border-border-light pt-3">{footer}</div></div>
+  return (
+    <Drawer
+      open={open}
+      title="Crear contacto"
+      onClose={onClose}
+      footer={footer}
+    >
+      {body}
     </Drawer>
   )
 }

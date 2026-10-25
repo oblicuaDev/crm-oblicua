@@ -1,6 +1,6 @@
 # Estado actual del CRM
 
-**Corte: 25 de octubre de 2026 · rama `Negocios`.** Este documento resume qué
+**Corte: 25 de octubre de 2026 · rama `Asociaciones`.** Este documento resume qué
 está construido, cómo funciona, el esquema de datos y las reglas de trabajo del
 proyecto. Los archivos de `supabase/migrations/` son la fuente de verdad del
 esquema; `supabase/tests/` contiene las pruebas que lo verifican.
@@ -125,6 +125,25 @@ alta pública abre una cuenta nueva: aún no hay invitaciones a una existente.
 - Aceptar una cotización (prototipo) mueve el negocio a la etapa «ganado» de su
   pipeline.
 
+### Asociaciones
+
+Desde cualquier ficha, cada caja de asociación (Contactos, Empresas, Negocios)
+tiene **«+ Agregar»**, que abre un panel lateral con dos pestañas:
+
+1. **Agregar existente:** buscador del tipo de registro (excluye los ya
+   asociados y el propio registro), selección múltiple y botón «Asociar».
+2. **Crear nuevo:** el mismo formulario de creación del objeto (mismos campos y
+   validaciones); al guardar, el registro queda asociado de una vez.
+
+Cada registro asociado tiene una **×** para quitar la asociación (con
+confirmación; el registro no se elimina). Las asociaciones son simétricas: se
+ven desde ambos lados. Pares disponibles: contacto↔empresa, contacto↔contacto,
+contacto↔negocio y empresa↔negocio. La lógica está en
+`lib/associationRepository.ts` (tabla por par), `CrmContext` (`relatedTo`,
+`associate`, `dissociate`) y `components/record/RecordAssociations.tsx` +
+`AssociationDrawer.tsx`. Para un objeto nuevo basta con agregar su tabla de
+asociación y registrarla en `PAIRS`.
+
 ### Actividades y notas
 
 Notas con autor (`created_by`), texto enriquecido saneado con lista blanca
@@ -143,7 +162,7 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 
 ### Pendiente
 
-- Asociación manual («+ Agregar») entre registros y adjuntos.
+- Archivos adjuntos (la caja existe; «Agregar» está deshabilitado).
 - Archivar/restaurar contactos, empresas y negocios desde la interfaz.
 - Tareas, cotizaciones, productos y comentarios persistentes.
 - Invitar usuarios a una cuenta existente; permisos por rol reales.
@@ -170,6 +189,7 @@ erDiagram
     PROFILES ||--o{ DEALS : "propietario"
     PIPELINE_STAGES ||--o{ DEALS : "etapa"
     CONTACTS ||--o{ CONTACT_COMPANIES : ""
+    CONTACTS ||--o{ CONTACT_CONTACTS : ""
     COMPANIES ||--o{ CONTACT_COMPANIES : ""
     DEALS ||--o{ DEAL_CONTACTS : ""
     DEALS ||--o{ DEAL_COMPANIES : ""
@@ -188,6 +208,7 @@ erDiagram
 | `contacts` | `first_name`, `last_name`, `email`, `phone`, `owner_id`, `last_activity_at` | Al insertar, `owner_id` = quien crea; trigger de empresa automática por dominio |
 | `companies` | `name`, `domain`, `owner_id`, `last_activity_at` | Dominio normalizado, único activo por cuenta, sin correos gratuitos |
 | `contact_companies` | `contact_id`, `company_id` | Par activo único |
+| `contact_contacts` | `contact_a_id`, `contact_b_id` | Simétrica: menor id primero (check); par activo único |
 | `pipelines` | `name`, `position` | Nombre activo único por cuenta; solo superadmin escribe |
 | `pipeline_stages` | `pipeline_id`, `name`, `position`, `outcome` | `outcome`: `open`, `won`, `lost`; solo superadmin escribe |
 | `deals` | `name`, `amount` (bigint ≥ 0), `pipeline_id`, `stage_id`, `owner_id`, `last_activity_at` | La etapa debe pertenecer al pipeline (FK compuesta + trigger); propietario puede ser otro usuario activo |
@@ -230,6 +251,7 @@ de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
 13. `20261026130000_last_activity_at.sql` — fecha de última actividad.
 14. `20261026140000_digits_field_type.sql` — tipo «Solo dígitos».
 15. `20261027090000_deal_module.sql` — pipelines, etapas, negocios, valores, asociaciones y notas de negocio.
+16. `20261028090000_contact_contacts.sql` — asociación entre contactos.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -240,7 +262,7 @@ los cambios van en una migración nueva.
 npm run build
 npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
-         contact_company_association last_activity deal_module; do
+         contact_company_association last_activity deal_module associations; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

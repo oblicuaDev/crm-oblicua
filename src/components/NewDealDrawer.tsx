@@ -14,7 +14,13 @@ function firstStage(stages: { id: string; outcome: string }[]) {
   return (stages.find((stage) => stage.outcome === 'open') ?? stages[0])?.id ?? ''
 }
 
-export default function NewDealDrawer({ open, onClose, defaultPipelineId }: { open: boolean; onClose: () => void; defaultPipelineId?: string }) {
+export default function NewDealDrawer({ open, onClose, defaultPipelineId, embedded = false, onCreated }: {
+  open: boolean
+  onClose: () => void
+  defaultPipelineId?: string
+  embedded?: boolean
+  onCreated?: (id: string) => void | Promise<void>
+}) {
   const navigate = useNavigate()
   const toast = useToast()
   const { addDeal, pipelines, stagesFor, users, currentUser, fieldsFor, setCustomValue, dealLoading } = useCrm()
@@ -67,6 +73,7 @@ export default function NewDealDrawer({ open, onClose, defaultPipelineId }: { op
       }
       const dealName = name.trim()
       reset()
+      await onCreated?.(id)
       onClose()
       toast.success('Negocio creado', {
         description: dealName,
@@ -80,17 +87,12 @@ export default function NewDealDrawer({ open, onClose, defaultPipelineId }: { op
   }
 
   const locked = Boolean(createdId) || busy
-  return (
-    <Drawer
-      open={open}
-      title="Crear negocio"
-      onClose={onClose}
-      footer={<div className="flex justify-end gap-2">
+  const footer = <div className="flex justify-end gap-2">
         {createdId && <Button type="button" onClick={() => navigate(`/deals/${createdId}`)}>Abrir ficha</Button>}
         <Button type="button" onClick={onClose}>Cancelar</Button>
         <Button type="submit" form="new-deal-form" variant="primary" disabled={busy}>{busy ? 'Guardando…' : createdId ? 'Reintentar guardado' : 'Crear negocio'}</Button>
-      </div>}
-    >
+      </div>
+  const body = (<>
       <form id="new-deal-form" onSubmit={submit} className="space-y-4" noValidate>
         <label className="block text-xs font-medium text-navy-500">Nombre del negocio
           <Input className="mt-1" required autoFocus maxLength={200} value={name} disabled={locked} onChange={(e) => setName(e.target.value)} />
@@ -113,6 +115,16 @@ export default function NewDealDrawer({ open, onClose, defaultPipelineId }: { op
         <CustomFieldsForm fields={fields} values={values} onChange={(key, value) => setValues((previous) => ({ ...previous, [key]: value }))} />
         {error && <p role="alert" className="text-sm text-orange-600">{error}</p>}
       </form>
+  </>)
+  if (embedded) return <div className="space-y-4">{body}<div className="border-t border-border-light pt-3">{footer}</div></div>
+  return (
+    <Drawer
+      open={open}
+      title="Crear negocio"
+      onClose={onClose}
+      footer={footer}
+    >
+      {body}
     </Drawer>
   )
 }

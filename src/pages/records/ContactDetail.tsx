@@ -3,26 +3,20 @@ import { Link, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
+import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
-import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
-import { Avatar, Card, cop, formatDate, formatDateTime } from '../../components/ui'
+import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
 
 export default function ContactDetail() {
   const { id = '' } = useParams()
-  const { contacts, contactLoading, contactError, dealsForContact, stageById, companiesForContact } = useCrm()
+  const { contacts, contactLoading, contactError } = useCrm()
   const contact = contacts.find((item) => item.id === id)
   const [noteOpen, setNoteOpen] = useState(false)
   if (contactLoading) return <p className="p-6 text-sm text-navy-500">Cargando contacto…</p>
   if (!contact) return <div className="p-6 text-sm text-navy-500">{contactError || 'Contacto no encontrado.'} <Link to="/contacts" className="text-teal-500">Volver a contactos</Link></div>
 
-  // Las asociaciones persistentes llegan con la acción «Agregar».
-  const relatedDeals: Related[] = dealsForContact(contact.id).map((deal) => ({
-    id: deal.id, title: deal.name, subtitle: `${cop.format(deal.amount)} · ${stageById(deal.stageId)?.name ?? ''}`, to: `/deals/${deal.id}`,
-  }))
 
-  const relatedCompanies: Related[] = companiesForContact(contact.id).map((company) => ({
-    id: company.id, title: company.name, subtitle: company.domain, to: `/companies/${company.id}`,
-  }))
 
   return <>
     <RecordGrid
@@ -45,10 +39,8 @@ export default function ContactDetail() {
       </>}
       center={<ActivityTimeline objectType="contact" objectId={contact.id} description="Notas y actividades relacionadas con este contacto." />}
       right={<>
-        <AssociationCard title="Negocios" items={relatedDeals} />
-        <AssociationCard title="Contactos" items={[]} />
+        <RecordAssociations sourceType="contact" sourceId={contact.id} targets={['deal', 'contact', 'company']} />
         <AssociationCard title="Archivos adjuntos" items={[]} />
-        <AssociationCard title="Empresas" items={relatedCompanies} />
       </>}
     />
     {noteOpen && <NoteComposer target={{ objectType: 'contact', id: contact.id }} onClose={() => setNoteOpen(false)} />}

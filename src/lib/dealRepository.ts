@@ -33,10 +33,8 @@ export function dealErrorMessage(cause: unknown): string {
   return 'No se pudo guardar. Revisa los datos y la conexión.'
 }
 
-export type DealAssociations = { dealContacts: { dealId: string; contactId: string }[]; dealCompanies: { dealId: string; companyId: string }[] }
-
 export async function loadDealModule(organizationId: string, fieldKeys: Map<string, string>) {
-  const [pipelines, stages, deals, values, dealContacts, dealCompanies] = await Promise.all([
+  const [pipelines, stages, deals, values] = await Promise.all([
     supabase.from('pipelines').select('id,name,position').eq('organization_id', organizationId).is('deleted_at', null)
       .order('position').order('created_at'),
     supabase.from('pipeline_stages').select('id,pipeline_id,name,position,outcome').eq('organization_id', organizationId)
@@ -44,10 +42,8 @@ export async function loadDealModule(organizationId: string, fieldKeys: Map<stri
     supabase.from('deals').select(DEAL_COLUMNS).eq('organization_id', organizationId).is('deleted_at', null)
       .order('created_at', { ascending: false }),
     supabase.from('deal_custom_values').select('deal_id,field_id,value').eq('organization_id', organizationId).is('deleted_at', null),
-    supabase.from('deal_contacts').select('deal_id,contact_id').eq('organization_id', organizationId).is('deleted_at', null),
-    supabase.from('deal_companies').select('deal_id,company_id').eq('organization_id', organizationId).is('deleted_at', null),
   ])
-  for (const result of [pipelines, stages, deals, values, dealContacts, dealCompanies]) if (result.error) throw result.error
+  for (const result of [pipelines, stages, deals, values]) if (result.error) throw result.error
   const customValues: CustomValues = {}
   for (const row of values.data as ValueRow[]) {
     const key = fieldKeys.get(row.field_id)
@@ -60,10 +56,6 @@ export async function loadDealModule(organizationId: string, fieldKeys: Map<stri
     stages: (stages.data as StageRow[]).map(stageFromRow),
     deals: (deals.data as DealRow[]).map(dealFromRow),
     values: customValues,
-    associations: {
-      dealContacts: (dealContacts.data as { deal_id: string; contact_id: string }[]).map((r) => ({ dealId: r.deal_id, contactId: r.contact_id })),
-      dealCompanies: (dealCompanies.data as { deal_id: string; company_id: string }[]).map((r) => ({ dealId: r.deal_id, companyId: r.company_id })),
-    } satisfies DealAssociations,
   }
 }
 
