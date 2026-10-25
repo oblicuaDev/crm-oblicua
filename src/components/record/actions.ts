@@ -1,6 +1,6 @@
 /**
  * Acciones rápidas de un registro, en orden. Las mismas en la ficha, la vista
- * previa y las tarjetas del tablero. Por ahora solo «Crear nota» está activa.
+ * previa y las tarjetas del tablero. Por ahora están activas la nota, la llamada y la reunión.
  */
 export const RECORD_ACTIONS = [
   { key: 'note', icon: '✎', label: 'Nota', title: 'Crear nota' },
@@ -12,4 +12,4 @@ export const RECORD_ACTIONS = [
   { key: 'meeting', icon: '📅', label: 'Reunión', title: 'Registrar reunión' },
 ] as const
 
-export const ENABLED_ACTIONS = new Set<string>(['note'])
+export const ENABLED_ACTIONS = new Set<string>(['note', 'call', 'meeting'])

@@ -5,16 +5,37 @@ import { richTextPlain, sanitizeRichText } from '../lib/richText'
 import { Button } from './ui'
 import { ACCEPT_ATTRIBUTE, attachmentError, formatBytes } from '../lib/attachments'
 import type { ActivityTarget } from '../lib/activityRepository'
-import { recordHit, useGlobalSearch, useRecord } from '../hooks/useRecordData'
+import { recordHit, useGlobalSearch, useRecord, useRecordSearch, useRecordsById } from '../hooks/useRecordData'
 
 type Option = ActivityTarget & { title: string; subtitle: string }
 
+/** Fecha y hora local actual en el formato de <input type="datetime-local">. */
+function nowLocal() {
+  const date = new Date()
+  date.setSeconds(0, 0)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
 /**
- * Ventana flotante para crear una nota. Arranca abajo a la derecha y se
- * puede arrastrar por toda la interfaz desde su barra de título.
+ * Ventana flotante para crear una nota o registrar una reunión o una llamada.
+ * Arranca abajo a la derecha y se puede arrastrar por toda la interfaz desde su
+ * barra de título. La reunión suma título, fecha y hora y los contactos que
+ * participaron; la llamada, su contacto, si fue entrante o saliente y la fecha
+ * y hora. En ambas las notas son opcionales.
  */
-export default function NoteComposer({ target: initialTarget, onClose }: { target?: ActivityTarget; onClose: () => void }) {
-  const { addNote } = useCrm()
+export default function NoteComposer({ kind = 'note', target: initialTarget, onClose }: { kind?: 'note' | 'meeting' | 'call'; target?: ActivityTarget; onClose: () => void }) {
+  const { addNote, addMeeting, addCall } = useCrm()
+  const meeting = kind === 'meeting'
+  const call = kind === 'call'
+  const name = meeting ? 'Reunión' : call ? 'Llamada' : 'Nota'
+  const [direction, setDirection] = useState<'inbound' | 'outbound'>('outbound')
+  const [title, setTitle] = useState('')
+  const [when, setWhen] = useState(nowLocal)
+  // Desde la ficha de un contacto, ese contacto ya participó (o es el de la llamada).
+  const [participantIds, setParticipantIds] = useState<string[]>((meeting || call) && initialTarget?.objectType === 'contact' ? [initialTarget.id] : [])
+  const [participantQuery, setParticipantQuery] = useState('')
+  const participantSearch = useRecordSearch('contact', participantQuery, 6, (meeting || call) && Boolean(participantQuery.trim()))
+  const participants = useRecordsById('contact', participantIds).records
   const toast = useToast()
   const [targetRef, setTargetRef] = useState<ActivityTarget | null>(initialTarget ?? null)
   const [query, setQuery] = useState('')
@@ -99,6 +120,36 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
 
   async function submit() {
     const html = sanitizeRichText(editorRef.current?.innerHTML ?? '')
+    if (meeting) {
+      if (!target || !title.trim() || !when) return
+      setBusy(true)
+      try {
+        const { failed } = await addMeeting({ objectType: target.objectType, id: target.id },
+          { title, occurredAt: new Date(when).toISOString(), participantIds }, richTextPlain(html) ? html : '', files)
+        if (failed.length) toast.warning('Reunión registrada, pero algunos adjuntos no se subieron', { description: failed.join(', ') })
+        else toast.success('Reunión registrada', { description: `${title.trim()} · Para ${target.title}` })
+        onClose()
+      } catch {
+        toast.error('No se pudo registrar la reunión', { description: 'Revisa la conexión e inténtalo de nuevo.' })
+        setBusy(false)
+      }
+      return
+    }
+    if (call) {
+      if (!target || participantIds.length !== 1 || !when) return
+      setBusy(true)
+      try {
+        const { failed } = await addCall({ objectType: target.objectType, id: target.id },
+          { contactId: participantIds[0], direction, occurredAt: new Date(when).toISOString() }, richTextPlain(html) ? html : '', files)
+        if (failed.length) toast.warning('Llamada registrada, pero algunos adjuntos no se subieron', { description: failed.join(', ') })
+        else toast.success('Llamada registrada', { description: `Con ${participants[0] ? `${participants[0].firstName} ${participants[0].lastName}` : 'el contacto'} · Para ${target.title}` })
+        onClose()
+      } catch {
+        toast.error('No se pudo registrar la llamada', { description: 'Revisa la conexión e inténtalo de nuevo.' })
+        setBusy(false)
+      }
+      return
+    }
     if (!target || !richTextPlain(html)) return
     setBusy(true)
     try {
@@ -112,14 +163,14 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
     }
   }
 
-  const canSubmit = Boolean(target) && hasText && !busy
+  const canSubmit = Boolean(target) && !busy && (meeting ? Boolean(title.trim() && when) : call ? Boolean(participantIds.length === 1 && when) : hasText)
   const toolbarButton = 'w-8 h-8 rounded-full text-sm text-navy-700 hover:bg-canvas'
 
   return (
     <div
       ref={windowRef}
       role="dialog"
-      aria-label="Crear nota"
+      aria-label={meeting ? 'Registrar reunión' : call ? 'Registrar llamada' : 'Crear nota'}
       style={position ? { left: position.x, top: position.y } : { right: 24, bottom: 24 }}
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
@@ -128,8 +179,8 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
     >
       {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
       <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-chrome text-white rounded-t-lg cursor-move select-none">
-        <span className="text-sm font-semibold">Nota</span>
-        <button type="button" onClick={onClose} aria-label="Cerrar nota" className="ml-auto text-xl leading-none text-white/80 hover:text-white">×</button>
+        <span className="text-sm font-semibold">{name}</span>
+        <button type="button" onClick={onClose} aria-label={`Cerrar ${name.toLowerCase()}`} className="ml-auto text-xl leading-none text-white/80 hover:text-white">×</button>
       </div>
 
       <div className="px-4 py-3 border-b border-border-light">
@@ -161,17 +212,81 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
         </div>
       </div>
 
+      {call && <div className="px-4 py-3 border-b border-border-light space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="text-navy-500 shrink-0">Contacto:</span>
+          {participants[0] ? <span className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
+            {participants[0].firstName} {participants[0].lastName}
+            <button type="button" onClick={() => setParticipantIds([])} aria-label="Quitar contacto de la llamada" className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+          </span> : <div className="relative flex-1 min-w-40">
+            <input value={participantQuery} onChange={(e) => setParticipantQuery(e.target.value)} autoFocus placeholder="Buscar contacto de la llamada…" aria-label="Buscar contacto de la llamada"
+              className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
+            {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
+              {participantSearch.records.map((c) => <li key={c.id}>
+                <button type="button" onClick={() => { setParticipantIds([c.id]); setParticipantQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
+                  <span className="block text-sm text-navy-700">{c.firstName} {c.lastName}</span>
+                  <span className="block text-xs text-navy-500">{c.email}</span>
+                </button>
+              </li>)}
+              {!participantSearch.loading && participantSearch.records.length === 0 && <li className="px-3 py-1.5 text-xs text-navy-500">Sin contactos que coincidan.</li>}
+            </ul>}
+          </div>}
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <div className="flex border border-border-light rounded-full overflow-hidden" role="radiogroup" aria-label="Sentido de la llamada">
+            {([['outbound', 'Saliente'], ['inbound', 'Entrante']] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={direction === value}
+              onClick={() => setDirection(value)}
+              className={`px-3 py-1 text-sm ${direction === value ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>{text}</button>)}
+          </div>
+          <label className="flex items-center gap-2 text-navy-500">
+            <span className="shrink-0">Fecha y hora:</span>
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required aria-label="Fecha y hora de la llamada"
+              className="rounded-full border border-border-light px-3 py-1 text-sm text-navy-700 focus:outline-none focus:border-link-500" />
+          </label>
+        </div>
+      </div>}
+
+      {meeting && <div className="px-4 py-3 border-b border-border-light space-y-3">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus placeholder="Título de la reunión" aria-label="Título de la reunión"
+          className="w-full text-base font-medium text-navy-700 placeholder:text-navy-300 focus:outline-none" />
+        <label className="flex items-center gap-2 text-sm text-navy-500">
+          <span className="shrink-0">Fecha y hora:</span>
+          <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required aria-label="Fecha y hora de la reunión"
+            className="rounded-full border border-border-light px-3 py-1 text-sm text-navy-700 focus:outline-none focus:border-link-500" />
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="text-navy-500 shrink-0">Participantes:</span>
+          {participants.map((contact) => <span key={contact.id} className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
+            {contact.firstName} {contact.lastName}
+            <button type="button" onClick={() => setParticipantIds((prev) => prev.filter((id) => id !== contact.id))} aria-label={`Quitar a ${contact.firstName} ${contact.lastName}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+          </span>)}
+          <div className="relative flex-1 min-w-40">
+            <input value={participantQuery} onChange={(e) => setParticipantQuery(e.target.value)} placeholder="Agregar contacto…" aria-label="Buscar contacto participante"
+              className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
+            {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
+              {participantSearch.records.filter((c) => !participantIds.includes(c.id)).map((c) => <li key={c.id}>
+                <button type="button" onClick={() => { setParticipantIds((prev) => [...prev, c.id]); setParticipantQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
+                  <span className="block text-sm text-navy-700">{c.firstName} {c.lastName}</span>
+                  <span className="block text-xs text-navy-500">{c.email}</span>
+                </button>
+              </li>)}
+              {!participantSearch.loading && participantSearch.records.every((c) => participantIds.includes(c.id)) && <li className="px-3 py-1.5 text-xs text-navy-500">Sin contactos que coincidan.</li>}
+            </ul>}
+          </div>
+        </div>
+      </div>}
+
       <div
         ref={editorRef}
         contentEditable
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        aria-label="Contenido de la nota"
-        data-placeholder="Escribe la nota…"
+        aria-label={meeting ? 'Notas de la reunión' : call ? 'Notas de la llamada' : 'Contenido de la nota'}
+        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? 'Notas de la llamada (opcional)…' : 'Escribe la nota…'}
         onInput={() => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? '')))}
         onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }}
-        className="rich-editor min-h-56 max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline"
+        className={`rich-editor ${meeting || call ? 'min-h-40' : 'min-h-56'} max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline`}
       />
 
       {(files.length > 0 || fileErrors.length > 0) && <div className="px-4 pb-3 space-y-1.5">
@@ -202,7 +317,7 @@ export default function NoteComposer({ target: initialTarget, onClose }: { targe
       </div>
 
       <div className="flex justify-end px-4 py-3 border-t border-border-light">
-        <Button variant="primary" disabled={!canSubmit} onClick={() => { void submit() }}>{busy ? 'Creando…' : 'Crear nota'}</Button>
+        <Button variant="primary" disabled={!canSubmit} onClick={() => { void submit() }}>{busy ? (meeting || call ? 'Registrando…' : 'Creando…') : (meeting ? 'Registrar reunión' : call ? 'Registrar llamada' : 'Crear nota')}</Button>
       </div>
     </div>
   )

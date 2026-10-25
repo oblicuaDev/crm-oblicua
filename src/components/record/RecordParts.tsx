@@ -73,16 +73,17 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
 const actions = RECORD_ACTIONS
 const VISIBLE_ACTIONS = 5
 
-export function RecordActions({ onNote }: { onNote: () => void }) {
+export function RecordActions({ onNote, onCall, onMeeting }: { onNote: () => void; onCall: () => void; onMeeting: () => void }) {
   const [more, setMore] = useState(false)
+  const handlers: Record<string, () => void> = { note: onNote, call: onCall, meeting: onMeeting }
   const visible = actions.slice(0, VISIBLE_ACTIONS)
   const extra = actions.slice(VISIBLE_ACTIONS)
   return <div className="flex items-start gap-0.5 -mx-2">
     {visible.map((action) => {
-      // Por ahora solo «Nota» está habilitada; las demás llegan en próximas etapas.
+      // Las acciones sin habilitar llegan en próximas etapas.
       const enabled = ENABLED_ACTIONS.has(action.key)
       return <div key={action.title} className="flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
-      <Tooltip label={enabled ? action.title : `${action.title} · próximamente`}><button type="button" disabled={!enabled} onClick={enabled ? onNote : undefined} aria-label={action.title}
+      <Tooltip label={enabled ? action.title : `${action.title} · próximamente`}><button type="button" disabled={!enabled} onClick={enabled ? handlers[action.key] : undefined} aria-label={action.title}
         className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-white text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button></Tooltip>
       <span className="text-[9px] leading-tight tracking-tight text-navy-500 w-full whitespace-nowrap">{action.label}</span>
     </div>
@@ -94,7 +95,12 @@ export function RecordActions({ onNote }: { onNote: () => void }) {
       {more && <>
         <div className="fixed inset-0 z-10" onClick={() => setMore(false)} />
         <div role="menu" className="absolute right-0 top-10 z-20 w-48 bg-white border border-border-light rounded-lg shadow-lg py-1 text-left">
-          {extra.map((action) => <button key={action.title} role="menuitem" type="button" disabled title="Próximamente"
+          {extra.map((action) => ENABLED_ACTIONS.has(action.key)
+            ? <button key={action.title} role="menuitem" type="button" onClick={() => { setMore(false); handlers[action.key]?.() }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-navy-700 hover:bg-canvas">
+              <span>{action.icon}</span>{action.title}
+            </button>
+            : <button key={action.title} role="menuitem" type="button" disabled title="Próximamente"
             className="w-full flex items-center gap-2 px-3 py-2 text-sm text-navy-500 cursor-not-allowed">
             <span>{action.icon}</span>{action.title}
           </button>)}
@@ -190,6 +196,35 @@ function SystemActivityBody({ activity, viewer, attachments }: { activity: Activ
     : <span className="text-navy-500">(registro no disponible)</span>}</p>
 }
 
+/** Título, fecha y hora y participantes de una reunión; cada participante lleva a su ficha. */
+function MeetingDetails({ activity }: { activity: Activity }) {
+  const participants = useRecordsById('contact', activity.participantIds ?? []).records
+  return <div className="mb-2 space-y-1">
+    <p className="text-sm font-semibold text-navy-700">{activity.title}</p>
+    {activity.occurredAt && <p className="text-xs text-navy-500">📅 {formatDateTime(activity.occurredAt)}</p>}
+    {participants.length > 0 && <p className="text-xs text-navy-500">Participantes: {participants.map((contact, index) => <span key={contact.id}>
+      {index > 0 && ', '}<Link to={`/contacts/${contact.id}`} className="text-link-600 hover:underline">{contact.firstName} {contact.lastName}</Link>
+    </span>)}</p>}
+  </div>
+}
+
+/** Encabezado de una llamada: «Llamada con» y el contacto, enlazado a su ficha. */
+function CallHeading({ activity }: { activity: Activity }) {
+  const contact = useRecordsById('contact', activity.participantIds ?? []).records[0]
+  return <>Llamada con {contact ? `${contact.firstName} ${contact.lastName}` : 'contacto no disponible'}</>
+}
+
+/** Sentido, fecha y hora y autor de una llamada. */
+function CallDetails({ activity, author }: { activity: Activity; author: string }) {
+  const contact = useRecordsById('contact', activity.participantIds ?? []).records[0]
+  return <p className="mb-2 text-xs text-navy-500">
+    {activity.callDirection === 'inbound' ? '↙ Entrante' : '↗ Saliente'}
+    {activity.occurredAt && ` · 📞 ${formatDateTime(activity.occurredAt)}`}
+    {contact && <> · <Link to={`/contacts/${contact.id}`} className="text-link-600 hover:underline">Ver contacto</Link></>}
+    {` · Registrada por ${author}`}
+  </p>
+}
+
 /** Cronología de notas y actividades de un registro (contacto o empresa). */
 export function ActivityTimeline({ objectType, objectId, description }: {
   objectType: 'contact' | 'company' | 'deal'
@@ -207,6 +242,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   const entries = q ? all.filter((activity) => normalizeText([
     activity.html ? richTextPlain(activity.body) : activity.body,
     activity.subject ?? '',
+    activity.title ?? '',
     activityLabels[activity.type],
     relatedOf(activity, { objectType, objectId })?.name ?? '',
     userById(activity.authorId)?.name ?? '',
@@ -224,12 +260,14 @@ export function ActivityTimeline({ objectType, objectId, description }: {
         <details open className="group rounded-lg border border-border-light">
           <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
             <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
-            <span className="text-sm font-semibold text-navy-700">{activityLabels[entry.type]} de {userById(entry.authorId)?.name ?? 'usuario no disponible'}</span>
+            <span className="text-sm font-semibold text-navy-700">{entry.type === 'call' ? <CallHeading activity={entry} /> : `${activityLabels[entry.type]} de ${userById(entry.authorId)?.name ?? 'usuario no disponible'}`}</span>
             <time className="ml-auto text-xs text-navy-500">{formatDateTime(entry.createdAt)}</time>
           </summary>
           <div className="px-4 pb-4">
             {!isSystemActivity(entry) && <ActivityActions activity={entry} />}
             {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} attachments={attachments} /> : <>
+            {entry.type === 'meeting' && <MeetingDetails activity={entry} />}
+            {entry.type === 'call' && <CallDetails activity={entry} author={userById(entry.authorId)?.name ?? 'usuario no disponible'} />}
             {entry.subject && <p className="text-sm font-medium text-navy-700 mb-1">{entry.subject}</p>}
             {entry.html
               ? <div className="text-sm text-navy-700 [&_a]:text-link-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />

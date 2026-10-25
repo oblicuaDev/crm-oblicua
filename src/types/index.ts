@@ -111,6 +111,12 @@ export type Activity = {
   /** Registro o adjunto relacionado (actividades de asociación y adjunto). */
   relatedType?: 'contact' | 'company' | 'deal' | 'attachment'
   relatedId?: string
+  /** Reuniones: título, fecha y hora de la reunión y contactos que participaron. */
+  title?: string
+  occurredAt?: string
+  participantIds?: string[]
+  /** Llamadas: entrante o saliente (el contacto va en participantIds). */
+  callDirection?: 'inbound' | 'outbound'
 }
 
 export type QuoteStatus = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Vencida'

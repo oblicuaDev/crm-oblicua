@@ -5,12 +5,14 @@ type ActivityRow = {
   id: string; activity_type: Activity['type']; contact_id: string | null; company_id: string | null; deal_id: string | null
   body_html: string; created_at: string; created_by: string
   related_type: Activity['relatedType'] | null; related_id: string | null
+  title: string | null; occurred_at: string | null; participant_contact_ids: string[]
+  call_direction: Activity['callDirection'] | null
 }
 
 /** Registro al que pertenece una actividad («Para»). */
 export type ActivityTarget = { objectType: 'contact' | 'company' | 'deal'; id: string }
 
-const COLUMNS = 'id,activity_type,contact_id,company_id,deal_id,body_html,created_at,created_by,related_type,related_id'
+const COLUMNS = 'id,activity_type,contact_id,company_id,deal_id,body_html,created_at,created_by,related_type,related_id,title,occurred_at,participant_contact_ids,call_direction'
 
 function activityFromRow(row: ActivityRow): Activity {
   return {
@@ -18,18 +20,25 @@ function activityFromRow(row: ActivityRow): Activity {
     objectType: row.deal_id ? 'deal' : row.company_id ? 'company' : 'contact', objectId: (row.deal_id ?? row.company_id ?? row.contact_id)!,
     authorId: row.created_by, createdAt: row.created_at, body: row.body_html, html: true,
     relatedType: row.related_type ?? undefined, relatedId: row.related_id ?? undefined,
+    title: row.title ?? undefined, occurredAt: row.occurred_at ?? undefined, participantIds: row.participant_contact_ids ?? [],
+    callDirection: row.call_direction ?? undefined,
   }
 }
 
 /**
  * Una página de la cronología de un registro, de la más reciente a la más
- * antigua: sus actividades y las asociaciones donde es el «otro lado».
+ * antigua: sus actividades, las asociaciones donde es el «otro lado» y, para
+ * un contacto, las reuniones y llamadas en las que participó.
  * Pide una fila de más para saber si quedan otras por cargar.
  */
 export async function loadTimelinePage(objectType: ActivityTarget['objectType'], objectId: string, offset: number, pageSize: number) {
   const { data, error } = await supabase.from('activities').select(COLUMNS)
     .is('deleted_at', null)
-    .or(`${objectType}_id.eq.${objectId},and(activity_type.eq.association,related_type.eq.${objectType},related_id.eq.${objectId})`)
+    .or([
+      `${objectType}_id.eq.${objectId}`,
+      `and(activity_type.eq.association,related_type.eq.${objectType},related_id.eq.${objectId})`,
+      ...(objectType === 'contact' ? [`and(activity_type.in.(meeting,call),participant_contact_ids.cs.{${objectId}})`] : []),
+    ].join(','))
     .order('created_at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + pageSize)
   if (error) throw error
@@ -49,6 +58,30 @@ export async function createNote(organizationId: string, userId: string, target:
   const { data, error } = await supabase.from('activities').insert({
     organization_id: organizationId, created_by: userId, activity_type: 'note',
     [`${target.objectType}_id`]: target.id, body_html: bodyHtml,
+  }).select(COLUMNS).single()
+  if (error) throw error
+  return activityFromRow(data as ActivityRow)
+}
+
+export type MeetingInput = { title: string; occurredAt: string; participantIds: string[] }
+
+export async function createMeeting(organizationId: string, userId: string, target: ActivityTarget, meeting: MeetingInput, bodyHtml: string) {
+  const { data, error } = await supabase.from('activities').insert({
+    organization_id: organizationId, created_by: userId, activity_type: 'meeting',
+    [`${target.objectType}_id`]: target.id, body_html: bodyHtml,
+    title: meeting.title.trim(), occurred_at: meeting.occurredAt, participant_contact_ids: meeting.participantIds,
+  }).select(COLUMNS).single()
+  if (error) throw error
+  return activityFromRow(data as ActivityRow)
+}
+
+export type CallInput = { contactId: string; direction: 'inbound' | 'outbound'; occurredAt: string }
+
+export async function createCall(organizationId: string, userId: string, target: ActivityTarget, call: CallInput, bodyHtml: string) {
+  const { data, error } = await supabase.from('activities').insert({
+    organization_id: organizationId, created_by: userId, activity_type: 'call',
+    [`${target.objectType}_id`]: target.id, body_html: bodyHtml,
+    call_direction: call.direction, occurred_at: call.occurredAt, participant_contact_ids: [call.contactId],
   }).select(COLUMNS).single()
   if (error) throw error
   return activityFromRow(data as ActivityRow)

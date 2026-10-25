@@ -13,7 +13,7 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
   if (contactId && contactId !== lastId) setLastId(contactId)
   const contact = useRecord('contact', (contactId ?? lastId) ?? undefined).record
 
-  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
 
   return (<>
     <Drawer
@@ -32,7 +32,7 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
             <a href={`mailto:${contact.email}`} className="block text-sm text-link-500 truncate">{contact.email}</a>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen(true)} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de este contacto</p>
           <Field label="Correo electrónico" value={contact.email} />
@@ -45,6 +45,6 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
       </div>}
     </Drawer>
     {/* Fuera del panel: su transformación rompería la posición fija de la ventana. */}
-    {noteOpen && contact && <NoteComposer target={{ objectType: 'contact', id: contact.id }} onClose={() => setNoteOpen(false)} />}
+    {noteOpen && contact && <NoteComposer kind={noteOpen} target={{ objectType: 'contact', id: contact.id }} onClose={() => setNoteOpen(false)} />}
   </>)
 }

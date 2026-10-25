@@ -12,7 +12,7 @@ import { useRecord } from '../../hooks/useRecordData'
 export default function ContactDetail() {
   const { id = '' } = useParams()
   const { record: contact, loading: contactLoading } = useRecord('contact', id)
-  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
   if (!contact && contactLoading) return <p className="p-6 text-sm text-navy-500">Cargando contacto…</p>
   if (!contact) return <div className="p-6 text-sm text-navy-500">{'Contacto no encontrado.'} <Link to="/contacts" className="text-link-500">Volver a contactos</Link></div>
 
@@ -27,7 +27,7 @@ export default function ContactDetail() {
             <h1 className="text-lg font-semibold text-navy-700 leading-tight">{contact.firstName} {contact.lastName}</h1>
             <a href={`mailto:${contact.email}`} className="block text-sm text-link-500 break-all mt-0.5">{contact.email}</a>
           </div></div>
-          <RecordActions onNote={() => setNoteOpen(true)} />
+          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
         </Card>
         <AboutCard>
           <div><p className="text-xs text-navy-500">Número telefónico</p><a href={`tel:${contact.phone}`} className="text-sm text-navy-700">{contact.phone}</a></div>
@@ -43,6 +43,6 @@ export default function ContactDetail() {
         <RecordAttachments objectType="contact" objectId={contact.id} />
       </>}
     />
-    {noteOpen && <NoteComposer target={{ objectType: 'contact', id: contact.id }} onClose={() => setNoteOpen(false)} />}
+    {noteOpen && <NoteComposer kind={noteOpen} target={{ objectType: 'contact', id: contact.id }} onClose={() => setNoteOpen(false)} />}
   </>
 }

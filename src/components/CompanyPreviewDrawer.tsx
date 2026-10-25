@@ -14,7 +14,7 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
   if (companyId && companyId !== lastId) setLastId(companyId)
   const company = useRecord('company', (companyId ?? lastId) ?? undefined).record
 
-  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
 
   return (<>
     <Drawer
@@ -33,7 +33,7 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
             <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 truncate">{company.domain} ↗</a>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen(true)} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de esta empresa</p>
           <Field label="Dominio web" value={company.domain} />
@@ -45,6 +45,6 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
       </div>}
     </Drawer>
     {/* Fuera del panel: su transformación rompería la posición fija de la ventana. */}
-    {noteOpen && company && <NoteComposer target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
+    {noteOpen && company && <NoteComposer kind={noteOpen} target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
   </>)
 }

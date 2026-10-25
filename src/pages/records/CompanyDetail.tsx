@@ -13,7 +13,7 @@ import { useRecord } from '../../hooks/useRecordData'
 export default function CompanyDetail() {
   const { id = '' } = useParams()
   const { record: company, loading: companyLoading } = useRecord('company', id)
-  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
   if (!company && companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
   if (!company) return <div className="p-6 text-sm text-navy-500">{'Empresa no encontrada.'} <Link to="/companies" className="text-link-500">Volver a empresas</Link></div>
 
@@ -27,7 +27,7 @@ export default function CompanyDetail() {
             <h1 className="text-lg font-semibold text-navy-700 leading-tight">{company.name}</h1>
             <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 break-all mt-0.5">{company.domain} ↗</a>
           </div></div>
-          <RecordActions onNote={() => setNoteOpen(true)} />
+          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
         </Card>
         <AboutCard>
           <div><p className="text-xs text-navy-500 mb-0.5">Propietario de la empresa</p><RecordOwnerSelect objectType="company" recordId={company.id} className="w-full" inline /></div>
@@ -42,6 +42,6 @@ export default function CompanyDetail() {
         <RecordAttachments objectType="company" objectId={company.id} />
       </>}
     />
-    {noteOpen && <NoteComposer target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
+    {noteOpen && <NoteComposer kind={noteOpen} target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
   </>
 }

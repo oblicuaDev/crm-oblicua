@@ -13,7 +13,7 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
   const [lastId, setLastId] = useState(dealId)
   if (dealId && dealId !== lastId) setLastId(dealId)
   const deal = useRecord('deal', (dealId ?? lastId) ?? undefined).record
-  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting'>(false)
 
   return (<>
     <Drawer open={Boolean(dealId && deal)} title="Vista previa" onClose={onClose}>
@@ -28,7 +28,7 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
             <p className="text-sm text-navy-700">{cop.format(deal.amount)}</p>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen(true)} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de este negocio</p>
           <DealFields deal={deal} />
@@ -37,6 +37,6 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
       </div>}
     </Drawer>
     {/* Fuera del panel: su transformación rompería la posición fija de la ventana. */}
-    {noteOpen && deal && <NoteComposer target={{ objectType: 'deal', id: deal.id }} onClose={() => setNoteOpen(false)} />}
+    {noteOpen && deal && <NoteComposer kind={noteOpen} target={{ objectType: 'deal', id: deal.id }} onClose={() => setNoteOpen(false)} />}
   </>)
 }

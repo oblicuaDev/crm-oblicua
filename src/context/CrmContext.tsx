@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { useAuth } from './AuthContext'
-import { archiveActivity, createNote, loadLastActivity, type ActivityTarget } from '../lib/activityRepository'
+import { archiveActivity, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
 import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadPipelines,
   renamePipeline, updateDeal, updateStage, type DealImportRow, type DealInput,
@@ -68,6 +68,10 @@ type CrmState = {
   addActivity: (a: Omit<Activity, 'id' | 'createdAt'>) => void
   /** Crea la nota y sube sus adjuntos; devuelve cuántos adjuntos fallaron. */
   addNote: (target: ActivityTarget, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
+  /** Registra una reunión (título, fecha, participantes y notas opcionales) con sus adjuntos. */
+  addMeeting: (target: ActivityTarget, meeting: MeetingInput, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
+  /** Registra una llamada (contacto, entrante o saliente, fecha y notas opcionales) con sus adjuntos. */
+  addCall: (target: ActivityTarget, call: CallInput, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
   deleteActivity: (activity: Activity) => Promise<void>
   addComment: (activityId: string, body: string) => void
   updateComment: (id: string, body: string) => void
@@ -310,11 +314,37 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     return { failed }
   }, [organization, currentUserId, touchLastActivity, bump])
 
+  // Reuniones y llamadas: crea la actividad, sube sus adjuntos y refresca el registro y sus contactos.
+  const addLoggedActivity = useCallback(async (target: ActivityTarget, create: (organizationId: string) => Promise<Activity>, files: File[]) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await create(organization.id)
+    const failed: string[] = []
+    for (const file of files) {
+      try {
+        await uploadAttachment(organization.id, currentUserId, target.objectType, target.id, file, created.id)
+      } catch { failed.push(file.name) }
+    }
+    // La base calcula la última actividad (con la fecha de la reunión) del registro y de los participantes.
+    const touched: [AssociableType, string][] = [[target.objectType, target.id], ...(created.participantIds ?? []).map((id): [AssociableType, string] => ['contact', id])]
+    bump(...touched)
+    await Promise.all(touched.map(([type, id]) => syncLastActivity(type, id).catch(() => undefined)))
+    return { failed }
+  }, [organization, currentUserId, bump, syncLastActivity])
+
+  const addMeeting = useCallback((target: ActivityTarget, meeting: MeetingInput, bodyHtml: string, files: File[] = []) =>
+    addLoggedActivity(target, (organizationId) => createMeeting(organizationId, currentUserId, target, meeting, bodyHtml), files),
+  [addLoggedActivity, currentUserId])
+
+  const addCall = useCallback((target: ActivityTarget, call: CallInput, bodyHtml: string, files: File[] = []) =>
+    addLoggedActivity(target, (organizationId) => createCall(organizationId, currentUserId, target, call, bodyHtml), files),
+  [addLoggedActivity, currentUserId])
+
   const deleteActivity = useCallback(async (activity: Activity) => {
     await archiveActivity(activity.id, currentUserId)
     if (activity.objectType === 'contact' || activity.objectType === 'company' || activity.objectType === 'deal') {
-      bump([activity.objectType, activity.objectId])
-      await syncLastActivity(activity.objectType, activity.objectId).catch(() => undefined)
+      const touched: [AssociableType, string][] = [[activity.objectType, activity.objectId], ...(activity.participantIds ?? []).map((id): [AssociableType, string] => ['contact', id])]
+      bump(...touched)
+      await Promise.all(touched.map(([type, id]) => syncLastActivity(type, id).catch(() => undefined)))
     }
   }, [currentUserId, bump, syncLastActivity])
 
@@ -693,6 +723,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       logout,
       addActivity,
       addNote,
+      addMeeting,
+      addCall,
       deleteActivity,
       addTask,
       addContact,
@@ -734,7 +766,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, tasks, customFields,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
-      rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,
+      rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, deleteActivity, addTask,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
