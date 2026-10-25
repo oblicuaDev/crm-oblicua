@@ -1,6 +1,7 @@
 export type ObjectType = 'contact' | 'company' | 'deal'
 
-export type ActivityType = 'note' | 'call' | 'meeting' | 'email' | 'whatsapp'
+/** `association` y `attachment` las registra la base al asociar o adjuntar. */
+export type ActivityType = 'note' | 'call' | 'meeting' | 'email' | 'whatsapp' | 'association' | 'attachment'
 
 export type Role = 'admin' | 'manager' | 'sales'
 
@@ -107,6 +108,9 @@ export type Activity = {
   direction?: 'entrante' | 'saliente'
   /** El cuerpo es HTML saneado (texto enriquecido). */
   html?: boolean
+  /** Registro o adjunto relacionado (actividades de asociación y adjunto). */
+  relatedType?: 'contact' | 'company' | 'deal' | 'attachment'
+  relatedId?: string
 }
 
 export type QuoteStatus = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Vencida'

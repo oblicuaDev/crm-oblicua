@@ -145,6 +145,14 @@ contacto↔negocio y empresa↔negocio. La lógica está en
 `AssociationDrawer.tsx`. Para un objeto nuevo basta con agregar su tabla de
 asociación y registrarla en `PAIRS`.
 
+**Una asociación = una fila.** Cada par se guarda una sola vez y se lee desde
+ambos lados (no se duplica A→B y B→A). Al crearse, un trigger registra **una
+sola actividad** `association` (destino = un lado, `related_type/related_id` =
+el otro) que la cronología muestra en los dos registros con autor, día y hora,
+y que actualiza la fecha de última actividad de ambos. Los adjuntos subidos
+directamente también quedan como actividad `attachment`. Quitar una asociación
+no borra esa actividad: queda como historial.
+
 ### Archivos adjuntos
 
 La caja **Archivos adjuntos** de cada ficha (contacto, empresa, negocio) abre
@@ -241,7 +249,7 @@ erDiagram
 | `deal_contacts`, `deal_companies` | `deal_id` + `contact_id` / `company_id` | Par activo único |
 | `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
-| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html` | Exactamente un registro destino; solo el autor edita o archiva |
+| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id` | Exactamente un registro destino; `association`/`attachment` las crea la base; solo el autor edita o archiva notas |
 
 Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
 `is_superadmin`, `is_free_email_domain`, `company_domain_from_email`, validadores
@@ -280,6 +288,8 @@ de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
 16. `20261028090000_contact_contacts.sql` — asociación entre contactos.
 17. `20261029090000_attachments.sql` — bucket `record-attachments` y tabla `attachments`.
 18. `20261029100000_note_attachments.sql` — adjuntos de notas (`attachments.activity_id`).
+19. `20261030090000_association_activities.sql` — asociaciones y adjuntos como actividades.
+20. `20261030100000_single_association_activity.sql` — una sola actividad por asociación, visible en ambos registros.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -290,7 +300,7 @@ los cambios van en una migración nueva.
 npm run build
 npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
-         contact_company_association last_activity deal_module associations attachments; do
+         contact_company_association last_activity deal_module associations attachments association_activities; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

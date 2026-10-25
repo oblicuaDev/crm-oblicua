@@ -139,6 +139,8 @@ export const activityMeta: Record<
   meeting: { label: 'Reunión', icon: '📅', tone: 'success' },
   email: { label: 'Correo', icon: '✉️', tone: 'neutral' },
   whatsapp: { label: 'WhatsApp', icon: '💬', tone: 'success' },
+  association: { label: 'Asociación', icon: '🔗', tone: 'neutral' },
+  attachment: { label: 'Adjunto', icon: '📎', tone: 'neutral' },
 }
 
 export function Modal({

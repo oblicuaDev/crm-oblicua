@@ -6,11 +6,13 @@ select set_config('qa.la_org', (select organization_id::text from public.profile
 select set_config('request.jwt.claims', json_build_object('sub', current_setting('qa.la'), 'role', 'authenticated')::text, true);
 set local role authenticated;
 insert into public.contacts(organization_id, first_name, last_name, email, phone, created_by)
-values (current_setting('qa.la_org')::uuid, 'Ana', 'Uno', 'ana@qa-ultima.co', '3001234567', current_setting('qa.la')::uuid);
+values (current_setting('qa.la_org')::uuid, 'Ana', 'Uno', 'ana.qaultima@gmail.com', '3001234567', current_setting('qa.la')::uuid);
+insert into public.companies(organization_id, name, domain, created_by)
+values (current_setting('qa.la_org')::uuid, 'Ultima', 'qa-ultima.co', current_setting('qa.la')::uuid);
 do $$
 declare contact uuid; company uuid; first_note uuid;
 begin
-  select id into contact from public.contacts where email = 'ana@qa-ultima.co';
+  select id into contact from public.contacts where email = 'ana.qaultima@gmail.com';
   select id into company from public.companies where domain = 'qa-ultima.co';
   if (select last_activity_at from public.contacts where id = contact) is not null then raise exception 'Debe iniciar vacía'; end if;
   insert into public.activities(organization_id, activity_type, contact_id, body_html, created_by, created_at)

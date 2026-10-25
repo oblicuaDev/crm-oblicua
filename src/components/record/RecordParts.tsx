@@ -6,6 +6,7 @@ import { richTextPlain, sanitizeRichText } from '../../lib/richText'
 import { Card, ConfirmDialog, Input, formatDateTime } from '../ui'
 import type { Activity } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
+import type { Attachment } from '../../lib/attachments'
 
 /**
  * Piezas compartidas de las fichas a tres columnas (contactos, empresas…):
@@ -147,6 +148,43 @@ const normalizeText = (value: string) => value.toLocaleLowerCase('es-CO').normal
 
 const activityLabels: Record<Activity['type'], string> = {
   note: 'Nota', call: 'Llamada', meeting: 'Reunión', email: 'Correo', whatsapp: 'WhatsApp',
+  association: 'Asociación', attachment: 'Adjunto',
+}
+
+/** Actividades que registra la base (asociar, adjuntar): no tienen texto ni se eliminan a mano. */
+const isSystemActivity = (activity: Activity) => activity.type === 'association' || activity.type === 'attachment'
+
+const relatedLabels = { contact: 'el contacto', company: 'la empresa', deal: 'el negocio' } as const
+
+/** Nombre y enlace del registro o adjunto de una actividad de sistema. */
+function useRelatedRecord() {
+  const { contacts, companies, deals, attachments } = useCrm()
+  // Desde el «otro lado» de una asociación, el registro a mostrar es el destino de la actividad.
+  return (activity: Activity, viewer?: { objectType: string; objectId: string }): { name: string; to?: string; attachment?: Attachment; type?: string } | null => {
+    const fromOtherSide = viewer && activity.type === 'association' && activity.relatedType === viewer.objectType && activity.relatedId === viewer.objectId
+      && !(activity.objectType === viewer.objectType && activity.objectId === viewer.objectId)
+    const type = fromOtherSide ? activity.objectType : activity.relatedType
+    const id = fromOtherSide ? activity.objectId : activity.relatedId
+    if (!id) return null
+    if (type === 'contact') { const c = contacts.find((x) => x.id === id); return c ? { name: `${c.firstName} ${c.lastName}`, to: `/contacts/${id}`, type } : null }
+    if (type === 'company') { const c = companies.find((x) => x.id === id); return c ? { name: c.name, to: `/companies/${id}`, type } : null }
+    if (type === 'deal') { const d = deals.find((x) => x.id === id); return d ? { name: d.name, to: `/deals/${id}`, type } : null }
+    const attachment = attachments.find((x) => x.id === id)
+    return attachment ? { name: attachment.fileName, attachment } : null
+  }
+}
+
+function SystemActivityBody({ activity, viewer }: { activity: Activity; viewer: { objectType: string; objectId: string } }) {
+  const related = useRelatedRecord()(activity, viewer)
+  if (activity.type === 'attachment') {
+    return <div className="text-sm text-navy-700 flex flex-wrap items-center gap-2">Adjuntó {related?.attachment
+      ? <AttachmentChip attachment={related.attachment} />
+      : <span className="text-navy-500">un archivo que ya no está disponible</span>}</div>
+  }
+  const what = related?.type && related.type in relatedLabels ? relatedLabels[related.type as keyof typeof relatedLabels] : 'el registro'
+  return <p className="text-sm text-navy-700">Asoció {what} {related?.to
+    ? <Link to={related.to} className="font-medium text-teal-600 hover:underline">{related.name}</Link>
+    : <span className="text-navy-500">(registro no disponible)</span>}</p>
 }
 
 /** Cronología de notas y actividades de un registro (contacto o empresa). */
@@ -156,8 +194,11 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   description: string
 }) {
   const { userById, activities, attachmentsForActivity } = useCrm()
+  const relatedOf = useRelatedRecord()
   const [query, setQuery] = useState('')
-  const all = activities.filter((activity) => activity.objectType === objectType && activity.objectId === objectId)
+  // Una asociación es una sola actividad: se ve desde su destino y desde el registro relacionado.
+  const all = activities.filter((activity) => (activity.objectType === objectType && activity.objectId === objectId)
+    || (activity.type === 'association' && activity.relatedType === objectType && activity.relatedId === objectId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const q = normalizeText(query.trim())
   // Busca en el texto visible, el asunto, el tipo y el autor de cada actividad.
@@ -165,6 +206,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
     activity.html ? richTextPlain(activity.body) : activity.body,
     activity.subject ?? '',
     activityLabels[activity.type],
+    relatedOf(activity, { objectType, objectId })?.name ?? '',
     userById(activity.authorId)?.name ?? '',
   ].join(' ')).includes(q)) : all
   return <section className="min-h-[350px]">
@@ -182,11 +224,13 @@ export function ActivityTimeline({ objectType, objectId, description }: {
             <time className="ml-auto text-xs text-navy-500">{formatDateTime(entry.createdAt)}</time>
           </summary>
           <div className="px-4 pb-4">
-            <ActivityActions activity={entry} />
+            {!isSystemActivity(entry) && <ActivityActions activity={entry} />}
+            {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} /> : <>
             {entry.subject && <p className="text-sm font-medium text-navy-700 mb-1">{entry.subject}</p>}
             {entry.html
               ? <div className="text-sm text-navy-700 [&_a]:text-teal-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />
               : <p className="text-sm text-navy-700 whitespace-pre-wrap">{entry.body}</p>}
+            </>}
             {attachmentsForActivity(entry.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
               {attachmentsForActivity(entry.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
             </div>}

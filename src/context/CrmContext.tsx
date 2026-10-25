@@ -40,6 +40,7 @@ type CrmState = {
   companies: Company[]
   companyLoading: boolean
   links: Link[]
+  attachments: Attachment[]
   attachmentsFor: (type: AssociableType, id: string) => Attachment[]
   attachmentsForActivity: (activityId: string) => Attachment[]
   addAttachment: (type: AssociableType, id: string, file: File) => Promise<Attachment>
@@ -207,6 +208,18 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     }).finally(() => { if (!cancelled) setContactLoading(false) })
     return () => { cancelled = true }
   }, [organization])
+  const touchLastActivity = useCallback((objectType: 'contact' | 'company' | 'deal', id: string, value: string | undefined) => {
+    if (objectType === 'contact') setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
+    else if (objectType === 'company') setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
+    else setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, lastActivityAt: value } : d)))
+  }, [])
+
+  // La base registra actividades al asociar y adjuntar: se recargan para verlas al instante.
+  const reloadActivities = useCallback(async () => {
+    if (!organization) return
+    setActivities(await loadActivities(organization.id))
+  }, [organization])
+
   // Vínculos en ambos sentidos: A↔B se lee igual desde A o desde B.
   const relatedTo = useCallback((type: AssociableType, id: string, targetType: AssociableType) => {
     const ids: string[] = []
@@ -223,7 +236,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     if (relatedTo(type, id, targetType).includes(targetId)) return
     await createLink(organization.id, currentUserId, type, id, targetType, targetId)
     setLinks((prev) => [...prev, { aType: type, aId: id, bType: targetType, bId: targetId }])
-  }, [organization, currentUserId, relatedTo])
+    const now = new Date().toISOString()
+    touchLastActivity(type, id, now)
+    touchLastActivity(targetType, targetId, now)
+    await reloadActivities().catch(() => undefined)
+  }, [organization, currentUserId, relatedTo, reloadActivities, touchLastActivity])
 
   const dissociate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
     await archiveLink(currentUserId, type, id, targetType, targetId)
@@ -243,8 +260,10 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     if (!organization) throw new Error('No hay empresa activa')
     const created = await uploadAttachment(organization.id, currentUserId, type, id, file)
     setAttachments((prev) => [created, ...prev])
+    touchLastActivity(type, id, created.createdAt)
+    await reloadActivities().catch(() => undefined)
     return created
-  }, [organization, currentUserId])
+  }, [organization, currentUserId, reloadActivities, touchLastActivity])
 
   const removeAttachment = useCallback(async (attachmentId: string) => {
     await archiveAttachment(attachmentId, currentUserId)
@@ -258,11 +277,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     ])
   }, [])
 
-  const touchLastActivity = useCallback((objectType: 'contact' | 'company' | 'deal', id: string, value: string | undefined) => {
-    if (objectType === 'contact') setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
-    else if (objectType === 'company') setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, lastActivityAt: value } : c)))
-    else setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, lastActivityAt: value } : d)))
-  }, [])
 
   const addNote = useCallback(async (target: ActivityTarget, bodyHtml: string, files: File[] = []) => {
     if (!organization) throw new Error('No hay empresa activa')
@@ -359,7 +373,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     setCompanies(loadedCompanies)
     setCustomValues((prev) => ({ ...prev, ...values }))
     setLinks(loadedLinks)
-  }, [organization, customFields])
+    await reloadActivities().catch(() => undefined)
+  }, [organization, customFields, reloadActivities])
 
   const addContact = useCallback(async (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => {
     if (!organization) throw new Error('No hay empresa activa')
@@ -722,6 +737,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       companyLoading,
       companyError,
       links,
+      attachments,
       attachmentsFor,
       attachmentsForActivity,
       addAttachment,
@@ -797,7 +813,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       userById,
     }),
     [
-      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, links, attachmentsFor, attachmentsForActivity, addAttachment, removeAttachment, relatedTo, associate, dissociate, contactsForContact, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
+      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, links, attachments, attachmentsFor, attachmentsForActivity, addAttachment, removeAttachment, relatedTo, associate, dissociate, contactsForContact, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
       rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,

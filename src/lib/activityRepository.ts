@@ -4,18 +4,20 @@ import type { Activity } from '../types'
 type ActivityRow = {
   id: string; activity_type: Activity['type']; contact_id: string | null; company_id: string | null; deal_id: string | null
   body_html: string; created_at: string; created_by: string
+  related_type: Activity['relatedType'] | null; related_id: string | null
 }
 
 /** Registro al que pertenece una actividad («Para»). */
 export type ActivityTarget = { objectType: 'contact' | 'company' | 'deal'; id: string }
 
-const COLUMNS = 'id,activity_type,contact_id,company_id,deal_id,body_html,created_at,created_by'
+const COLUMNS = 'id,activity_type,contact_id,company_id,deal_id,body_html,created_at,created_by,related_type,related_id'
 
 function activityFromRow(row: ActivityRow): Activity {
   return {
     id: row.id, type: row.activity_type,
     objectType: row.deal_id ? 'deal' : row.company_id ? 'company' : 'contact', objectId: (row.deal_id ?? row.company_id ?? row.contact_id)!,
     authorId: row.created_by, createdAt: row.created_at, body: row.body_html, html: true,
+    relatedType: row.related_type ?? undefined, relatedId: row.related_id ?? undefined,
   }
 }
 
