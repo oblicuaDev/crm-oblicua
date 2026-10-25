@@ -364,3 +364,19 @@ export function MoneyInput({ value, onChange, className = '', ...props }: Omit<R
     />
   )
 }
+
+/**
+ * Tooltip propio (aparece al pasar el mouse o al enfocar con teclado), más
+ * visible que el `title` nativo. Funciona también sobre botones deshabilitados.
+ */
+export function Tooltip({ label, children, side = 'top' }: { label: string; children: ReactNode; side?: 'top' | 'bottom' }) {
+  return (
+    <span className="relative inline-flex group/tip">
+      {children}
+      <span role="tooltip"
+        className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-md bg-navy-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg opacity-0 transition-opacity delay-75 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}>
+        {label}
+      </span>
+    </span>
+  )
+}

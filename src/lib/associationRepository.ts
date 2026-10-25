@@ -2,9 +2,6 @@ import { supabase } from './supabase'
 
 export type AssociableType = 'contact' | 'company' | 'deal'
 
-/** Un vínculo entre dos registros, sin importar el orden. */
-export type Link = { aType: AssociableType; aId: string; bType: AssociableType; bId: string }
-
 type PairTable = { table: string; columns: [string, string]; types: [AssociableType, AssociableType]; symmetric?: boolean }
 
 /** Tabla de la base para cada par de objetos asociables. */
@@ -31,18 +28,37 @@ function resolve(aType: AssociableType, aId: string, bType: AssociableType, bId:
   return { pair, values: { [pair.columns[0]]: first, [pair.columns[1]]: second } }
 }
 
-export async function loadLinks(organizationId: string): Promise<Link[]> {
-  const results = await Promise.all(PAIRS.map((pair) =>
-    supabase.from(pair.table).select(pair.columns.join(',')).eq('organization_id', organizationId).is('deleted_at', null)))
-  const links: Link[] = []
-  results.forEach((result, index) => {
-    if (result.error) throw result.error
-    const pair = PAIRS[index]
-    for (const row of result.data as unknown as Record<string, string>[]) {
-      links.push({ aType: pair.types[0], aId: row[pair.columns[0]], bType: pair.types[1], bId: row[pair.columns[1]] })
-    }
-  })
-  return links
+/** Registros asociados a un registro: una consulta por cada tabla de asociación en la que participa. */
+export async function loadRecordLinks(type: AssociableType, id: string): Promise<{ type: AssociableType; id: string }[]> {
+  const queries: Promise<{ type: AssociableType; id: string }[]>[] = []
+  for (const pair of PAIRS) {
+    pair.types.forEach((side, index) => {
+      if (side !== type) return
+      const own = pair.columns[index]
+      const other = pair.columns[1 - index]
+      const otherType = pair.types[1 - index]
+      queries.push(Promise.resolve(supabase.from(pair.table).select(other).eq(own, id).is('deleted_at', null)).then((result) => {
+        if (result.error) throw result.error
+        return (result.data as unknown as Record<string, string>[]).map((row) => ({ type: otherType, id: row[other] }))
+      }))
+    })
+  }
+  return (await Promise.all(queries)).flat()
+}
+
+/** Contactos y empresas de varios negocios en dos consultas (para el tablero). */
+export async function loadDealsLinks(dealIds: string[]) {
+  if (!dealIds.length) return { contacts: [] as { dealId: string; id: string }[], companies: [] as { dealId: string; id: string }[] }
+  const [contacts, companies] = await Promise.all([
+    supabase.from('deal_contacts').select('deal_id,contact_id').in('deal_id', dealIds).is('deleted_at', null),
+    supabase.from('deal_companies').select('deal_id,company_id').in('deal_id', dealIds).is('deleted_at', null),
+  ])
+  if (contacts.error) throw contacts.error
+  if (companies.error) throw companies.error
+  return {
+    contacts: (contacts.data as { deal_id: string; contact_id: string }[]).map((r) => ({ dealId: r.deal_id, id: r.contact_id })),
+    companies: (companies.data as { deal_id: string; company_id: string }[]).map((r) => ({ dealId: r.deal_id, id: r.company_id })),
+  }
 }
 
 export async function createLink(organizationId: string, userId: string, aType: AssociableType, aId: string, bType: AssociableType, bId: string) {

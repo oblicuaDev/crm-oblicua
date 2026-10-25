@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
+import { loadRecordLinks } from '../../lib/associationRepository'
 import { Badge, Button, Card, Input, Label, Select, Textarea, cop } from '../../components/ui'
 import {
   lineTotal,
@@ -35,8 +36,6 @@ function QuoteEditor() {
     currentUser,
     addQuote,
     updateQuote,
-    contactsForDeal,
-    companiesForDeal,
   } = useCrm()
 
   const existing = id ? quotes.find((q) => q.id === id) : undefined
@@ -49,9 +48,9 @@ function QuoteEditor() {
   )
   const [dealId, setDealId] = useState(existing?.dealId ?? presetDealId)
   const [contactId, setContactId] = useState(
-    existing?.contactId ?? (presetDeal ? contactsForDeal(presetDeal.id)[0]?.id : undefined) ?? '',
+    existing?.contactId ?? '',
   )
-  const [companyId, setCompanyId] = useState(existing?.companyId ?? (presetDeal ? companiesForDeal(presetDeal.id)[0]?.id : undefined) ?? '')
+  const [companyId, setCompanyId] = useState(existing?.companyId ?? '')
   const [ownerId, setOwnerId] = useState(existing?.ownerId ?? currentUser.id)
   const [status, setStatus] = useState<QuoteStatus>(existing?.status ?? 'Borrador')
   const [expiresAt, setExpiresAt] = useState(existing?.expiresAt ?? '2026-09-30')
@@ -61,6 +60,20 @@ function QuoteEditor() {
   const [lineItems, setLineItems] = useState<QuoteLineItem[]>(
     existing?.lineItems ?? [newLine()],
   )
+
+  // Toma el primer contacto y la primera empresa asociados al negocio (consulta solo ese negocio).
+  async function prefillFromDeal(id: string, overwrite: boolean) {
+    const links = await loadRecordLinks('deal', id).catch(() => [])
+    const firstContact = links.find((l) => l.type === 'contact')?.id ?? ''
+    const firstCompany = links.find((l) => l.type === 'company')?.id ?? ''
+    setContactId((current) => (overwrite || !current ? firstContact : current))
+    setCompanyId((current) => (overwrite || !current ? firstCompany : current))
+  }
+  useEffect(() => {
+    if (!existing && presetDealId) void prefillFromDeal(presetDealId, false)
+    // Solo al abrir el editor con un negocio preseleccionado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const totals = useMemo(
     () => quoteTotals({ lineItems, taxPct: Number(taxPct) || 0 }),
@@ -167,8 +180,7 @@ function QuoteEditor() {
                   setDealId(v)
                   const d = deals.find((x) => x.id === v)
                   if (d) {
-                    setCompanyId(companiesForDeal(d.id)[0]?.id ?? '')
-                    setContactId(contactsForDeal(d.id)[0]?.id ?? '')
+                    void prefillFromDeal(d.id, true)
                   }
                 }}
                 options={[

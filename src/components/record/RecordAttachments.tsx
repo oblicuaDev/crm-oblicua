@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext'
 import type { AssociableType } from '../../lib/associationRepository'
 import { ACCEPT_ATTRIBUTE, attachmentError, attachmentUrl, formatBytes, type Attachment } from '../../lib/attachments'
 import { Button, Card, ConfirmDialog, Drawer, formatDate } from '../ui'
+import { useRecordAttachments } from '../../hooks/useRecordData'
 
 function fileIcon(name: string) {
   const ext = name.toLowerCase().split('.').pop() ?? ''
@@ -32,13 +33,14 @@ type Upload = { key: string; name: string; size: number; status: 'uploading' | '
 
 /** Caja «Archivos adjuntos» de una ficha: listar, abrir, descargar, adjuntar y quitar. */
 export default function RecordAttachments({ objectType, objectId }: { objectType: AssociableType; objectId: string }) {
-  const { attachmentsFor, removeAttachment, currentUser } = useCrm()
+  const { removeAttachment, currentUser } = useCrm()
   const { profile } = useAuth()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [removing, setRemoving] = useState<Attachment | null>(null)
   const [busy, setBusy] = useState(false)
-  const items = attachmentsFor(objectType, objectId)
+  // Solo los adjuntos de este registro, consultados al abrir la ficha.
+  const { items, loading } = useRecordAttachments(objectType, objectId)
 
   async function openFile(attachment: Attachment, download = false) {
     try { window.open(await attachmentUrl(attachment, download), '_blank', 'noopener') }
@@ -49,7 +51,7 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
     if (!removing) return
     setBusy(true)
     try {
-      await removeAttachment(removing.id)
+      await removeAttachment(removing)
       toast.success('Adjunto quitado', { description: removing.fileName })
       setRemoving(null)
     } catch {
@@ -67,7 +69,8 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
       </button>
     </summary>
     <div className="px-3 pb-3 space-y-2">
-      {items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin archivos adjuntos.</p>}
+      {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
+      {!loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin archivos adjuntos.</p>}
       {items.map((item) => {
         const canRemove = item.createdBy === currentUser.id || profile?.role === 'superadmin'
         return <div key={item.id} className="group/item relative flex items-start gap-2 rounded-md border border-border-light p-2.5 pr-14 hover:bg-canvas">

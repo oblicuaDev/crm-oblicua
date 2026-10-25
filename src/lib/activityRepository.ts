@@ -21,12 +21,28 @@ function activityFromRow(row: ActivityRow): Activity {
   }
 }
 
-export async function loadActivities(organizationId: string) {
+/**
+ * Una página de la cronología de un registro, de la más reciente a la más
+ * antigua: sus actividades y las asociaciones donde es el «otro lado».
+ * Pide una fila de más para saber si quedan otras por cargar.
+ */
+export async function loadTimelinePage(objectType: ActivityTarget['objectType'], objectId: string, offset: number, pageSize: number) {
   const { data, error } = await supabase.from('activities').select(COLUMNS)
-    .eq('organization_id', organizationId).is('deleted_at', null)
-    .order('created_at', { ascending: false })
+    .is('deleted_at', null)
+    .or(`${objectType}_id.eq.${objectId},and(activity_type.eq.association,related_type.eq.${objectType},related_id.eq.${objectId})`)
+    .order('created_at', { ascending: false }).order('id', { ascending: false })
+    .range(offset, offset + pageSize)
   if (error) throw error
-  return (data as ActivityRow[]).map(activityFromRow)
+  const rows = (data as ActivityRow[]).map(activityFromRow)
+  return { items: rows.slice(0, pageSize), hasMore: rows.length > pageSize }
+}
+
+/** Fecha de última actividad que calculó la base para un registro. */
+export async function loadLastActivity(objectType: ActivityTarget['objectType'], objectId: string) {
+  const table = { contact: 'contacts', company: 'companies', deal: 'deals' }[objectType]
+  const { data, error } = await supabase.from(table).select('last_activity_at').eq('id', objectId).single()
+  if (error) throw error
+  return (data as { last_activity_at: string | null }).last_activity_at ?? undefined
 }
 
 export async function createNote(organizationId: string, userId: string, target: ActivityTarget, bodyHtml: string) {

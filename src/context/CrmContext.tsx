@@ -2,13 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { useAuth } from './AuthContext'
-import { archiveActivity, createNote, loadActivities, type ActivityTarget } from '../lib/activityRepository'
+import { archiveActivity, createNote, loadLastActivity, type ActivityTarget } from '../lib/activityRepository'
 import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadDealModule,
   renamePipeline, updateDeal, updateStage, type DealImportRow, type DealInput,
 } from '../lib/dealRepository'
-import { archiveAttachment, loadAttachments, uploadAttachment, type Attachment } from '../lib/attachments'
-import { archiveLink, createLink, loadLinks, type AssociableType, type Link } from '../lib/associationRepository'
+import { archiveAttachment, uploadAttachment, type Attachment } from '../lib/attachments'
+import { archiveLink, createLink, type AssociableType } from '../lib/associationRepository'
 import { createCompany, importCompanies as importCompanyRows, loadCompanies, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { archiveCustomField, createContact, createCustomField, loadContactModule, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
@@ -39,19 +39,12 @@ type CrmState = {
   contactError: string
   companies: Company[]
   companyLoading: boolean
-  links: Link[]
-  attachments: Attachment[]
-  attachmentsFor: (type: AssociableType, id: string) => Attachment[]
-  attachmentsForActivity: (activityId: string) => Attachment[]
+  /** Versión de un registro: cambia cuando se le agregan o quitan notas, asociaciones o adjuntos. */
+  revisionOf: (type: AssociableType, id: string) => number
   addAttachment: (type: AssociableType, id: string, file: File) => Promise<Attachment>
-  removeAttachment: (attachmentId: string) => Promise<void>
-  /** Registros de `targetType` asociados a un registro. */
-  relatedTo: (type: AssociableType, id: string, targetType: AssociableType) => string[]
+  removeAttachment: (attachment: Attachment) => Promise<void>
   associate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
   dissociate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
-  contactsForContact: (contactId: string) => Contact[]
-  companiesForContact: (contactId: string) => Company[]
-  contactsForCompany: (companyId: string) => Contact[]
   companyError: string
   deals: Deal[]
   activities: Activity[]
@@ -69,7 +62,7 @@ type CrmState = {
   addActivity: (a: Omit<Activity, 'id' | 'createdAt'>) => void
   /** Crea la nota y sube sus adjuntos; devuelve cuántos adjuntos fallaron. */
   addNote: (target: ActivityTarget, bodyHtml: string, files?: File[]) => Promise<{ failed: string[] }>
-  deleteActivity: (activityId: string) => Promise<void>
+  deleteActivity: (activity: Activity) => Promise<void>
   addComment: (activityId: string, body: string) => void
   updateComment: (id: string, body: string) => void
   deleteComment: (id: string) => void
@@ -90,10 +83,6 @@ type CrmState = {
   stagesFor: (pipelineId: string) => PipelineStage[]
   stageById: (stageId: string) => PipelineStage | undefined
   pipelineById: (pipelineId: string) => Pipeline | undefined
-  contactsForDeal: (dealId: string) => Contact[]
-  companiesForDeal: (dealId: string) => Company[]
-  dealsForContact: (contactId: string) => Deal[]
-  dealsForCompany: (companyId: string) => Deal[]
   addPipeline: (name: string, stages: { name: string; outcome: StageOutcome }[]) => Promise<void>
   renamePipelineById: (id: string, name: string) => Promise<void>
   removePipeline: (id: string) => Promise<void>
@@ -130,12 +119,6 @@ export type SearchResult = {
   to: string
 }
 
-/** Conserva el orden de la lista original. */
-function byIds<T extends { id: string }>(records: T[], ids: string[]) {
-  const wanted = new Set(ids)
-  return records.filter((record) => wanted.has(record.id))
-}
-
 const CrmContext = createContext<CrmState | null>(null)
 
 export function CrmProvider({ children }: { children: ReactNode }) {
@@ -150,8 +133,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [companies, setCompanies] = useState<Company[]>([])
   const [companyLoading, setCompanyLoading] = useState(true)
   const [companyError, setCompanyError] = useState('')
-  const [links, setLinks] = useState<Link[]>([])
-  const [attachments, setAttachments] = useState<Attachment[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
   const [dealLoading, setDealLoading] = useState(true)
   const [dealError, setDealError] = useState('')
@@ -195,9 +176,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       }).catch(() => {
         if (!cancelled) setDealError('No se pudieron cargar los negocios. Revisa la conexión con Supabase.')
       }).finally(() => { if (!cancelled) setDealLoading(false) })
-      void loadLinks(organization.id).then((loaded) => { if (!cancelled) setLinks(loaded) }).catch(() => undefined)
-      void loadAttachments(organization.id).then((loaded) => { if (!cancelled) setAttachments(loaded) }).catch(() => undefined)
-      void loadActivities(organization.id).then((loaded) => { if (!cancelled) setActivities(loaded) }).catch(() => undefined)
       void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     }).catch(() => {
       if (!cancelled) {
@@ -214,62 +192,52 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     else setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, lastActivityAt: value } : d)))
   }, [])
 
-  // La base registra actividades al asociar y adjuntar: se recargan para verlas al instante.
-  const reloadActivities = useCallback(async () => {
-    if (!organization) return
-    setActivities(await loadActivities(organization.id))
-  }, [organization])
+  // Cronología, asociaciones y adjuntos se cargan por registro (ver hooks/useRecordData).
+  // Cada cambio sube la versión de los registros afectados para que recarguen solo ellos.
+  const [revisions, setRevisions] = useState<Record<string, number>>({})
+  const bump = useCallback((...records: [AssociableType, string][]) => {
+    setRevisions((prev) => {
+      const next = { ...prev }
+      for (const [type, id] of records) next[`${type}:${id}`] = (next[`${type}:${id}`] ?? 0) + 1
+      return next
+    })
+  }, [])
+  const revisionOf = useCallback((type: AssociableType, id: string) => revisions[`${type}:${id}`] ?? 0, [revisions])
 
-  // Vínculos en ambos sentidos: A↔B se lee igual desde A o desde B.
-  const relatedTo = useCallback((type: AssociableType, id: string, targetType: AssociableType) => {
-    const ids: string[] = []
-    for (const link of links) {
-      if (link.aType === type && link.aId === id && link.bType === targetType) ids.push(link.bId)
-      else if (link.bType === type && link.bId === id && link.aType === targetType) ids.push(link.aId)
-    }
-    return ids
-  }, [links])
+  // Lee la fecha que calculó la base tras crear o archivar algo del registro.
+  const syncLastActivity = useCallback(async (type: AssociableType, id: string) => {
+    touchLastActivity(type, id, await loadLastActivity(type, id))
+  }, [touchLastActivity])
 
   const associate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
     if (!organization) throw new Error('No hay empresa activa')
     if (type === targetType && id === targetId) throw new Error('Un registro no se asocia consigo mismo')
-    if (relatedTo(type, id, targetType).includes(targetId)) return
     await createLink(organization.id, currentUserId, type, id, targetType, targetId)
-    setLinks((prev) => [...prev, { aType: type, aId: id, bType: targetType, bId: targetId }])
     const now = new Date().toISOString()
     touchLastActivity(type, id, now)
     touchLastActivity(targetType, targetId, now)
-    await reloadActivities().catch(() => undefined)
-  }, [organization, currentUserId, relatedTo, reloadActivities, touchLastActivity])
+    bump([type, id], [targetType, targetId])
+  }, [organization, currentUserId, touchLastActivity, bump])
 
   const dissociate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
     await archiveLink(currentUserId, type, id, targetType, targetId)
-    const matches = (link: Link) =>
-      (link.aType === type && link.aId === id && link.bType === targetType && link.bId === targetId) ||
-      (link.bType === type && link.bId === id && link.aType === targetType && link.aId === targetId)
-    setLinks((prev) => prev.filter((link) => !matches(link)))
-  }, [currentUserId])
-
-  const attachmentsFor = useCallback((type: AssociableType, id: string) =>
-    attachments.filter((a) => a.objectType === type && a.objectId === id), [attachments])
-
-  const attachmentsForActivity = useCallback((activityId: string) =>
-    attachments.filter((a) => a.activityId === activityId), [attachments])
+    bump([type, id], [targetType, targetId])
+  }, [currentUserId, bump])
 
   const addAttachment = useCallback(async (type: AssociableType, id: string, file: File) => {
     if (!organization) throw new Error('No hay empresa activa')
     const created = await uploadAttachment(organization.id, currentUserId, type, id, file)
-    setAttachments((prev) => [created, ...prev])
     touchLastActivity(type, id, created.createdAt)
-    await reloadActivities().catch(() => undefined)
+    bump([type, id])
     return created
-  }, [organization, currentUserId, reloadActivities, touchLastActivity])
+  }, [organization, currentUserId, touchLastActivity, bump])
 
-  const removeAttachment = useCallback(async (attachmentId: string) => {
-    await archiveAttachment(attachmentId, currentUserId)
-    setAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
-  }, [currentUserId])
+  const removeAttachment = useCallback(async (attachment: Attachment) => {
+    await archiveAttachment(attachment.id, currentUserId)
+    bump([attachment.objectType, attachment.objectId])
+  }, [currentUserId, bump])
 
+  // Solo para pantallas de prototipo (cotizaciones): no se guarda en la base.
   const addActivity = useCallback((a: Omit<Activity, 'id' | 'createdAt'>) => {
     setActivities((prev) => [
       { ...a, id: `a${Date.now()}`, createdAt: new Date().toISOString() },
@@ -277,36 +245,28 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     ])
   }, [])
 
-
   const addNote = useCallback(async (target: ActivityTarget, bodyHtml: string, files: File[] = []) => {
     if (!organization) throw new Error('No hay empresa activa')
     const note = await createNote(organization.id, currentUserId, target, bodyHtml)
-    setActivities((prev) => [note, ...prev])
     // Los adjuntos de la nota quedan también en el registro (misma fila, con su nota de origen).
     const failed: string[] = []
     for (const file of files) {
       try {
-        const created = await uploadAttachment(organization.id, currentUserId, target.objectType, target.id, file, note.id)
-        setAttachments((prev) => [created, ...prev])
+        await uploadAttachment(organization.id, currentUserId, target.objectType, target.id, file, note.id)
       } catch { failed.push(file.name) }
     }
-    // Refleja lo que la base ya calculó: la nota es ahora la actividad más reciente.
     touchLastActivity(target.objectType, target.id, note.createdAt)
+    bump([target.objectType, target.id])
     return { failed }
-  }, [organization, currentUserId, touchLastActivity])
+  }, [organization, currentUserId, touchLastActivity, bump])
 
-  const deleteActivity = useCallback(async (activityId: string) => {
-    const removed = activities.find((a) => a.id === activityId)
-    await archiveActivity(activityId, currentUserId)
-    setActivities((prev) => prev.filter((a) => a.id !== activityId))
-    if (removed && (removed.objectType === 'contact' || removed.objectType === 'company' || removed.objectType === 'deal')) {
-      // Recalcula igual que la base: la más reciente de las que quedan.
-      const latest = activities
-        .filter((a) => a.id !== activityId && a.objectType === removed.objectType && a.objectId === removed.objectId)
-        .reduce<string | undefined>((max, a) => (!max || a.createdAt > max ? a.createdAt : max), undefined)
-      touchLastActivity(removed.objectType, removed.objectId, latest)
+  const deleteActivity = useCallback(async (activity: Activity) => {
+    await archiveActivity(activity.id, currentUserId)
+    if (activity.objectType === 'contact' || activity.objectType === 'company' || activity.objectType === 'deal') {
+      bump([activity.objectType, activity.objectId])
+      await syncLastActivity(activity.objectType, activity.objectId).catch(() => undefined)
     }
-  }, [currentUserId, activities, touchLastActivity])
+  }, [currentUserId, bump, syncLastActivity])
 
   const addComment = useCallback(
     (activityId: string, body: string) => {
@@ -367,14 +327,10 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const refreshCompanies = useCallback(async () => {
     if (!organization) return
     const fieldKeys = new Map(customFields.map((field) => [field.id, field.key]))
-    const [{ companies: loadedCompanies, values }, loadedLinks] = await Promise.all([
-      loadCompanies(organization.id, fieldKeys), loadLinks(organization.id),
-    ])
+    const { companies: loadedCompanies, values } = await loadCompanies(organization.id, fieldKeys)
     setCompanies(loadedCompanies)
     setCustomValues((prev) => ({ ...prev, ...values }))
-    setLinks(loadedLinks)
-    await reloadActivities().catch(() => undefined)
-  }, [organization, customFields, reloadActivities])
+  }, [organization, customFields])
 
   const addContact = useCallback(async (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => {
     if (!organization) throw new Error('No hay empresa activa')
@@ -507,11 +463,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     stages.filter((stage) => stage.pipelineId === pipelineId).sort((a, b) => a.position - b.position), [stages])
   const stageById = useCallback((stageId: string) => stages.find((stage) => stage.id === stageId), [stages])
   const pipelineById = useCallback((pipelineId: string) => pipelines.find((pipeline) => pipeline.id === pipelineId), [pipelines])
-  const contactsForDeal = useCallback((dealId: string) => byIds(contacts, relatedTo('deal', dealId, 'contact')), [contacts, relatedTo])
-  const companiesForDeal = useCallback((dealId: string) => byIds(companies, relatedTo('deal', dealId, 'company')), [companies, relatedTo])
-  const dealsForContact = useCallback((contactId: string) => byIds(deals, relatedTo('contact', contactId, 'deal')), [deals, relatedTo])
-  const dealsForCompany = useCallback((companyId: string) => byIds(deals, relatedTo('company', companyId, 'deal')), [deals, relatedTo])
-
   // ─── Configuración de pipelines ───
   const addPipeline = useCallback(async (name: string, initialStages: { name: string; outcome: StageOutcome }[]) => {
     if (!organization) throw new Error('No hay empresa activa')
@@ -709,10 +660,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [customValues],
   )
 
-  const companiesForContact = useCallback((contactId: string) => byIds(companies, relatedTo('contact', contactId, 'company')), [companies, relatedTo])
-  const contactsForCompany = useCallback((companyId: string) => byIds(contacts, relatedTo('company', companyId, 'contact')), [contacts, relatedTo])
-  const contactsForContact = useCallback((contactId: string) => byIds(contacts, relatedTo('contact', contactId, 'contact')), [contacts, relatedTo])
-
   const userById = useCallback((id: string) => users.find((u) => u.id === id), [users])
 
   const objectLabel = useCallback(
@@ -736,18 +683,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       companies,
       companyLoading,
       companyError,
-      links,
-      attachments,
-      attachmentsFor,
-      attachmentsForActivity,
+      revisionOf,
       addAttachment,
       removeAttachment,
-      relatedTo,
       associate,
       dissociate,
-      contactsForContact,
-      companiesForContact,
-      contactsForCompany,
       deals,
       activities,
       comments,
@@ -787,10 +727,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       stagesFor,
       stageById,
       pipelineById,
-      contactsForDeal,
-      companiesForDeal,
-      dealsForContact,
-      dealsForCompany,
       addPipeline,
       renamePipelineById,
       removePipeline,
@@ -813,12 +749,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       userById,
     }),
     [
-      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, links, attachments, attachmentsFor, attachmentsForActivity, addAttachment, removeAttachment, relatedTo, associate, dissociate, contactsForContact, companiesForContact, contactsForCompany, deals, activities, tasks, customFields, customValues,
+      users, contacts, contactLoading, contactError, companies, companyLoading, companyError, revisionOf, addAttachment, removeAttachment, associate, dissociate, deals, activities, tasks, customFields, customValues,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
       rolePermissions, currentUser, logout, addActivity, addNote, deleteActivity, addTask,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, dealLoading, dealError, pipelines, stages,
-      stagesFor, stageById, pipelineById, contactsForDeal, companiesForDeal, dealsForContact, dealsForCompany,
+      stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage, search,
       updateTask, moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
       deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,

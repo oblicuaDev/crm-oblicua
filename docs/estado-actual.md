@@ -42,8 +42,15 @@ propia lógica de negocio. Por eso:
   cliente consulta con la clave pública y **la RLS es la autorización efectiva**.
 - `AuthContext`: sesión, perfil y empresa usuaria. `AccountGate` exige sesión,
   perfil activo y cuenta activa para las rutas privadas.
-- `CrmContext`: carga y muta contactos, empresas, negocios, pipelines, campos
-  personalizados, actividades y asociaciones. Las mutaciones de propietario y
+- `CrmContext`: carga las listas de contactos, empresas y negocios, pipelines y
+  campos personalizados, y expone las mutaciones.
+- **Carga por registro (`hooks/useRecordData.ts`):** la cronología, las
+  asociaciones y los adjuntos **no** se cargan para toda la cuenta; se consultan
+  al abrir una ficha, filtrados por ese registro. La cronología trae 20
+  actividades y «Ver más» pide las 20 siguientes. El tablero de negocios trae
+  las asociaciones de sus negocios visibles en una sola consulta. Cada mutación
+  sube la versión del registro afectado (`revisionOf`) y solo ese registro se
+  recarga. Las mutaciones de propietario y
   de negocios son **optimistas** (se revierten si la base rechaza el cambio).
 - `ToastContext`: notificaciones flotantes (`success`, `error`, `warning`).
 - Variables de entorno: solo `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en
@@ -197,8 +204,10 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 - Archivar/restaurar contactos, empresas y negocios desde la interfaz.
 - Tareas, cotizaciones, productos y comentarios persistentes.
 - Invitar usuarios a una cuenta existente; permisos por rol reales.
-- Paginación y filtros del lado del servidor (hoy se cargan todos los registros
-  de la cuenta y se filtran en el navegador).
+- Paginación y filtros del lado del servidor para las **listas** de contactos,
+  empresas y negocios (hoy se cargan todos y se filtran en el navegador).
+- Buscador de la cronología del lado del servidor (hoy busca en las actividades
+  ya cargadas).
 
 ---
 

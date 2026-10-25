@@ -70,11 +70,25 @@ export function formatBytes(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.0', '')} MB`
 }
 
-export async function loadAttachments(organizationId: string) {
+/** Adjuntos activos de un registro (incluye los que vienen de sus notas). */
+export async function loadRecordAttachments(objectType: AssociableType, objectId: string) {
   const { data, error } = await supabase.from('attachments').select(COLUMNS)
-    .eq('organization_id', organizationId).is('deleted_at', null).order('created_at', { ascending: false })
+    .eq(`${objectType}_id`, objectId).is('deleted_at', null).order('created_at', { ascending: false })
   if (error) throw error
   return (data as AttachmentRow[]).map(fromRow)
+}
+
+/** Adjuntos de unas notas o con ciertos ids (para pintar una página de la cronología). */
+export async function loadAttachmentsFor(activityIds: string[], attachmentIds: string[]) {
+  if (!activityIds.length && !attachmentIds.length) return []
+  const filters = [
+    activityIds.length ? `activity_id.in.(${activityIds.join(',')})` : '',
+    attachmentIds.length ? `id.in.(${attachmentIds.join(',')})` : '',
+  ].filter(Boolean).join(',')
+  // Incluye archivados para mostrar «ya no disponible» en lugar de nada.
+  const { data, error } = await supabase.from('attachments').select(`${COLUMNS},deleted_at`).or(filters)
+  if (error) throw error
+  return (data as (AttachmentRow & { deleted_at: string | null })[]).filter((row) => !row.deleted_at).map(fromRow)
 }
 
 /** Sube el archivo al bucket privado y registra la fila que lo asocia al registro. */

@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../../lib/richText'
-import { Card, ConfirmDialog, Input, formatDateTime } from '../ui'
+import { Button, Card, ConfirmDialog, Input, Tooltip, formatDateTime } from '../ui'
+import { TIMELINE_PAGE_SIZE, useRecordTimeline } from '../../hooks/useRecordData'
 import type { Activity } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
+import { ENABLED_ACTIONS, RECORD_ACTIONS } from './actions'
 import type { Attachment } from '../../lib/attachments'
 
 /**
@@ -15,9 +17,10 @@ import type { Attachment } from '../../lib/attachments'
 
 export type Related = { id: string; title: string; subtitle?: string; to?: string }
 
-export function AssociationCard({ title, items, onAdd, onRemove }: {
+export function AssociationCard({ title, items, onAdd, onRemove, loading = false }: {
   title: string
   items: Related[]
+  loading?: boolean
   /** Sin acción, «Agregar» se muestra deshabilitado (próximamente). */
   onAdd?: () => void
   /** Quita la asociación (no elimina el registro). */
@@ -50,7 +53,8 @@ export function AssociationCard({ title, items, onAdd, onRemove }: {
       </button>
     </summary>
     <div className="px-3 pb-3 space-y-2">
-      {items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin registros asociados.</p>}
+      {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
+      {!loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin registros asociados.</p>}
       {items.map((item) => <div key={item.id} className="group/item relative rounded-md border border-border-light p-2.5 pr-8 hover:bg-canvas">
         {item.to ? <Link to={item.to} className="text-sm font-medium text-teal-500">{item.title}</Link> : <span className="text-sm font-medium text-navy-700">{item.title}</span>}
         {item.subtitle && <p className="text-xs text-navy-500 mt-0.5">{item.subtitle}</p>}
@@ -65,15 +69,7 @@ export function AssociationCard({ title, items, onAdd, onRemove }: {
 }
 
 // Las cinco primeras van en la fila; el resto se despliega desde «Más».
-const actions = [
-  { icon: '✎', label: 'Nota', title: 'Crear nota' },
-  { icon: '☑', label: 'Tarea', title: 'Asignar tarea' },
-  { icon: '💬', label: 'WhatsApp', title: 'Registrar mensaje de WhatsApp' },
-  { icon: '✉', label: 'Correo', title: 'Registrar correo' },
-  { icon: '➤', label: 'Enviar', title: 'Enviar correo' },
-  { icon: '📞', label: 'Llamada', title: 'Registrar llamada' },
-  { icon: '📅', label: 'Reunión', title: 'Registrar reunión' },
-]
+const actions = RECORD_ACTIONS
 const VISIBLE_ACTIONS = 5
 
 export function RecordActions({ onNote }: { onNote: () => void }) {
@@ -83,16 +79,16 @@ export function RecordActions({ onNote }: { onNote: () => void }) {
   return <div className="flex items-start gap-0.5 -mx-2">
     {visible.map((action) => {
       // Por ahora solo «Nota» está habilitada; las demás llegan en próximas etapas.
-      const enabled = action.title === 'Crear nota'
+      const enabled = ENABLED_ACTIONS.has(action.key)
       return <div key={action.title} className="flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
-      <button type="button" disabled={!enabled} onClick={enabled ? onNote : undefined} aria-label={action.title} title={enabled ? action.title : `${action.title} · próximamente`}
-        className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-white text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button>
+      <Tooltip label={enabled ? action.title : `${action.title} · próximamente`}><button type="button" disabled={!enabled} onClick={enabled ? onNote : undefined} aria-label={action.title}
+        className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-white text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button></Tooltip>
       <span className="text-[9px] leading-tight tracking-tight text-navy-500 w-full whitespace-nowrap">{action.label}</span>
     </div>
     })}
     {extra.length > 0 && <div className="relative flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
-      <button type="button" onClick={() => setMore((v) => !v)} aria-label="Más acciones" aria-haspopup="menu" aria-expanded={more}
-        className="w-8 h-8 rounded-full border border-border-light bg-white text-navy-700 text-sm hover:bg-canvas">⋯</button>
+      <Tooltip label="Más acciones"><button type="button" onClick={() => setMore((v) => !v)} aria-label="Más acciones" aria-haspopup="menu" aria-expanded={more}
+        className="w-8 h-8 rounded-full border border-border-light bg-white text-navy-700 text-sm hover:bg-canvas">⋯</button></Tooltip>
       <span className="text-[10px] leading-tight text-navy-500">Más</span>
       {more && <>
         <div className="fixed inset-0 z-10" onClick={() => setMore(false)} />
@@ -119,7 +115,7 @@ function ActivityActions({ activity }: { activity: Activity }) {
   async function remove() {
     setBusy(true)
     try {
-      await deleteActivity(activity.id)
+      await deleteActivity(activity)
       toast.success(`${activityLabels[activity.type]} eliminada`)
       setConfirming(false)
     } catch {
@@ -157,8 +153,8 @@ const isSystemActivity = (activity: Activity) => activity.type === 'association'
 const relatedLabels = { contact: 'el contacto', company: 'la empresa', deal: 'el negocio' } as const
 
 /** Nombre y enlace del registro o adjunto de una actividad de sistema. */
-function useRelatedRecord() {
-  const { contacts, companies, deals, attachments } = useCrm()
+function useRelatedRecord(attachments: Attachment[]) {
+  const { contacts, companies, deals } = useCrm()
   // Desde el «otro lado» de una asociación, el registro a mostrar es el destino de la actividad.
   return (activity: Activity, viewer?: { objectType: string; objectId: string }): { name: string; to?: string; attachment?: Attachment; type?: string } | null => {
     const fromOtherSide = viewer && activity.type === 'association' && activity.relatedType === viewer.objectType && activity.relatedId === viewer.objectId
@@ -174,8 +170,8 @@ function useRelatedRecord() {
   }
 }
 
-function SystemActivityBody({ activity, viewer }: { activity: Activity; viewer: { objectType: string; objectId: string } }) {
-  const related = useRelatedRecord()(activity, viewer)
+function SystemActivityBody({ activity, viewer, attachments }: { activity: Activity; viewer: { objectType: string; objectId: string }; attachments: Attachment[] }) {
+  const related = useRelatedRecord(attachments)(activity, viewer)
   if (activity.type === 'attachment') {
     return <div className="text-sm text-navy-700 flex flex-wrap items-center gap-2">Adjuntó {related?.attachment
       ? <AttachmentChip attachment={related.attachment} />
@@ -193,13 +189,12 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   objectId: string
   description: string
 }) {
-  const { userById, activities, attachmentsForActivity } = useCrm()
-  const relatedOf = useRelatedRecord()
+  const { userById } = useCrm()
+  // Carga por registro, de a 20; incluye las asociaciones donde el registro es el «otro lado».
+  const { items: all, attachments, hasMore, loading, loadingMore, error, loadMore } = useRecordTimeline(objectType, objectId)
+  const relatedOf = useRelatedRecord(attachments)
+  const noteAttachments = (activityId: string) => attachments.filter((a) => a.activityId === activityId)
   const [query, setQuery] = useState('')
-  // Una asociación es una sola actividad: se ve desde su destino y desde el registro relacionado.
-  const all = activities.filter((activity) => (activity.objectType === objectType && activity.objectId === objectId)
-    || (activity.type === 'association' && activity.relatedType === objectType && activity.relatedId === objectId))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const q = normalizeText(query.trim())
   // Busca en el texto visible, el asunto, el tipo y el autor de cada actividad.
   const entries = q ? all.filter((activity) => normalizeText([
@@ -214,8 +209,10 @@ export function ActivityTimeline({ objectType, objectId, description }: {
       <p className="text-xs text-navy-500 mt-1">{description}</p></div>
     {all.length > 0 && <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
       placeholder="Buscar actividades" aria-label="Buscar actividades" className="mb-3" />}
-    {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Ninguna actividad coincide con «{query}».</p>}
-    {all.length === 0 ? <div className="py-16 text-center"><div className="text-3xl text-navy-300 mb-3">◷</div><p className="text-sm text-navy-500">Todavía no hay notas ni actividades.</p></div>
+    {error && <p role="alert" className="mb-3 text-sm text-orange-600">{error}</p>}
+    {loading && all.length === 0 && <p className="py-16 text-center text-sm text-navy-500">Cargando cronología…</p>}
+    {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Ninguna actividad de las cargadas coincide con «{query}».{hasMore && ' Carga más para buscar en actividades anteriores.'}</p>}
+    {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><div className="text-3xl text-navy-300 mb-3">◷</div><p className="text-sm text-navy-500">Todavía no hay notas ni actividades.</p></div>
       : entries.length > 0 && <ol className="space-y-3">{entries.map((entry) => <li key={entry.id}>
         <details open className="group rounded-lg border border-border-light">
           <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
@@ -225,18 +222,21 @@ export function ActivityTimeline({ objectType, objectId, description }: {
           </summary>
           <div className="px-4 pb-4">
             {!isSystemActivity(entry) && <ActivityActions activity={entry} />}
-            {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} /> : <>
+            {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} attachments={attachments} /> : <>
             {entry.subject && <p className="text-sm font-medium text-navy-700 mb-1">{entry.subject}</p>}
             {entry.html
               ? <div className="text-sm text-navy-700 [&_a]:text-teal-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />
               : <p className="text-sm text-navy-700 whitespace-pre-wrap">{entry.body}</p>}
             </>}
-            {attachmentsForActivity(entry.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
-              {attachmentsForActivity(entry.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
+            {noteAttachments(entry.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
+              {noteAttachments(entry.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
             </div>}
           </div>
         </details>
       </li>)}</ol>}
+    {hasMore && <div className="mt-4 text-center">
+      <Button onClick={() => { void loadMore() }} disabled={loadingMore}>{loadingMore ? 'Cargando…' : `Ver más (${TIMELINE_PAGE_SIZE} anteriores)`}</Button>
+    </div>}
   </section>
 }
 

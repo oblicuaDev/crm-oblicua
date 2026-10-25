@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import type { AssociableType } from '../lib/associationRepository'
+import { useRecordLinks } from '../hooks/useRecordData'
 import { companyInitials } from '../lib/initials'
 import NewCompanyDrawer from './NewCompanyDrawer'
 import NewContactDrawer from './NewContactDrawer'
@@ -29,7 +30,8 @@ export default function AssociationDrawer({ open, onClose, sourceType, sourceId,
   sourceId: string
   targetType: AssociableType
 }) {
-  const { contacts, companies, deals, stageById, relatedTo, associate } = useCrm()
+  const { contacts, companies, deals, stageById, associate } = useCrm()
+  const { idsOf } = useRecordLinks(sourceType, sourceId)
   const toast = useToast()
   const [tab, setTab] = useState<'existing' | 'new'>('existing')
   const [query, setQuery] = useState('')
@@ -38,7 +40,7 @@ export default function AssociationDrawer({ open, onClose, sourceType, sourceId,
   const label = labels[targetType]
 
   const options = useMemo<Option[]>(() => {
-    const already = new Set(relatedTo(sourceType, sourceId, targetType))
+    const already = new Set(idsOf(targetType))
     // Ni los ya asociados ni el propio registro.
     const skip = (id: string) => already.has(id) || (sourceType === targetType && id === sourceId)
     if (targetType === 'contact') return contacts.filter((c) => !skip(c.id)).map((c) => ({
@@ -50,7 +52,7 @@ export default function AssociationDrawer({ open, onClose, sourceType, sourceId,
     return deals.filter((d) => !skip(d.id)).map((d) => ({
       id: d.id, title: d.name, subtitle: `${cop.format(d.amount)} · ${stageById(d.stageId)?.name ?? ''}`, initials: companyInitials(d.name),
     }))
-  }, [contacts, companies, deals, stageById, relatedTo, sourceType, sourceId, targetType])
+  }, [contacts, companies, deals, stageById, idsOf, sourceType, sourceId, targetType])
 
   const results = useMemo(() => {
     const q = normalize(query.trim())
