@@ -1,8 +1,10 @@
 import { supabase } from './supabase'
 
 export type AssociableType = 'contact' | 'company' | 'deal'
+/** Objetos que se pueden vincular: los registros y las tareas (que no son registros de lista). */
+export type LinkableType = AssociableType | 'task'
 
-type PairTable = { table: string; columns: [string, string]; types: [AssociableType, AssociableType]; symmetric?: boolean }
+type PairTable = { table: string; columns: [string, string]; types: [LinkableType, LinkableType]; symmetric?: boolean }
 
 /** Tabla de la base para cada par de objetos asociables. */
 const PAIRS: PairTable[] = [
@@ -10,15 +12,18 @@ const PAIRS: PairTable[] = [
   { table: 'deal_contacts', columns: ['deal_id', 'contact_id'], types: ['deal', 'contact'] },
   { table: 'deal_companies', columns: ['deal_id', 'company_id'], types: ['deal', 'company'] },
   { table: 'contact_contacts', columns: ['contact_a_id', 'contact_b_id'], types: ['contact', 'contact'], symmetric: true },
+  { table: 'task_contacts', columns: ['task_id', 'contact_id'], types: ['task', 'contact'] },
+  { table: 'task_companies', columns: ['task_id', 'company_id'], types: ['task', 'company'] },
+  { table: 'task_deals', columns: ['task_id', 'deal_id'], types: ['task', 'deal'] },
 ]
 
 /** ¿Existe asociación posible entre estos dos tipos? */
-export function canAssociate(a: AssociableType, b: AssociableType) {
+export function canAssociate(a: LinkableType, b: LinkableType) {
   return PAIRS.some((pair) => (pair.types[0] === a && pair.types[1] === b) || (pair.types[0] === b && pair.types[1] === a))
 }
 
 /** Ubica la tabla y ordena los ids según sus columnas. */
-function resolve(aType: AssociableType, aId: string, bType: AssociableType, bId: string) {
+function resolve(aType: LinkableType, aId: string, bType: LinkableType, bId: string) {
   const pair = PAIRS.find((p) => (p.types[0] === aType && p.types[1] === bType) || (p.types[0] === bType && p.types[1] === aType))
   if (!pair) throw new Error('Estos registros no se pueden asociar')
   let first = pair.types[0] === aType ? aId : bId
@@ -29,8 +34,8 @@ function resolve(aType: AssociableType, aId: string, bType: AssociableType, bId:
 }
 
 /** Registros asociados a un registro: una consulta por cada tabla de asociación en la que participa. */
-export async function loadRecordLinks(type: AssociableType, id: string): Promise<{ type: AssociableType; id: string }[]> {
-  const queries: Promise<{ type: AssociableType; id: string }[]>[] = []
+export async function loadRecordLinks(type: LinkableType, id: string): Promise<{ type: LinkableType; id: string }[]> {
+  const queries: Promise<{ type: LinkableType; id: string }[]>[] = []
   for (const pair of PAIRS) {
     pair.types.forEach((side, index) => {
       if (side !== type) return
@@ -61,14 +66,14 @@ export async function loadDealsLinks(dealIds: string[]) {
   }
 }
 
-export async function createLink(organizationId: string, userId: string, aType: AssociableType, aId: string, bType: AssociableType, bId: string) {
+export async function createLink(organizationId: string, userId: string, aType: LinkableType, aId: string, bType: LinkableType, bId: string) {
   const { pair, values } = resolve(aType, aId, bType, bId)
   const { error } = await supabase.from(pair.table).insert({ organization_id: organizationId, created_by: userId, ...values })
   // Ya asociados: no es un error para el usuario.
   if (error && error.code !== '23505') throw error
 }
 
-export async function archiveLink(userId: string, aType: AssociableType, aId: string, bType: AssociableType, bId: string) {
+export async function archiveLink(userId: string, aType: LinkableType, aId: string, bType: LinkableType, bId: string) {
   const { pair, values } = resolve(aType, aId, bType, bId)
   let query = supabase.from(pair.table).update({ deleted_at: new Date().toISOString(), deleted_by: userId }, { count: 'exact' }).is('deleted_at', null)
   for (const [column, value] of Object.entries(values)) query = query.eq(column, value)

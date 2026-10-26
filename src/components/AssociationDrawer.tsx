@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
-import type { AssociableType } from '../lib/associationRepository'
+import type { AssociableType, LinkableType } from '../lib/associationRepository'
 import { useRecordLinks, useRecordSearch } from '../hooks/useRecordData'
 import { companyInitials } from '../lib/initials'
 import NewCompanyDrawer from './NewCompanyDrawer'
@@ -25,7 +25,7 @@ type Option = { id: string; title: string; subtitle: string; initials: string }
 export default function AssociationDrawer({ open, onClose, sourceType, sourceId, targetType }: {
   open: boolean
   onClose: () => void
-  sourceType: AssociableType
+  sourceType: LinkableType
   sourceId: string
   targetType: AssociableType
 }) {

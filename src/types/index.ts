@@ -218,17 +218,41 @@ export type Comment = {
   createdAt: string
 }
 
-export type TaskStatus = 'Pendiente' | 'En progreso' | 'Completada'
+/** Estados fijos para todas las cuentas: «Por hacer» y «Terminada». */
+export type TaskStatus = 'todo' | 'done'
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = { todo: 'Por hacer', done: 'Terminada' }
+
+/** Tipo de tarea configurable por cuenta; los tipos base traen `systemKey`. */
+export type TaskType = {
+  id: string
+  name: string
+  systemKey?: 'call' | 'email' | 'meeting'
+  position: number
+}
+
+/** Responsable de una tarea: cada uno marca su parte. */
+export type TaskAssignee = {
+  userId: string
+  isCompleted: boolean
+  completedAt?: string
+}
 
 export type Task = {
   id: string
   title: string
-  notes?: string
-  dueDate: string
+  description?: string
+  typeId: string
   status: TaskStatus
-  priority: 'Baja' | 'Media' | 'Alta'
-  assigneeId: string
-  objectType?: ObjectType
-  objectId?: string
+  /** 0–100, lo calcula la base a partir de los responsables. */
+  progress: number
+  dueAt?: string
+  completedAt?: string
+  createdBy: string
   createdAt: string
+  assignees: TaskAssignee[]
+  /** Registros asociados (para mostrarlos en la lista sin otra consulta). */
+  contactIds: string[]
+  companyIds: string[]
+  dealIds: string[]
 }

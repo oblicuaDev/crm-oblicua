@@ -8,7 +8,11 @@ import {
   renamePipeline, updateDeal, updateStage, type DealImportRow, type DealInput,
 } from '../lib/dealRepository'
 import { archiveAttachment, uploadAttachment, type Attachment } from '../lib/attachments'
-import { archiveLink, createLink, type AssociableType } from '../lib/associationRepository'
+import { archiveLink, createLink, type AssociableType, type LinkableType } from '../lib/associationRepository'
+import {
+  TaskSetupError, addAssignees, archiveAssignees, archiveTask, createTask, deriveTaskProgress, loadTaskTypes, loadTasksByIds, setOwnPart, updateTask,
+  type NewTask, type TaskPatch,
+} from '../lib/taskRepository'
 import { createCompany, importCompanies as importCompanyRows, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
 import { importTimeline as importTimelineRows } from '../lib/timelineImport'
@@ -32,8 +36,10 @@ import type {
   QuoteStatus,
   Role,
   Task,
+  TaskType,
   User,
 } from '../types'
+
 
 type CrmState = {
   users: User[]
@@ -51,14 +57,32 @@ type CrmState = {
   /** Versión de las listas de un tipo: cambia al crear, importar o editar registros. */
   listVersion: (type: AssociableType) => number
   /** Versión de un registro: cambia cuando se le agregan o quitan notas, asociaciones o adjuntos. */
-  revisionOf: (type: AssociableType, id: string) => number
+  revisionOf: (type: LinkableType, id: string) => number
   addAttachment: (type: AssociableType, id: string, file: File) => Promise<Attachment>
   removeAttachment: (attachment: Attachment) => Promise<void>
-  associate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
-  dissociate: (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => Promise<void>
+  associate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
+  dissociate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
   activities: Activity[]
   comments: Comment[]
-  tasks: Task[]
+  /* tareas */
+  /** Tipos de tarea de la cuenta (base y personalizados), cargados con la configuración. */
+  taskTypes: TaskType[]
+  taskTypeById: (id: string) => TaskType | undefined
+  /** Tareas ya consultadas (caché por id, como los registros). */
+  taskOf: (id: string) => Task | undefined
+  fetchTasks: (ids: string[]) => Promise<void>
+  /** Pide las que aún no están en la caché; se agrupan en una sola consulta. */
+  requestTasks: (ids: string[]) => void
+  isTaskMissing: (id: string) => boolean
+  /** Cambia al crear, editar o eliminar tareas: las listas se vuelven a consultar. */
+  taskListVersion: number
+  addTask: (task: NewTask) => Promise<string>
+  /** Cambios optimistas: se ven al instante y se revierten si la base los rechaza. */
+  updateTaskFields: (id: string, patch: TaskPatch) => Promise<void>
+  setTaskAssignees: (id: string, userIds: string[]) => Promise<void>
+  /** Marca o desmarca la parte del usuario en sesión. */
+  setMyTaskPart: (id: string, done: boolean) => Promise<void>
+  removeTask: (id: string) => Promise<void>
   customFields: CustomField[]
   products: Product[]
   quotes: Quote[]
@@ -81,7 +105,6 @@ type CrmState = {
   updateComment: (id: string, body: string) => void
   deleteComment: (id: string) => void
   commentsFor: (activityId: string) => Comment[]
-  addTask: (t: Omit<Task, 'id' | 'createdAt'>) => void
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
   setRecordOwner: (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => Promise<void>
   importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
@@ -105,7 +128,6 @@ type CrmState = {
   editStage: (id: string, patch: Partial<Pick<PipelineStage, 'name' | 'outcome'>>) => Promise<void>
   moveStage: (id: string, direction: -1 | 1) => Promise<void>
   removeStage: (id: string) => Promise<void>
-  updateTask: (id: string, patch: Partial<Task>) => void
   moveDeal: (dealId: string, stageId: string) => Promise<void>
   updateUser: (id: string, patch: Partial<User>) => void
   setRolePermission: (role: Role, key: keyof PermissionSet, value: never) => void
@@ -140,9 +162,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [configError, setConfigError] = useState('')
   const [pipelines, setPipelines] = useState<Pipeline[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
+  const [taskTypes, setTaskTypes] = useState<TaskType[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
   const [comments, setComments] = useState<Comment[]>([])
-  const [tasks, setTasks] = useState<Task[]>([])
   const [products] = useState<Product[]>([])
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [customFields, setCustomFields] = useState<CustomField[]>([])
@@ -154,11 +176,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!organization) return
     let cancelled = false
-    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id)]).then(([fields, module]) => {
+    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id), loadTaskTypes(organization.id)]).then(([fields, module, types]) => {
       if (cancelled) return
       setCustomFields(fields)
       setPipelines(module.pipelines)
       setStages(module.stages)
+      setTaskTypes(types)
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')
@@ -253,34 +276,192 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   // Cronología, asociaciones y adjuntos se cargan por registro (ver hooks/useRecordData).
   // Cada cambio sube la versión de los registros afectados para que recarguen solo ellos.
   const [revisions, setRevisions] = useState<Record<string, number>>({})
-  const bump = useCallback((...records: [AssociableType, string][]) => {
+  const bump = useCallback((...records: [LinkableType, string][]) => {
     setRevisions((prev) => {
       const next = { ...prev }
       for (const [type, id] of records) next[`${type}:${id}`] = (next[`${type}:${id}`] ?? 0) + 1
       return next
     })
   }, [])
-  const revisionOf = useCallback((type: AssociableType, id: string) => revisions[`${type}:${id}`] ?? 0, [revisions])
+  const revisionOf = useCallback((type: LinkableType, id: string) => revisions[`${type}:${id}`] ?? 0, [revisions])
+
+  // ─── Tareas: caché por id y versión de las listas ───
+  const [taskCache, setTaskCache] = useState<Record<string, Task>>({})
+  // Copia síncrona: las mutaciones encadenadas (crear y luego asignar) leen el último valor.
+  const taskCacheRef = useRef<Record<string, Task>>({})
+  const [missingTasks, setMissingTasks] = useState<Set<string>>(new Set())
+  const [taskListVersion, setTaskListVersion] = useState(0)
+  const bumpTasks = useCallback(() => setTaskListVersion((v) => v + 1), [])
+
+  const writeTasks = useCallback((update: (previous: Record<string, Task>) => Record<string, Task>) => {
+    taskCacheRef.current = update(taskCacheRef.current)
+    setTaskCache(taskCacheRef.current)
+  }, [])
+
+  const fetchTasks = useCallback(async (ids: string[]) => {
+    const unique = [...new Set(ids)]
+    if (!unique.length) return
+    const loaded = await loadTasksByIds(unique)
+    writeTasks((previous) => {
+      const next = { ...previous }
+      for (const task of loaded) next[task.id] = task
+      return next
+    })
+    const found = new Set(loaded.map((task) => task.id))
+    setMissingTasks((previous) => {
+      const next = new Set(previous)
+      for (const id of unique) {
+        if (found.has(id)) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  }, [writeTasks])
+
+  const pendingTasks = useRef<Set<string>>(new Set())
+  const requestedTasks = useRef<Set<string>>(new Set())
+  const taskTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const requestTasks = useCallback((ids: string[]) => {
+    let added = false
+    for (const id of ids) {
+      if (!id || taskCacheRef.current[id] || requestedTasks.current.has(id)) continue
+      requestedTasks.current.add(id)
+      pendingTasks.current.add(id)
+      added = true
+    }
+    if (!added || taskTimer.current) return
+    taskTimer.current = setTimeout(() => {
+      taskTimer.current = null
+      const batch = [...pendingTasks.current]
+      pendingTasks.current.clear()
+      void fetchTasks(batch).catch(() => {
+        // Se podrán volver a pedir.
+        for (const id of batch) requestedTasks.current.delete(id)
+      })
+    }, 0)
+  }, [fetchTasks])
+
+  const taskOf = useCallback((id: string) => (missingTasks.has(id) ? undefined : taskCache[id]), [taskCache, missingTasks])
+  const isTaskMissing = useCallback((id: string) => missingTasks.has(id), [missingTasks])
+  const taskTypeById = useCallback((id: string) => taskTypes.find((type) => type.id === id), [taskTypes])
+
+  // Cambio optimista: se muestra al instante y después se lee lo que calculó la base
+  // (progreso, estado y fechas). Si falla, se revierte y se vuelve a leer la tarea.
+  const optimisticTask = useCallback(async (id: string, change: (task: Task) => Task, save: () => Promise<void>) => {
+    const previous = taskCacheRef.current[id]
+    if (!previous) throw new Error('Tarea no disponible')
+    writeTasks((current) => ({ ...current, [id]: change(current[id] ?? previous) }))
+    try {
+      await save()
+    } catch (cause) {
+      writeTasks((current) => ({ ...current, [id]: previous }))
+      void fetchTasks([id]).catch(() => undefined)
+      throw cause
+    }
+    bumpTasks()
+    await fetchTasks([id]).catch(() => undefined)
+  }, [writeTasks, fetchTasks, bumpTasks])
+
+  const addTask = useCallback(async ({ assigneeIds, links, ...input }: NewTask) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const id = await createTask(organization.id, currentUserId, input)
+    try {
+      await addAssignees(organization.id, currentUserId, id, [...new Set(assigneeIds)])
+      for (const link of links) await createLink(organization.id, currentUserId, 'task', id, link.type, link.id)
+    } catch (cause) {
+      throw new TaskSetupError(id, cause)
+    } finally {
+      await fetchTasks([id]).catch(() => undefined)
+      bumpTasks()
+      bump(...links.map((link): [LinkableType, string] => [link.type, link.id]))
+    }
+    return id
+  }, [organization, currentUserId, fetchTasks, bumpTasks, bump])
+
+  const updateTaskFields = useCallback((id: string, patch: TaskPatch) => optimisticTask(id, (task) => {
+    const next: Task = {
+      ...task,
+      ...(patch.title !== undefined && { title: patch.title.trim() }),
+      ...(patch.description !== undefined && { description: patch.description.trim() || undefined }),
+      ...(patch.typeId !== undefined && { typeId: patch.typeId }),
+      ...(patch.dueAt !== undefined && { dueAt: patch.dueAt || undefined }),
+      ...(patch.status !== undefined && { status: patch.status }),
+    }
+    return { ...next, ...deriveTaskProgress(next.assignees, next.status) }
+  }, () => updateTask(id, patch)), [optimisticTask])
+
+  // Agrega los nuevos y quita (borrado lógico) los que ya no están.
+  const setTaskAssignees = useCallback(async (id: string, userIds: string[]) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const current = taskCacheRef.current[id]?.assignees.map((assignee) => assignee.userId) ?? []
+    const wanted = [...new Set(userIds)]
+    const added = wanted.filter((userId) => !current.includes(userId))
+    const removed = current.filter((userId) => !wanted.includes(userId))
+    if (!added.length && !removed.length) return
+    await optimisticTask(id, (task) => {
+      const assignees = [
+        ...task.assignees.filter((assignee) => wanted.includes(assignee.userId)),
+        ...added.map((userId) => ({ userId, isCompleted: false })),
+      ]
+      return { ...task, assignees, ...deriveTaskProgress(assignees, task.status) }
+    }, async () => {
+      await addAssignees(organization.id, currentUserId, id, added)
+      await archiveAssignees(currentUserId, id, removed)
+    })
+  }, [organization, currentUserId, optimisticTask])
+
+  const setMyTaskPart = useCallback((id: string, done: boolean) => optimisticTask(id, (task) => {
+    const assignees = task.assignees.map((assignee) => assignee.userId === currentUserId
+      ? { ...assignee, isCompleted: done, completedAt: done ? new Date().toISOString() : undefined }
+      : assignee)
+    return { ...task, assignees, ...deriveTaskProgress(assignees, task.status) }
+  }, () => setOwnPart(id, currentUserId, done)), [optimisticTask, currentUserId])
+
+  // Eliminar es borrado lógico: la tarea desaparece al instante y vuelve si la base lo rechaza.
+  const removeTask = useCallback(async (id: string) => {
+    setMissingTasks((previous) => new Set(previous).add(id))
+    try {
+      await archiveTask(id, currentUserId)
+    } catch (cause) {
+      setMissingTasks((previous) => {
+        const next = new Set(previous)
+        next.delete(id)
+        return next
+      })
+      throw cause
+    }
+    const task = taskCacheRef.current[id]
+    bumpTasks()
+    if (task) bump(...[...task.contactIds.map((x): [LinkableType, string] => ['contact', x]),
+      ...task.companyIds.map((x): [LinkableType, string] => ['company', x]), ...task.dealIds.map((x): [LinkableType, string] => ['deal', x])])
+  }, [currentUserId, bumpTasks, bump])
 
   // Lee la fecha que calculó la base tras crear o archivar algo del registro.
   const syncLastActivity = useCallback(async (type: AssociableType, id: string) => {
     touchLastActivity(type, id, await loadLastActivity(type, id))
   }, [touchLastActivity])
 
-  const associate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
+  // Las asociaciones de una tarea no son actividad: no cambian la última actividad del registro,
+  // pero sí la tarea en caché (la lista muestra sus registros asociados).
+  const associate = useCallback(async (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => {
     if (!organization) throw new Error('No hay empresa activa')
     if (type === targetType && id === targetId) throw new Error('Un registro no se asocia consigo mismo')
     await createLink(organization.id, currentUserId, type, id, targetType, targetId)
-    const now = new Date().toISOString()
-    touchLastActivity(type, id, now)
-    touchLastActivity(targetType, targetId, now)
+    if (type === 'task' || targetType === 'task') {
+      await fetchTasks([type === 'task' ? id : targetId]).catch(() => undefined)
+    } else {
+      const now = new Date().toISOString()
+      touchLastActivity(type, id, now)
+      touchLastActivity(targetType, targetId, now)
+    }
     bump([type, id], [targetType, targetId])
-  }, [organization, currentUserId, touchLastActivity, bump])
+  }, [organization, currentUserId, touchLastActivity, bump, fetchTasks])
 
-  const dissociate = useCallback(async (type: AssociableType, id: string, targetType: AssociableType, targetId: string) => {
+  const dissociate = useCallback(async (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => {
     await archiveLink(currentUserId, type, id, targetType, targetId)
+    if (type === 'task' || targetType === 'task') await fetchTasks([type === 'task' ? id : targetId]).catch(() => undefined)
     bump([type, id], [targetType, targetId])
-  }, [currentUserId, bump])
+  }, [currentUserId, bump, fetchTasks])
 
   const addAttachment = useCallback(async (type: AssociableType, id: string, file: File) => {
     if (!organization) throw new Error('No hay empresa activa')
@@ -392,17 +573,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [comments],
   )
-
-  const addTask = useCallback((t: Omit<Task, 'id' | 'createdAt'>) => {
-    setTasks((prev) => [
-      { ...t, id: `t${Date.now()}`, createdAt: new Date().toISOString().slice(0, 10) },
-      ...prev,
-    ])
-  }, [])
-
-  const updateTask = useCallback((id: string, patch: Partial<Task>) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-  }, [])
 
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)))
@@ -722,7 +892,18 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       updateComment,
       deleteComment,
       commentsFor,
-      tasks,
+      taskTypes,
+      taskTypeById,
+      taskOf,
+      fetchTasks,
+      requestTasks,
+      isTaskMissing,
+      taskListVersion,
+      addTask,
+      updateTaskFields,
+      setTaskAssignees,
+      setMyTaskPart,
+      removeTask,
       customFields,
       products,
       quotes,
@@ -740,7 +921,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       addCall,
       importTimeline,
       deleteActivity,
-      addTask,
       addContact,
       setRecordOwner,
       importContacts,
@@ -763,7 +943,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       editStage,
       moveStage,
       removeStage,
-      updateTask,
       moveDeal,
       updateUser,
       setRolePermission,
@@ -777,14 +956,15 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       userById,
     }),
     [
-      users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, tasks, customFields,
+      users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, customFields,
+      taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
-      rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity, addTask,
+      rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
-      updateTask, moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
+      moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
       deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,
     ],
   )

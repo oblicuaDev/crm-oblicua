@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Avatar, Badge, Card, Select, cop, formatDate } from '../components/ui'
-import { quoteTotals, type Contact } from '../types'
+import { AssigneeStack, ProgressBar } from '../components/tasks/TaskParts'
+import { dueState } from '../lib/taskDisplay'
+import { quoteTotals, type Contact, type Task } from '../types'
 import { useDealStageSummary, useRecordList } from '../hooks/useRecordData'
+import { useTaskList } from '../hooks/useTasks'
 
 const TODAY = new Date('2026-08-23')
 
@@ -15,7 +18,7 @@ const rangeOptions = [
 ]
 
 function Dashboard() {
-  const { tasks, quotes, users, currentUser, userById, stages, pipelines, stagesFor, recordOf } = useCrm()
+  const { quotes, users, currentUser, userById, stages, pipelines, stagesFor, recordOf, taskOf } = useCrm()
   const [range, setRange] = useState('30')
   const [ownerFilter, setOwnerFilter] = useState('all')
 
@@ -33,7 +36,10 @@ function Dashboard() {
   const recent = useRecordList('contact', { ownerId, from: range === 'all' ? undefined : cutoff.toISOString() }, 0, 6)
   const recentContacts = recent.ids.map((id) => recordOf('contact', id)).filter((c): c is Contact => Boolean(c))
   const { summary } = useDealStageSummary({ ownerId })
-  const filteredTasks = tasks.filter((t) => byOwner(t.assigneeId))
+  // Tareas reales: el total de vencidas y las 5 próximas por hacer, consultados en la base.
+  const overdue = useTaskList({ assigneeId: ownerId, due: 'overdue' }, 0, 1)
+  const upcoming = useTaskList({ assigneeId: ownerId, status: 'todo', sort: 'dueAt' }, 0, 5)
+  const upcomingTasks = upcoming.ids.map((id) => taskOf(id)).filter((t): t is Task => Boolean(t))
 
   // Ganado/perdido salen del resultado de la etapa que configuró la cuenta.
   const outcomeOf = (stageId: string) => stages.find((stage) => stage.id === stageId)?.outcome ?? 'open'
@@ -45,9 +51,6 @@ function Dashboard() {
   const boardStages = boardPipeline ? stagesFor(boardPipeline.id) : []
   const pipelineValue = openDeals.amount
   const wonValue = wonDeals.amount
-  const overdueTasks = filteredTasks.filter(
-    (t) => t.status !== 'Completada' && new Date(t.dueDate) < TODAY,
-  )
   const openQuotes = quotes.filter(
     (q) => byOwner(q.ownerId) && (q.status === 'Borrador' || q.status === 'Enviada'),
   )
@@ -93,7 +96,7 @@ function Dashboard() {
           sub={cop.format(openQuotesValue)}
           to="/quotes"
         />
-        <Stat label="Tareas vencidas" value={overdueTasks.length} tone="danger" to="/tasks" />
+        <Stat label="Tareas vencidas" value={overdue.total} tone="danger" to="/tasks" />
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
@@ -165,35 +168,22 @@ function Dashboard() {
       <Card className="p-4 mt-5">
         <p className="font-semibold text-navy-700 mb-3">Tareas próximas</p>
         <div className="space-y-2">
-          {filteredTasks
-            .filter((t) => t.status !== 'Completada')
-            .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-            .slice(0, 5)
-            .map((t) => {
-              const overdue = new Date(t.dueDate) < TODAY
-              const to =
-                t.objectType && t.objectId
-                  ? t.objectType === 'contact'
-                    ? `/contacts/${t.objectId}`
-                    : t.objectType === 'company'
-                      ? `/companies/${t.objectId}`
-                      : `/deals/${t.objectId}`
-                  : '/tasks'
-              return (
-                <Link
-                  key={t.id}
-                  to={to}
-                  className="flex items-center gap-3 border border-border-light rounded-md p-2.5 hover:bg-canvas transition-colors"
-                >
-                  <Avatar initials={userById(t.assigneeId)?.initials ?? '??'} size="sm" />
-                  <span className="text-sm text-navy-700 flex-1">{t.title}</span>
-                  <Badge tone={overdue ? 'danger' : 'neutral'}>
-                    {formatDate(t.dueDate)}
-                    {overdue ? ' · vencida' : ''}
-                  </Badge>
-                </Link>
-              )
-            })}
+          {!upcoming.loading && upcomingTasks.length === 0 && <p className="text-sm text-navy-500">No hay tareas por hacer.</p>}
+          {upcomingTasks.map((t) => (
+            <Link
+              key={t.id}
+              to={`/tasks?task=${t.id}`}
+              className="flex items-center gap-3 border border-border-light rounded-md p-2.5 hover:bg-canvas transition-colors"
+            >
+              <AssigneeStack task={t} max={3} />
+              <span className="text-sm text-navy-700 flex-1 truncate">{t.title}</span>
+              <span className="w-32"><ProgressBar value={t.progress} /></span>
+              <Badge tone={dueState(t) === 'overdue' ? 'danger' : 'neutral'}>
+                {t.dueAt ? formatDate(t.dueAt) : 'Sin fecha'}
+                {dueState(t) === 'overdue' ? ' · vencida' : ''}
+              </Badge>
+            </Link>
+          ))}
         </div>
       </Card>
     </div>

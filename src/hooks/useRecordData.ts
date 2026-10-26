@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { loadTimelinePage } from '../lib/activityRepository'
-import { loadDealsLinks, loadRecordLinks, type AssociableType } from '../lib/associationRepository'
+import { loadDealsLinks, loadRecordLinks, type AssociableType, type LinkableType } from '../lib/associationRepository'
 import { loadAttachmentsFor, loadRecordAttachments, type Attachment } from '../lib/attachments'
 import { dealStageSummary, findCompanyByDomain, listRecordIds, type ListQuery, type RecordOf } from '../lib/recordQueries'
 import type { Activity } from '../types'
@@ -70,11 +70,11 @@ export function useRecordTimeline(type: AssociableType, id: string) {
   return { items, attachments, hasMore, loading, loadingMore, error, loadMore }
 }
 
-/** Registros asociados a uno (por tipo), consultados solo para ese registro. */
-export function useRecordLinks(type: AssociableType, id: string) {
+/** Registros (o tareas) asociados a uno, por tipo, consultados solo para ese registro. */
+export function useRecordLinks(type: LinkableType, id: string) {
   const { revisionOf } = useCrm()
   const revision = revisionOf(type, id)
-  const [links, setLinks] = useState<{ type: AssociableType; id: string }[]>([])
+  const [links, setLinks] = useState<{ type: LinkableType; id: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -86,7 +86,7 @@ export function useRecordLinks(type: AssociableType, id: string) {
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [type, id, revision])
-  const idsOf = useCallback((target: AssociableType) => links.filter((l) => l.type === target).map((l) => l.id), [links])
+  const idsOf = useCallback((target: LinkableType) => links.filter((l) => l.type === target).map((l) => l.id), [links])
   return { links, idsOf, loading, error }
 }
 

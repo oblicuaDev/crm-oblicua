@@ -4,6 +4,7 @@ import { companyInitials } from '../lib/initials'
 import CustomFields from './CustomFields'
 import DealFields from './DealFields'
 import NoteComposer from './NoteComposer'
+import TaskFormDrawer from './tasks/TaskFormDrawer'
 import { RecordActions } from './record/RecordParts'
 import { Avatar, Drawer, cop } from './ui'
 import { useRecord } from '../hooks/useRecordData'
@@ -14,6 +15,7 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
   if (dealId && dealId !== lastId) setLastId(dealId)
   const deal = useRecord('deal', (dealId ?? lastId) ?? undefined).record
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
+  const [taskOpen, setTaskOpen] = useState(false)
 
   return (<>
     <Drawer open={Boolean(dealId && deal)} title="Vista previa" onClose={onClose}>
@@ -28,7 +30,7 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
             <p className="text-sm text-navy-700">{cop.format(deal.amount)}</p>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} onTask={() => setTaskOpen(true)} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de este negocio</p>
           <DealFields deal={deal} />
@@ -38,5 +40,6 @@ export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string 
     </Drawer>
     {/* Fuera del panel: su transformación rompería la posición fija de la ventana. */}
     {noteOpen && deal && <NoteComposer kind={noteOpen} target={{ objectType: 'deal', id: deal.id }} onClose={() => setNoteOpen(false)} />}
+    {taskOpen && deal && <TaskFormDrawer open links={[{ type: 'deal', id: deal.id }]} onClose={() => setTaskOpen(false)} />}
   </>)
 }

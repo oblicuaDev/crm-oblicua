@@ -11,6 +11,7 @@ export default function UserPicker({
   disabled = false,
   className = '',
   inline = false,
+  placeholder = 'Elegir usuario',
 }: {
   users: User[]
   value: string
@@ -19,6 +20,8 @@ export default function UserPicker({
   className?: string
   /** Edición en línea: se ve como texto y muestra el control al pasar el mouse. */
   inline?: boolean
+  /** Texto del botón cuando no hay usuario elegido (p. ej. para agregar uno a una lista). */
+  placeholder?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -86,7 +89,7 @@ export default function UserPicker({
         aria-expanded={open}
         className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-link-500 bg-white' : 'border-transparent hover:border-border-light hover:bg-white'} px-2 -mx-2 transition-colors` : 'bg-white border border-border-light px-2.5 hover:border-border'} ${className}`}
       >
-        <span className="truncate">{selected?.name ?? 'Usuario no disponible'}</span>
+        <span className={`truncate ${!value ? 'text-navy-500' : ''}`}>{selected?.name ?? (value ? 'Usuario no disponible' : placeholder)}</span>
         <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100' : ''}`}>▾</span>
       </button>
 

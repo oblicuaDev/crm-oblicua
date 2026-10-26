@@ -6,6 +6,8 @@ import DealFields from '../../components/DealFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
+import RecordTasks from '../../components/tasks/RecordTasks'
+import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
 import { Avatar, Card, cop } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
@@ -18,6 +20,7 @@ export default function DealDetail() {
   const { stageById, pipelineById, quotesForDeal } = useCrm()
   const { record: deal, loading: dealLoading } = useRecord('deal', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
+  const [taskOpen, setTaskOpen] = useState(false)
   if (!deal && dealLoading) return <p className="p-6 text-sm text-navy-500">Cargando negocio…</p>
   if (!deal) return <div className="p-6 text-sm text-navy-500">{'Negocio no encontrado.'} <Link to="/deals" className="text-link-500">Volver a negocios</Link></div>
 
@@ -35,7 +38,7 @@ export default function DealDetail() {
             <p className="text-sm text-navy-700 mt-0.5">{cop.format(deal.amount)}</p>
             <p className="text-xs text-navy-500">{pipelineById(deal.pipelineId)?.name} · {stage?.name}</p>
           </div></div>
-          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
+          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} onTask={() => setTaskOpen(true)} />
         </Card>
         <AboutCard>
           <DealFields deal={deal} />
@@ -45,10 +48,12 @@ export default function DealDetail() {
       center={<ActivityTimeline objectType="deal" objectId={deal.id} description="Notas y actividades relacionadas con este negocio." />}
       right={<>
         <RecordAssociations sourceType="deal" sourceId={deal.id} targets={['contact', 'company']} />
+        <RecordTasks objectType="deal" objectId={deal.id} onAdd={() => setTaskOpen(true)} />
         <AssociationCard title="Cotizaciones" items={relatedQuotes} onAdd={() => navigate(`/quotes/new?deal=${deal.id}`)} />
         <RecordAttachments objectType="deal" objectId={deal.id} />
       </>}
     />
     {noteOpen && <NoteComposer kind={noteOpen} target={{ objectType: 'deal', id: deal.id }} onClose={() => setNoteOpen(false)} />}
+    {taskOpen && <TaskFormDrawer open links={[{ type: 'deal', id: deal.id }]} onClose={() => setTaskOpen(false)} />}
   </>
 }

@@ -131,10 +131,8 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const error = extraError || list.error
   const totalPages = Math.max(1, Math.ceil(list.total / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
-  const firstIndex = (currentPage - 1) * PAGE_SIZE
   const pageRows = list.ids.map((id) => recordOf(objectType, id)).filter((record): record is RecordOf<O> => Boolean(record))
   const hasQuery = Boolean(debouncedSearch) || activeCount > 0
-  const pageNumbers = pageWindow(currentPage, totalPages)
   const filtersId = `${objectType}-filters`
 
   return <div className="p-6 max-w-[1500px] mx-auto">
@@ -193,17 +191,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       {!loading && list.total === 0 && <p className="p-8 text-center text-sm text-navy-500">{hasQuery ? `No hay ${plural} que coincidan con los filtros.` : emptyMessage}</p>}
       {loading && pageRows.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando {plural}…</p>}
     </Card>
-    <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-navy-500">
-      <p>{list.total === 0 ? `0 ${plural}` : `${firstIndex + 1}–${firstIndex + pageRows.length} de ${list.total} ${plural}`}</p>
-      {totalPages > 1 && <nav aria-label={`Paginación de ${plural}`} className="ml-auto flex items-center gap-1">
-        <Button size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹ Anterior</Button>
-        {pageNumbers.map((number, index) => number === null
-          ? <span key={`gap-${index}`} className="px-1">…</span>
-          : <button key={number} type="button" onClick={() => setPage(number)} aria-current={number === currentPage ? 'page' : undefined}
-            className={`min-w-8 h-8 px-2 rounded-full text-sm ${number === currentPage ? 'bg-navy-700 text-white' : 'text-navy-700 hover:bg-white border border-transparent hover:border-border-light'}`}>{number}</button>)}
-        <Button size="sm" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Siguiente ›</Button>
-      </nav>}
-    </div>
+    <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={PAGE_SIZE} plural={plural} onPage={setPage} />
     </>}
     {showMore && <div className="fixed inset-0 z-40 flex justify-end bg-navy-900/35" onClick={() => setShowMore(false)}>
       <aside className="w-full max-w-sm h-full bg-white shadow-xl p-5 overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
@@ -218,6 +206,31 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     {renderCreate(creating, () => setCreating(false))}
     {renderImport(importing, () => setImporting(false))}
     {renderPreview(previewId, () => setPreviewId(null))}
+  </div>
+}
+
+/** Contador «1–50 de 120» y páginas de una lista paginada en la base. */
+export function Pagination({ total, shown, page, pageSize, plural, onPage }: {
+  total: number
+  /** Filas de la página actual. */
+  shown: number
+  page: number
+  pageSize: number
+  plural: string
+  onPage: (page: number) => void
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const firstIndex = (page - 1) * pageSize
+  return <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-navy-500">
+    <p>{total === 0 ? `0 ${plural}` : `${firstIndex + 1}–${firstIndex + shown} de ${total} ${plural}`}</p>
+    {totalPages > 1 && <nav aria-label={`Paginación de ${plural}`} className="ml-auto flex items-center gap-1">
+      <Button size="sm" disabled={page === 1} onClick={() => onPage(page - 1)}>‹ Anterior</Button>
+      {pageWindow(page, totalPages).map((number, index) => number === null
+        ? <span key={`gap-${index}`} className="px-1">…</span>
+        : <button key={number} type="button" onClick={() => onPage(number)} aria-current={number === page ? 'page' : undefined}
+          className={`min-w-8 h-8 px-2 rounded-full text-sm ${number === page ? 'bg-navy-700 text-white' : 'text-navy-700 hover:bg-white border border-transparent hover:border-border-light'}`}>{number}</button>)}
+      <Button size="sm" disabled={page === totalPages} onClick={() => onPage(page + 1)}>Siguiente ›</Button>
+    </nav>}
   </div>
 }
 

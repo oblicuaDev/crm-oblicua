@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import NoteComposer from './NoteComposer'
+import TaskFormDrawer from './tasks/TaskFormDrawer'
 import { RecordActions } from './record/RecordParts'
 import { Link } from 'react-router-dom'
 import { companyInitials } from '../lib/initials'
@@ -15,6 +16,7 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
   const company = useRecord('company', (companyId ?? lastId) ?? undefined).record
 
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
+  const [taskOpen, setTaskOpen] = useState(false)
 
   return (<>
     <Drawer
@@ -33,7 +35,7 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
             <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 truncate">{company.domain} ↗</a>
           </div>
         </div>
-        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
+        <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} onTask={() => setTaskOpen(true)} />
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de esta empresa</p>
           <Field label="Dominio web" value={company.domain} />
@@ -46,5 +48,6 @@ export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId
     </Drawer>
     {/* Fuera del panel: su transformación rompería la posición fija de la ventana. */}
     {noteOpen && company && <NoteComposer kind={noteOpen} target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
+    {taskOpen && company && <TaskFormDrawer open links={[{ type: 'company', id: company.id }]} onClose={() => setTaskOpen(false)} />}
   </>)
 }

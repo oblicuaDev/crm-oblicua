@@ -1,371 +1,183 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
-import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  Input,
-  Label,
-  Modal,
-  Select,
-  Textarea,
-  formatDate,
-} from '../components/ui'
-import type { ObjectType, TaskStatus } from '../types'
-import { useRecordSearch } from '../hooks/useRecordData'
-import type { Company, Contact, Deal } from '../types'
+import { Pagination } from '../components/list/RecordListPage'
+import TaskDrawer from '../components/tasks/TaskDrawer'
+import TaskFormDrawer from '../components/tasks/TaskFormDrawer'
+import { AssigneeStack, DueLabel, MyPartToggle, ProgressBar } from '../components/tasks/TaskParts'
+import { Badge, Button, Card, Input, Select, SortableHeader, formatDateTime, type SortState } from '../components/ui'
+import { recordHit, useRecordsById } from '../hooks/useRecordData'
+import { useTaskList } from '../hooks/useTasks'
+import type { TaskDue, TaskQuery } from '../lib/taskRepository'
+import type { Task, TaskStatus } from '../types'
 
-const TODAY = '2026-08-23'
+const PAGE_SIZE = 50
+type SortKey = NonNullable<TaskQuery['sort']>
+type Scope = 'mine' | 'all'
 
-function Tasks() {
-  const { tasks, users, userById, updateTask, addTask, objectLabel } =
-    useCrm()
-  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
-  const contacts = useRecordSearch('contact', '', 200).records
-  const companies = useRecordSearch('company', '', 200).records
-  const deals = useRecordSearch('deal', '', 200).records
+function readScope(): Scope {
+  try { return localStorage.getItem('crm-tasks-scope') === 'all' ? 'all' : 'mine' } catch { return 'mine' }
+}
+
+/**
+ * Lista de tareas paginada en la base, con búsqueda, filtros (estado, tipo,
+ * responsable y vencimiento) y orden. La ficha se abre en un panel lateral;
+ * `?task=<id>` la abre directamente (enlaces desde registros y el inicio).
+ */
+export default function Tasks() {
+  const { taskTypes, taskTypeById, users, currentUser, taskOf } = useCrm()
+  const [params, setParams] = useSearchParams()
+  const openId = params.get('task')
+  const [scope, setScope] = useState<Scope>(readScope)
   const [search, setSearch] = useState('')
-  const [assigneeFilter, setAssigneeFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [priorityFilter, setPriorityFilter] = useState('all')
-  const [objectTypeFilter, setObjectTypeFilter] = useState('all')
-  const [dueFilter, setDueFilter] = useState('all')
-  const [open, setOpen] = useState(false)
+  // La base se consulta cuando se deja de escribir.
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [search])
+  const [showFilters, setShowFilters] = useState(false)
+  const [status, setStatus] = useState<'' | TaskStatus>('todo')
+  const [typeId, setTypeId] = useState('')
+  const [assigneeId, setAssigneeId] = useState('')
+  const [due, setDue] = useState<'' | TaskDue>('')
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: 'dueAt', direction: 'asc' })
+  const [creating, setCreating] = useState(false)
+  const [page, setPage] = useState(1)
 
-  const filtered = useMemo(
-    () =>
-      tasks
-        .filter((t) => !search || t.title.toLowerCase().includes(search.toLowerCase()))
-        .filter((t) => assigneeFilter === 'all' || t.assigneeId === assigneeFilter)
-        .filter((t) => statusFilter === 'all' || t.status === statusFilter)
-        .filter((t) => priorityFilter === 'all' || t.priority === priorityFilter)
-        .filter((t) => {
-          if (objectTypeFilter === 'all') return true
-          if (objectTypeFilter === 'none') return !t.objectType
-          return t.objectType === objectTypeFilter
-        })
-        .filter((t) => {
-          if (dueFilter === 'all') return true
-          if (dueFilter === 'overdue') return t.status !== 'Completada' && t.dueDate < TODAY
-          if (dueFilter === 'today') return t.dueDate === TODAY
-          if (dueFilter === 'upcoming') return t.dueDate > TODAY
-          return true
-        })
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
-    [tasks, search, assigneeFilter, statusFilter, priorityFilter, objectTypeFilter, dueFilter],
-  )
+  const query: TaskQuery = {
+    search: debouncedSearch || undefined,
+    status: status || undefined,
+    typeId: typeId || undefined,
+    assigneeId: scope === 'mine' ? currentUser.id : assigneeId || undefined,
+    due: due || undefined,
+    sort: sort.key,
+    desc: sort.direction === 'desc',
+  }
+  // Cualquier cambio de búsqueda, filtros u orden vuelve a la primera página.
+  const signature = JSON.stringify(query)
+  const [lastSignature, setLastSignature] = useState(signature)
+  if (signature !== lastSignature) { setLastSignature(signature); setPage(1) }
 
-  const hasFilters =
-    search ||
-    assigneeFilter !== 'all' ||
-    statusFilter !== 'all' ||
-    priorityFilter !== 'all' ||
-    objectTypeFilter !== 'all' ||
-    dueFilter !== 'all'
+  const list = useTaskList(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
+  const loading = list.loading && list.signature !== signature
+  const rows = list.ids.map((id) => taskOf(id)).filter((task): task is Task => Boolean(task))
+  const activeCount = [status !== 'todo' ? 'status' : '', typeId, scope === 'all' ? assigneeId : '', due].filter(Boolean).length
+  const hasQuery = Boolean(debouncedSearch) || activeCount > 0
 
+  function changeScope(next: Scope) {
+    setScope(next)
+    try { localStorage.setItem('crm-tasks-scope', next) } catch { /* sin almacenamiento */ }
+  }
   function clearFilters() {
     setSearch('')
-    setAssigneeFilter('all')
-    setStatusFilter('all')
-    setPriorityFilter('all')
-    setObjectTypeFilter('all')
-    setDueFilter('all')
+    setStatus('todo')
+    setTypeId('')
+    setAssigneeId('')
+    setDue('')
+  }
+  function openTask(id: string | null) {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      if (id) next.set('task', id)
+      else next.delete('task')
+      return next
+    }, { replace: !id })
   }
 
-  function objectPath(type: ObjectType, id: string) {
-    return type === 'contact' ? `/contacts/${id}` : type === 'company' ? `/companies/${id}` : `/deals/${id}`
-  }
+  const header = (key: SortKey, label: string) => <SortableHeader label={label} column={key} sort={sort} onSort={setSort} />
 
-  return (
-    <div className="p-6">
-      <div className="flex items-center gap-3 mb-4">
-        <h1 className="text-xl font-semibold text-navy-700">Tareas</h1>
-        <Button variant="primary" className="ml-auto" onClick={() => setOpen(true)}>
-          Crear tarea
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          type="search"
-          placeholder="Buscar tareas"
-          className="w-56"
-        />
-        <Select
-          value={assigneeFilter}
-          onChange={setAssigneeFilter}
-          options={[
-            { value: 'all', label: 'Todos los responsables' },
-            ...users.map((u) => ({ value: u.id, label: u.name })),
-          ]}
-        />
-        <Select
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            { value: 'all', label: 'Todos los estados' },
-            ...['Pendiente', 'En progreso', 'Completada'].map((s) => ({ value: s, label: s })),
-          ]}
-        />
-        <Select
-          value={priorityFilter}
-          onChange={setPriorityFilter}
-          options={[
-            { value: 'all', label: 'Todas las prioridades' },
-            ...['Baja', 'Media', 'Alta'].map((p) => ({ value: p, label: p })),
-          ]}
-        />
-        <Select
-          value={objectTypeFilter}
-          onChange={setObjectTypeFilter}
-          options={[
-            { value: 'all', label: 'Todos los objetos' },
-            { value: 'contact', label: 'Contactos' },
-            { value: 'company', label: 'Empresas' },
-            { value: 'deal', label: 'Negocios' },
-            { value: 'none', label: 'Sin relación' },
-          ]}
-        />
-        <Select
-          value={dueFilter}
-          onChange={setDueFilter}
-          options={[
-            { value: 'all', label: 'Cualquier fecha' },
-            { value: 'overdue', label: 'Vencidas' },
-            { value: 'today', label: 'Vencen hoy' },
-            { value: 'upcoming', label: 'Próximas' },
-          ]}
-        />
-        {hasFilters && (
-          <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">
-            Limpiar filtros
-          </button>
-        )}
-      </div>
-
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border-light text-left text-navy-500">
-              <th className="py-2.5 px-3 font-medium w-10"></th>
-              <th className="py-2.5 px-3 font-medium">Tarea</th>
-              <th className="py-2.5 px-3 font-medium">Caducidad</th>
-              <th className="py-2.5 px-3 font-medium">Responsable</th>
-              <th className="py-2.5 px-3 font-medium">Objeto relacionado</th>
-              <th className="py-2.5 px-3 font-medium">Prioridad</th>
-              <th className="py-2.5 px-3 font-medium">Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((t) => {
-              const overdue = t.status !== 'Completada' && t.dueDate < TODAY
-              const assignee = userById(t.assigneeId)
-              return (
-                <tr key={t.id} className="border-b border-border-light last:border-0 hover:bg-canvas">
-                  <td className="py-2.5 px-3">
-                    <input
-                      type="checkbox"
-                      checked={t.status === 'Completada'}
-                      onChange={(e) =>
-                        updateTask(t.id, { status: e.target.checked ? 'Completada' : 'Pendiente' })
-                      }
-                      className="rounded border-border"
-                    />
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <p
-                      className={`font-medium ${t.status === 'Completada' ? 'text-navy-500 line-through' : 'text-navy-700'}`}
-                    >
-                      {t.title}
-                    </p>
-                    {t.notes && <p className="text-xs text-navy-500 mt-0.5">{t.notes}</p>}
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <span className={overdue ? 'text-danger-500 font-medium' : 'text-navy-700'}>
-                      {formatDate(t.dueDate)}
-                      {overdue && ' · vencida'}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <div className="flex items-center gap-2">
-                      <Avatar initials={assignee?.initials ?? '??'} size="sm" />
-                      <span className="text-navy-700">{assignee?.name}</span>
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    {t.objectType && t.objectId ? (
-                      <Link
-                        to={objectPath(t.objectType, t.objectId)}
-                        className="text-link-500 hover:text-link-600"
-                      >
-                        {objectLabel(t.objectType, t.objectId)}
-                      </Link>
-                    ) : (
-                      <span className="text-navy-500">—</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <Badge tone={t.priority === 'Alta' ? 'warning' : 'neutral'}>{t.priority}</Badge>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <Select
-                      value={t.status}
-                      onChange={(v) => updateTask(t.id, { status: v as TaskStatus })}
-                      options={['Pendiente', 'En progreso', 'Completada'].map((s) => ({
-                        value: s,
-                        label: s,
-                      }))}
-                    />
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </Card>
-      <p className="text-sm text-navy-500 mt-3">{filtered.length} tareas</p>
-
-      <NewTaskModal
-        open={open}
-        onClose={() => setOpen(false)}
-        users={users}
-        addTask={addTask}
-        options={{ contacts, companies, deals }}
-      />
+  return <div className="p-6 max-w-[1500px] mx-auto">
+    <div className="flex items-center gap-3 mb-5"><div>
+      <h1 className="text-xl font-semibold text-navy-700">Tareas</h1>
+      <p className="text-sm text-navy-500 mt-0.5">Pendientes del equipo; cada responsable marca su parte.</p>
     </div>
-  )
-}
+      <Button variant="primary" className="ml-auto" onClick={() => setCreating(true)}>Crear tarea</Button>
+    </div>
 
-function NewTaskModal({
-  open,
-  onClose,
-  users,
-  addTask,
-  options,
-}: {
-  open: boolean
-  onClose: () => void
-  users: ReturnType<typeof useCrm>['users']
-  addTask: ReturnType<typeof useCrm>['addTask']
-  options: {
-    contacts: Contact[]
-    companies: Company[]
-    deals: Deal[]
-  }
-}) {
-  const [title, setTitle] = useState('')
-  const [dueDate, setDueDate] = useState(TODAY)
-  const [assigneeId, setAssigneeId] = useState(users[0].id)
-  const [priority, setPriority] = useState<'Baja' | 'Media' | 'Alta'>('Media')
-  const [objectType, setObjectType] = useState<'none' | ObjectType>('none')
-  const [objectId, setObjectId] = useState('')
-  const [notes, setNotes] = useState('')
-
-  const objectOptions =
-    objectType === 'contact'
-      ? options.contacts.map((c) => ({ value: c.id, label: `${c.firstName} ${c.lastName}` }))
-      : objectType === 'company'
-        ? options.companies.map((c) => ({ value: c.id, label: c.name }))
-        : objectType === 'deal'
-          ? options.deals.map((d) => ({ value: d.id, label: d.name }))
-          : []
-
-  return (
-    <Modal open={open} title="Crear tarea" onClose={onClose}>
-      <div className="space-y-4">
-        <div>
-          <Label>Título</Label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Fecha de caducidad</Label>
-            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </div>
-          <div>
-            <Label>Prioridad</Label>
-            <Select
-              value={priority}
-              onChange={(v) => setPriority(v as 'Baja' | 'Media' | 'Alta')}
-              options={['Baja', 'Media', 'Alta'].map((p) => ({ value: p, label: p }))}
-              className="w-full"
-            />
-          </div>
-        </div>
-        <div>
-          <Label>Usuario responsable</Label>
-          <Select
-            value={assigneeId}
-            onChange={setAssigneeId}
-            options={users.filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))}
-            className="w-full"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Tipo de objeto</Label>
-            <Select
-              value={objectType}
-              onChange={(v) => {
-                setObjectType(v as 'none' | ObjectType)
-                setObjectId('')
-              }}
-              options={[
-                { value: 'none', label: 'Sin relación' },
-                { value: 'contact', label: 'Contacto' },
-                { value: 'company', label: 'Empresa' },
-                { value: 'deal', label: 'Negocio' },
-              ]}
-              className="w-full"
-            />
-          </div>
-          {objectType !== 'none' && (
-            <div>
-              <Label>Registro relacionado</Label>
-              <Select
-                value={objectId}
-                onChange={setObjectId}
-                options={[{ value: '', label: 'Selecciona…' }, ...objectOptions]}
-                className="w-full"
-              />
-            </div>
-          )}
-        </div>
-        <div>
-          <Label>Notas</Label>
-          <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Cancelar</Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              if (!title.trim()) return
-              addTask({
-                title: title.trim(),
-                dueDate,
-                status: 'Pendiente',
-                priority,
-                assigneeId,
-                objectType: objectType === 'none' ? undefined : objectType,
-                objectId: objectType === 'none' ? undefined : objectId || undefined,
-                notes: notes.trim() || undefined,
-              })
-              setTitle('')
-              setNotes('')
-              onClose()
-            }}
-          >
-            Crear tarea
-          </Button>
-        </div>
+    <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div className="flex border border-border-light rounded-full overflow-hidden" role="group" aria-label="Tareas que se muestran">
+        {([['mine', 'Mis tareas'], ['all', 'Todas']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => changeScope(value)} aria-pressed={scope === value}
+          className={`px-3 py-1.5 text-sm ${scope === value ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>{label}</button>)}
       </div>
-    </Modal>
-  )
+      <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por título" aria-label="Buscar tareas" className="w-72" />
+      <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls="task-filters"
+        className={showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}>
+        ⚲ Filtros{activeCount ? ` (${activeCount})` : ''}
+      </Button>
+      {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
+    </div>
+    {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light p-3">
+      <label className="text-xs font-medium text-navy-500">Estado
+        <Select value={status} onChange={(value) => setStatus(value as '' | TaskStatus)} className="mt-1 block min-w-40"
+          options={[{ value: 'todo', label: 'Por hacer' }, { value: 'done', label: 'Terminada' }, { value: '', label: 'Todos' }]} />
+      </label>
+      <label className="text-xs font-medium text-navy-500">Tipo de tarea
+        <Select value={typeId} onChange={setTypeId} className="mt-1 block min-w-40"
+          options={[{ value: '', label: 'Todos' }, ...taskTypes.map((type) => ({ value: type.id, label: type.name }))]} />
+      </label>
+      {scope === 'all' && <label className="text-xs font-medium text-navy-500">Responsable
+        <Select value={assigneeId} onChange={setAssigneeId} className="mt-1 block min-w-48"
+          options={[{ value: '', label: 'Todos' }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />
+      </label>}
+      <label className="text-xs font-medium text-navy-500">Vencimiento
+        <Select value={due} onChange={(value) => setDue(value as '' | TaskDue)} className="mt-1 block min-w-40"
+          options={[{ value: '', label: 'Cualquier fecha' }, { value: 'overdue', label: 'Vencidas' }, { value: 'today', label: 'Vencen hoy' },
+            { value: 'upcoming', label: 'Próximas' }, { value: 'none', label: 'Sin fecha' }]} />
+      </label>
+    </div>}
+    {list.error && <p role="alert" className="mb-4 rounded-md bg-danger-500/10 px-4 py-3 text-sm text-danger-500">{list.error}</p>}
+
+    <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[900px]">
+      <thead><tr className="border-b border-border-light text-left text-navy-500">
+        <th scope="col" className="py-3 pl-4 w-8"><span className="sr-only">Mi parte</span></th>
+        {header('title', 'Tarea')}
+        <th scope="col" className="py-3 px-4 font-medium">Tipo</th>
+        {header('dueAt', 'Vencimiento')}
+        <th scope="col" className="py-3 px-4 font-medium">Responsables</th>
+        {header('progress', 'Progreso')}
+        <th scope="col" className="py-3 px-4 font-medium">Asociada a</th>
+        {header('createdAt', 'Fecha de creación')}
+      </tr></thead>
+      <tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>{rows.map((task) => <tr key={task.id}
+        className={`border-b border-border-light last:border-0 hover:bg-canvas ${openId === task.id ? 'bg-canvas' : ''}`}>
+        <td className="py-3 pl-4"><MyPartToggle task={task} /></td>
+        <td className="py-3 px-4 max-w-80">
+          <button type="button" onClick={() => openTask(task.id)}
+            className={`block max-w-full truncate text-left font-medium hover:underline ${task.status === 'done' ? 'text-navy-500 line-through' : 'text-link-500 hover:text-link-600'}`}>{task.title}</button>
+          {task.status === 'done' && <Badge tone="success">Terminada</Badge>}
+        </td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{taskTypeById(task.typeId)?.name ?? '—'}</td>
+        <td className="py-3 px-4 whitespace-nowrap"><DueLabel task={task} /></td>
+        <td className="py-2 px-4"><AssigneeStack task={task} /></td>
+        <td className="py-3 px-4 w-44"><ProgressBar value={task.progress} /></td>
+        <td className="py-3 px-4"><LinkedCell task={task} /></td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-500">{formatDateTime(task.createdAt)}</td>
+      </tr>)}</tbody></table>
+      {!loading && list.total === 0 && !list.error && <p className="p-8 text-center text-sm text-navy-500">
+        {hasQuery ? 'No hay tareas que coincidan con los filtros.' : scope === 'mine' ? 'No tienes tareas por hacer.' : 'No hay tareas por hacer.'}
+        {!hasQuery && <button type="button" onClick={() => setCreating(true)} className="block mx-auto mt-2 text-link-600 hover:underline">Crear una tarea</button>}
+      </p>}
+      {loading && rows.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando tareas…</p>}
+    </Card>
+    <Pagination total={list.total} shown={rows.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / PAGE_SIZE)))}
+      pageSize={PAGE_SIZE} plural="tareas" onPage={setPage} />
+
+    {creating && <TaskFormDrawer open onClose={() => setCreating(false)} onCreated={(id) => openTask(id)} />}
+    <TaskDrawer taskId={openId} onClose={() => openTask(null)} />
+  </div>
 }
 
-export default Tasks
+/** Primer registro asociado (enlazado a su ficha) y cuántos más hay. */
+function LinkedCell({ task }: { task: Task }) {
+  const contacts = useRecordsById('contact', task.contactIds.slice(0, 1)).records
+  const companies = useRecordsById('company', task.contactIds.length ? [] : task.companyIds.slice(0, 1)).records
+  const deals = useRecordsById('deal', task.contactIds.length || task.companyIds.length ? [] : task.dealIds.slice(0, 1)).records
+  const first = contacts[0] ? recordHit('contact', contacts[0]) : companies[0] ? recordHit('company', companies[0]) : deals[0] ? recordHit('deal', deals[0]) : undefined
+  const total = task.contactIds.length + task.companyIds.length + task.dealIds.length
+  if (!total) return <span className="text-navy-500">—</span>
+  return <span className="whitespace-nowrap">
+    {first ? <Link to={first.to} className="text-link-500 hover:text-link-600 hover:underline">{first.title}</Link> : <span className="text-navy-500">…</span>}
+    {total > 1 && <span className="text-navy-500"> +{total - 1}</span>}
+  </span>
+}

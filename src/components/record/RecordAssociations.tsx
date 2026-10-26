@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCrm } from '../../context/CrmContext'
-import type { AssociableType } from '../../lib/associationRepository'
+import type { AssociableType, LinkableType } from '../../lib/associationRepository'
 import AssociationDrawer from '../AssociationDrawer'
 import { useRecordLinks, useRecordsById } from '../../hooks/useRecordData'
 import { cop } from '../ui'
@@ -8,9 +8,9 @@ import { AssociationCard, type Related } from './RecordParts'
 
 const titles: Record<AssociableType, string> = { contact: 'Contactos', company: 'Empresas', deal: 'Negocios' }
 
-/** Cajas de asociación de un registro: listar, agregar (existente o nuevo) y quitar. */
+/** Cajas de asociación de un registro o una tarea: listar, agregar (existente o nuevo) y quitar. */
 export default function RecordAssociations({ sourceType, sourceId, targets }: {
-  sourceType: AssociableType
+  sourceType: LinkableType
   sourceId: string
   /** Tipos que se muestran, en orden. */
   targets: AssociableType[]

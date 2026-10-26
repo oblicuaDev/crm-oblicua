@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useCrm } from '../context/CrmContext'
-import { Button, Input, Label, Modal, Select, Textarea } from './ui'
 import type { ObjectType } from '../types'
 import NewContactDrawer from './NewContactDrawer'
 import NewCompanyDrawer from './NewCompanyDrawer'
 import NewDealDrawer from './NewDealDrawer'
-import { useRecordSearch } from '../hooks/useRecordData'
+import TaskFormDrawer from './tasks/TaskFormDrawer'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -64,138 +62,7 @@ export default function QuickCreate() {
       {creating === 'contact' && <NewContactDrawer open onClose={() => setCreating(null)} />}
       {creating === 'company' && <NewCompanyDrawer open onClose={() => setCreating(null)} />}
       {creating === 'deal' && <NewDealDrawer open onClose={() => setCreating(null)} />}
-      {creating === 'task' && <TaskForm onClose={() => setCreating(null)} />}
+      {creating === 'task' && <TaskFormDrawer open onClose={() => setCreating(null)} />}
     </>
-  )
-}
-
-function TaskForm({ onClose }: { onClose: () => void }) {
-  const { addTask, users, currentUser } = useCrm()
-  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
-  const contacts = useRecordSearch('contact', '', 200).records
-  const companies = useRecordSearch('company', '', 200).records
-  const deals = useRecordSearch('deal', '', 200).records
-  const navigate = useNavigate()
-  const [title, setTitle] = useState('')
-  const [dueDate, setDueDate] = useState('2026-08-23')
-  const [assigneeId, setAssigneeId] = useState(currentUser.id)
-  const [priority, setPriority] = useState<'Baja' | 'Media' | 'Alta'>('Media')
-  const [objectType, setObjectType] = useState<'none' | ObjectType>('none')
-  const [objectId, setObjectId] = useState('')
-  const [notes, setNotes] = useState('')
-
-  const objectOptions =
-    objectType === 'contact'
-      ? contacts.map((c) => ({ value: c.id, label: `${c.firstName} ${c.lastName}` }))
-      : objectType === 'company'
-        ? companies.map((c) => ({ value: c.id, label: c.name }))
-        : objectType === 'deal'
-          ? deals.map((d) => ({ value: d.id, label: d.name }))
-          : []
-
-  return (
-    <Modal open title="Crear tarea" onClose={onClose}>
-      <div className="space-y-4">
-        <div>
-          <Label>Título</Label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Fecha de caducidad</Label>
-            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </div>
-          <div>
-            <Label>Prioridad</Label>
-            <Select
-              value={priority}
-              onChange={(v) => setPriority(v as 'Baja' | 'Media' | 'Alta')}
-              options={['Baja', 'Media', 'Alta'].map((p) => ({ value: p, label: p }))}
-              className="w-full"
-            />
-          </div>
-        </div>
-        <div>
-          <Label>Usuario responsable</Label>
-          <Select
-            value={assigneeId}
-            onChange={setAssigneeId}
-            options={users.filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))}
-            className="w-full"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Tipo de objeto</Label>
-            <Select
-              value={objectType}
-              onChange={(v) => {
-                setObjectType(v as 'none' | ObjectType)
-                setObjectId('')
-              }}
-              options={[
-                { value: 'none', label: 'Sin relación' },
-                { value: 'contact', label: 'Contacto' },
-                { value: 'company', label: 'Empresa' },
-                { value: 'deal', label: 'Negocio' },
-              ]}
-              className="w-full"
-            />
-          </div>
-          {objectType !== 'none' && (
-            <div>
-              <Label>Registro relacionado</Label>
-              <Select
-                value={objectId}
-                onChange={setObjectId}
-                options={[{ value: '', label: 'Selecciona…' }, ...objectOptions]}
-                className="w-full"
-              />
-            </div>
-          )}
-        </div>
-        <div>
-          <Label>Notas</Label>
-          <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </div>
-        <FormActions
-          onClose={onClose}
-          disabled={!title.trim()}
-          onSubmit={() => {
-            addTask({
-              title: title.trim(),
-              dueDate,
-              status: 'Pendiente',
-              priority,
-              assigneeId,
-              objectType: objectType === 'none' ? undefined : objectType,
-              objectId: objectType === 'none' ? undefined : objectId || undefined,
-              notes: notes.trim() || undefined,
-            })
-            onClose()
-            navigate('/tasks')
-          }}
-        />
-      </div>
-    </Modal>
-  )
-}
-
-function FormActions({
-  onClose,
-  onSubmit,
-  disabled,
-}: {
-  onClose: () => void
-  onSubmit: () => void
-  disabled: boolean
-}) {
-  return (
-    <div className="flex justify-end gap-2">
-      <Button onClick={onClose}>Cancelar</Button>
-      <Button variant="primary" onClick={onSubmit} disabled={disabled}>
-        Crear
-      </Button>
-    </div>
   )
 }

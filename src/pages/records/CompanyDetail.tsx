@@ -5,6 +5,8 @@ import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
+import RecordTasks from '../../components/tasks/RecordTasks'
+import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
@@ -14,6 +16,7 @@ export default function CompanyDetail() {
   const { id = '' } = useParams()
   const { record: company, loading: companyLoading } = useRecord('company', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
+  const [taskOpen, setTaskOpen] = useState(false)
   if (!company && companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
   if (!company) return <div className="p-6 text-sm text-navy-500">{'Empresa no encontrada.'} <Link to="/companies" className="text-link-500">Volver a empresas</Link></div>
 
@@ -27,7 +30,7 @@ export default function CompanyDetail() {
             <h1 className="text-lg font-semibold text-navy-700 leading-tight">{company.name}</h1>
             <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 break-all mt-0.5">{company.domain} ↗</a>
           </div></div>
-          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} />
+          <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} onTask={() => setTaskOpen(true)} />
         </Card>
         <AboutCard>
           <div><p className="text-xs text-navy-500 mb-0.5">Propietario de la empresa</p><RecordOwnerSelect objectType="company" recordId={company.id} className="w-full" inline /></div>
@@ -39,9 +42,11 @@ export default function CompanyDetail() {
       center={<ActivityTimeline objectType="company" objectId={company.id} description="Notas y actividades relacionadas con esta empresa." />}
       right={<>
         <RecordAssociations sourceType="company" sourceId={company.id} targets={['contact', 'deal']} />
+        <RecordTasks objectType="company" objectId={company.id} onAdd={() => setTaskOpen(true)} />
         <RecordAttachments objectType="company" objectId={company.id} />
       </>}
     />
     {noteOpen && <NoteComposer kind={noteOpen} target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
+    {taskOpen && <TaskFormDrawer open links={[{ type: 'company', id: company.id }]} onClose={() => setTaskOpen(false)} />}
   </>
 }

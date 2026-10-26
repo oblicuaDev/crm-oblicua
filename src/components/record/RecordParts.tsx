@@ -76,15 +76,15 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
 const actions = RECORD_ACTIONS
 const VISIBLE_ACTIONS = 5
 
-export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp }: { onNote: () => void; onCall: () => void; onMeeting: () => void; onWhatsapp: () => void }) {
+export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp, onTask }: { onNote: () => void; onCall: () => void; onMeeting: () => void; onWhatsapp: () => void; onTask?: () => void }) {
   const [more, setMore] = useState(false)
-  const handlers: Record<string, () => void> = { note: onNote, call: onCall, meeting: onMeeting, whatsapp: onWhatsapp }
+  const handlers: Record<string, (() => void) | undefined> = { note: onNote, call: onCall, meeting: onMeeting, whatsapp: onWhatsapp, task: onTask }
   const visible = actions.slice(0, VISIBLE_ACTIONS)
   const extra = actions.slice(VISIBLE_ACTIONS)
   return <div className="flex items-start gap-0.5 -mx-2">
     {visible.map((action) => {
       // Las acciones sin habilitar llegan en próximas etapas.
-      const enabled = ENABLED_ACTIONS.has(action.key)
+      const enabled = ENABLED_ACTIONS.has(action.key) && Boolean(handlers[action.key])
       return <div key={action.title} className="flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
       <Tooltip label={enabled ? action.title : `${action.title} · próximamente`}><button type="button" disabled={!enabled} onClick={enabled ? handlers[action.key] : undefined} aria-label={action.title}
         className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-white text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button></Tooltip>
@@ -98,7 +98,7 @@ export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp }: { onNot
       {more && <>
         <div className="fixed inset-0 z-10" onClick={() => setMore(false)} />
         <div role="menu" className="absolute right-0 top-10 z-20 w-48 bg-white border border-border-light rounded-lg shadow-lg py-1 text-left">
-          {extra.map((action) => ENABLED_ACTIONS.has(action.key)
+          {extra.map((action) => ENABLED_ACTIONS.has(action.key) && handlers[action.key]
             ? <button key={action.title} role="menuitem" type="button" onClick={() => { setMore(false); handlers[action.key]?.() }}
               className="w-full flex items-center gap-2 px-3 py-2 text-sm text-navy-700 hover:bg-canvas">
               <span>{action.icon}</span>{action.title}

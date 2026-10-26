@@ -9,7 +9,6 @@ import type {
   Product,
   Quote,
   Role,
-  Task,
   User,
 } from '../types'
 
@@ -57,16 +56,6 @@ export const activities: Activity[] = [
   { id: 'a8', type: 'call', objectType: 'deal', objectId: 'd1', authorId: 'u1', createdAt: '2026-08-14T16:00:00', outcome: 'Buzón de voz', durationMin: 1, body: 'Sin respuesta, se deja mensaje.' },
   { id: 'a9', type: 'meeting', objectType: 'company', objectId: 'co3', authorId: 'u2', createdAt: '2026-08-12T09:30:00', subject: 'Levantamiento de procesos', durationMin: 90, body: 'Recorrido por planta y levantamiento del proceso de inventarios.' },
   { id: 'a10', type: 'email', objectType: 'deal', objectId: 'd4', authorId: 'u3', createdAt: '2026-08-22T10:05:00', subject: 'Cotización funciones adicionales', body: 'Adjunto la cotización de las funciones adicionales solicitadas para agosto.', direction: 'saliente' },
-]
-
-export const tasks: Task[] = [
-  { id: 't1', title: 'Enviar propuesta ajustada a Clínica Longevidad', dueDate: '2026-08-24', status: 'Pendiente', priority: 'Alta', assigneeId: 'u1', objectType: 'deal', objectId: 'd2', createdAt: '2026-08-21', notes: 'Incluir alcance fase 2 como opcional.' },
-  { id: 't2', title: 'Llamar a Carlos Rivera para confirmar visita', dueDate: '2026-08-23', status: 'Pendiente', priority: 'Alta', assigneeId: 'u2', objectType: 'contact', objectId: 'c3', createdAt: '2026-08-20' },
-  { id: 't3', title: 'Actualizar datos de la cuenta Sucroal', dueDate: '2026-08-28', status: 'En progreso', priority: 'Media', assigneeId: 'u1', objectType: 'company', objectId: 'co1', createdAt: '2026-08-18' },
-  { id: 't4', title: 'Preparar demo para Papelería Cartagena', dueDate: '2026-08-26', status: 'Pendiente', priority: 'Media', assigneeId: 'u3', objectType: 'deal', objectId: 'd4', createdAt: '2026-08-19' },
-  { id: 't5', title: 'Seguimiento a Hector Ulloque', dueDate: '2026-08-22', status: 'Pendiente', priority: 'Alta', assigneeId: 'u2', objectType: 'contact', objectId: 'c5', createdAt: '2026-08-15' },
-  { id: 't6', title: 'Cerrar acta de mantenimiento anual', dueDate: '2026-08-15', status: 'Completada', priority: 'Media', assigneeId: 'u1', objectType: 'deal', objectId: 'd6', createdAt: '2026-08-05' },
-  { id: 't7', title: 'Revisar requerimientos de app móvil', dueDate: '2026-09-02', status: 'Pendiente', priority: 'Baja', assigneeId: 'u1', objectType: 'deal', objectId: 'd8', createdAt: '2026-08-12' },
 ]
 
 export const customFields: CustomField[] = [

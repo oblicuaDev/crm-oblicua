@@ -8,6 +8,7 @@ import ImportRecordsModal from '../components/ImportRecordsModal'
 import DealPreviewDrawer from '../components/DealPreviewDrawer'
 import PipelineRequiredModal from '../components/PipelineRequiredModal'
 import NoteComposer from '../components/NoteComposer'
+import TaskFormDrawer from '../components/tasks/TaskFormDrawer'
 import { ENABLED_ACTIONS, RECORD_ACTIONS } from '../components/record/actions'
 import RecordOwnerSelect from '../components/RecordOwnerSelect'
 import RecordListPage, { NameCell, type ListColumn } from '../components/list/RecordListPage'
@@ -19,6 +20,8 @@ import type { ListQuery } from '../lib/recordQueries'
 import type { Deal, PipelineStage } from '../types'
 
 type View = 'board' | 'list'
+/** Acciones rápidas de las tarjetas del tablero. */
+type CardAction = 'note' | 'call' | 'meeting' | 'whatsapp' | 'task'
 
 function readView(): View {
   try { return localStorage.getItem('crm-deals-view') === 'list' ? 'list' : 'board' } catch { return 'board' }
@@ -102,8 +105,8 @@ function DealBoard({ stages, query, openPreview }: { stages: PipelineStage[]; qu
   const toast = useToast()
   const { summary } = useDealStageSummary(query)
   const [dragging, setDragging] = useState<string | null>(null)
-  // Negocio y acción (nota, llamada o reunión) abiertos desde una tarjeta.
-  const [composer, setComposer] = useState<{ dealId: string; kind: 'note' | 'call' | 'meeting' | 'whatsapp' } | null>(null)
+  // Negocio y acción (nota, llamada, reunión, WhatsApp o tarea) abiertos desde una tarjeta.
+  const [composer, setComposer] = useState<{ dealId: string; kind: CardAction } | null>(null)
 
   async function drop(stageId: string) {
     const deal = dragging ? recordOf('deal', dragging) : undefined
@@ -123,7 +126,8 @@ function DealBoard({ stages, query, openPreview }: { stages: PipelineStage[]; qu
         dragging={dragging} onDragStart={setDragging} onDrop={() => { void drop(stage.id) }}
         openPreview={openPreview} onAction={(dealId, kind) => setComposer({ dealId, kind })} />)}
     </div>
-    {composer && <NoteComposer key={`${composer.kind}-${composer.dealId}`} kind={composer.kind} target={{ objectType: 'deal', id: composer.dealId }} onClose={() => setComposer(null)} />}
+    {composer && composer.kind !== 'task' && <NoteComposer key={`${composer.kind}-${composer.dealId}`} kind={composer.kind} target={{ objectType: 'deal', id: composer.dealId }} onClose={() => setComposer(null)} />}
+    {composer?.kind === 'task' && <TaskFormDrawer key={composer.dealId} open links={[{ type: 'deal', id: composer.dealId }]} onClose={() => setComposer(null)} />}
   </div>
 }
 
@@ -135,7 +139,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
   onDragStart: (id: string | null) => void
   onDrop: () => void
   openPreview: (id: string) => void
-  onAction: (id: string, kind: 'note' | 'call' | 'meeting' | 'whatsapp') => void
+  onAction: (id: string, kind: CardAction) => void
 }) {
   const { users, recordOf } = useCrm()
   const [pages, setPages] = useState(1)
@@ -200,13 +204,13 @@ function DealCardAssociations({ dealId, links }: { dealId: string; links: Return
 }
 
 /** Acciones rápidas al pie de la tarjeta: solo el ícono, alineadas a la derecha. */
-function DealCardActions({ dealName, onAction }: { dealName: string; onAction: (kind: 'note' | 'call' | 'meeting' | 'whatsapp') => void }) {
+function DealCardActions({ dealName, onAction }: { dealName: string; onAction: (kind: CardAction) => void }) {
   return <div className="mt-2 flex items-center justify-end gap-0.5 -mr-1" onClick={(event) => event.stopPropagation()}>
     {RECORD_ACTIONS.slice(0, 5).map((action) => {
       const enabled = ENABLED_ACTIONS.has(action.key)
       return <Tooltip key={action.key} label={enabled ? action.title : `${action.title} · próximamente`}>
         <button type="button" disabled={!enabled} draggable={false}
-          onClick={enabled ? () => onAction(action.key as 'note' | 'call' | 'meeting' | 'whatsapp') : undefined}
+          onClick={enabled ? () => onAction(action.key as CardAction) : undefined}
           aria-label={`${action.title} en ${dealName}`}
           className="w-6 h-6 rounded text-xs leading-none text-navy-500 transition-colors hover:bg-canvas hover:text-navy-700 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-navy-500">
           {action.icon}

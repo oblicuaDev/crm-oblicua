@@ -1,6 +1,6 @@
 # Estado actual del CRM
 
-**Corte: 25 de octubre de 2026 · rama `main`.** Este documento resume qué
+**Corte: 26 de octubre de 2026 · rama `main`.** Este documento resume qué
 está construido, cómo funciona, el esquema de datos y las reglas de trabajo del
 proyecto. Los archivos de `supabase/migrations/` son la fuente de verdad del
 esquema; `supabase/tests/` contiene las pruebas que lo verifican.
@@ -75,13 +75,14 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 
 | Pieza | Archivo | Qué hace |
 | --- | --- | --- |
-| Lista | `components/list/RecordListPage.tsx` | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
+| Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
 | Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
-| Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp); `ENABLED_ACTIONS` dice cuáles están activas |
+| Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp, tarea); `ENABLED_ACTIONS` dice cuáles están activas y la acción solo se habilita si quien la usa pasa su manejador |
 | Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
 | Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo |
 | Notas y actividades | `components/NoteComposer.tsx` | Ventana flotante arrastrable con `kind`: `note`, `meeting`, `call` o `whatsapp`; texto enriquecido saneado (`lib/richText.ts`) y adjuntos |
 | Importación | `components/ImportRecordsModal.tsx` + `lib/recordExcel.ts` | Plantilla y lectura de Excel **en el navegador** (el archivo no se sube). Columnas opcionales, listas desplegables y una validación asíncrona contra la base (`resolve`); sirve también para la cronología (`lib/timelineImport.ts`) |
+| Tareas | `components/tasks/` (`TaskFormDrawer`, `TaskDrawer`, `TaskParts`, `RecordTasks`), `lib/taskRepository.ts`, `lib/taskDisplay.ts`, `hooks/useTasks.ts` | Formulario de crear/editar, ficha en panel lateral, barra de progreso, casilla «mi parte», responsables y la caja «Tareas» de las fichas |
 | UI base | `components/ui.tsx` | `Drawer` animado, `Modal`, `ConfirmDialog`, `SortableHeader`, `MoneyInput`, botones e inputs |
 
 ---
@@ -97,8 +98,9 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Cronología: notas, reuniones, llamadas, WhatsApp, importación | Funcional | `activities`, `attachments` |
 | Archivos adjuntos | Funcional | `attachments`, Storage `record-attachments` |
 | Campos personalizados | Funcional (contactos, empresas, negocios) | `custom_fields` |
-| Dashboard | Parcial: contactos y negocios reales (conteos y sumas en la base); tareas y cotizaciones de prototipo | Mixto |
-| Tareas, cotizaciones, productos, comentarios | Prototipo en memoria | Se pierden al recargar |
+| Dashboard | Parcial: contactos, negocios y tareas reales (conteos y sumas en la base); cotizaciones de prototipo | Mixto |
+| Tareas | Funcional: lista, ficha en panel lateral, responsables múltiples, progreso, «mi parte» y asociaciones (falta configurar tipos personalizados desde la interfaz) | `task_types`, `tasks`, `task_assignees`, `task_contacts`, `task_companies`, `task_deals` |
+| Cotizaciones, productos, comentarios | Prototipo en memoria | Se pierden al recargar |
 | Equipo y matriz de permisos | Vista inicial | Perfil real; matriz en memoria (no autoriza nada) |
 
 ### Identidad visual
@@ -247,7 +249,7 @@ adjuntos. La cronología carga de a 20 con «Ver más».
   `participant_contact_ids` (misma fila, sin tabla aparte). La actividad
   aparece **también en la cronología de cada uno** y cuenta como su última
   actividad con la **fecha de la actividad** (`occurred_at`), no la del registro.
-- Correo, enviar correo y tarea siguen en la interfaz como «próximamente».
+- Correo y enviar correo siguen en la interfaz como «próximamente».
 
 **Importar cronología:** el menú «Acciones ▾» junto al título «Cronología»
 abre un modal para descargar la plantilla de Excel y subirla diligenciada. Una
@@ -296,6 +298,77 @@ await sendEmail({
   STARTTLS.
 - Para desplegar cambios: `supabase functions deploy send-email --use-api`.
 
+### Tareas (`/tasks`, `/tasks?task=:id`)
+
+**Interfaz**
+
+- **Lista** paginada de a 50 **en la base** (`listTaskIds` con `range` y
+  conteo de PostgREST, no `list_records`): «Mis tareas» / «Todas» (se recuerda
+  en el navegador), búsqueda por título, filtros de estado (por defecto «Por
+  hacer»), tipo, responsable y vencimiento (vencidas, hoy, próximas, sin
+  fecha), y orden por título, vencimiento, progreso o creación. Cada fila
+  muestra la casilla «mi parte», tipo, vencimiento (vencida en rojo),
+  responsables (✓ quien ya completó), barra de progreso y el primer registro
+  asociado.
+- **Ficha** en panel lateral (`TaskDrawer`), también por enlace
+  `?task=<id>`: progreso con «x de y partes», casilla para marcar o desmarcar
+  **solo la parte del usuario en sesión** (sin responsables: terminar o
+  reabrir la tarea), responsables y su estado, detalles, asociaciones con las
+  cajas comunes (`RecordAssociations` con `sourceType="task"`), «Editar» y
+  «Eliminar» (borrado lógico, con confirmación).
+- **Formulario** (`TaskFormDrawer`) para crear y editar: título, tipo (los de
+  la cuenta), fecha y hora de vencimiento, varios responsables con
+  `UserPicker` (por defecto quien crea) y descripción. Se abre desde la lista,
+  el «+» del encabezado, la acción rápida «Tarea» (fichas, vistas previas y
+  tarjetas del tablero) y la caja «Tareas» de las fichas; desde un registro, la
+  tarea queda asociada a él.
+- Fichas de contacto, empresa y negocio: caja **«Tareas»** con las asociadas
+  (pendientes primero), «+ Agregar» y quitar la asociación.
+- Inicio: «Tareas vencidas» y «Tareas próximas» se consultan en la base.
+- Estado en `CrmContext`: tipos de tarea (con la configuración), caché de
+  tareas por id (`taskOf`, `fetchTasks`, `requestTasks`) y `taskListVersion`.
+  Las mutaciones son **optimistas**: «mi parte», estado, campos y responsables
+  se ven al instante con el progreso calculado en el cliente
+  (`deriveTaskProgress`, réplica de `oblicua_private.sync_task_progress`),
+  luego se lee lo que calculó la base y, si la base rechaza el cambio, se
+  revierten.
+- La búsqueda por título distingue tildes (usa `ilike`, no `fold`).
+
+**Base de datos** (`20261103090000_task_module.sql`)
+
+- **Estados fijos** para todas las cuentas: `todo` («Por hacer») y `done`
+  («Terminada»).
+- **Tipos configurables por cuenta** (`task_types`). Cada cuenta nueva recibe
+  tres tipos base, marcados con `system_key`: Llamada (`call`), Correo
+  (`email`) y Reunión (`meeting`); la migración los creó también en las cuentas
+  existentes. Los tipos base no se renombran ni se archivan. El
+  superadministrador agrega tipos personalizados como filas (nunca columnas) y
+  los archiva; un tipo con tareas activas no se archiva.
+- **Responsables múltiples** (`task_assignees`, N:M): usuarios activos de la
+  cuenta, sin repetir. Cualquier miembro asigna o quita (borrado lógico);
+  **solo el propio responsable marca su parte** (`is_completed`) y la base pone
+  `completed_at`.
+- **Progreso** (`tasks.progress`, `numeric(5,2)`, lo calcula la base; el
+  cliente no lo escribe):
+  - Con responsables: `round(completadas × 100 / responsables activos, 2)`.
+    Cada responsable aporta la misma fracción (1 de 3 = 33.33; 2 de 3 = 66.67).
+    La tarea pasa a «Terminada» sola cuando todos completan y se reabre si
+    alguien desmarca; cambiar el estado a mano se rechaza.
+  - Agregar o quitar un responsable recalcula el porcentaje (quitar al único
+    pendiente de 3 deja 2 de 2 = 100 % y la tarea terminada).
+  - Sin responsables: el estado es manual y el progreso es 0 o 100.
+  - Triggers: `tasks_sync_progress` (BEFORE en `tasks`, hace el cálculo) y
+    `task_assignees_refresh_progress` (AFTER en `task_assignees`, provoca el
+    recálculo).
+- **Asociaciones** (N:M, una fila por par, como las de negocios):
+  `task_contacts`, `task_companies` y `task_deals`. Solo se asocian tareas y
+  registros activos de la misma cuenta (FK compuesta + trigger); quitar la
+  asociación es borrado lógico y luego se puede volver a asociar. No generan
+  actividad en la cronología. Para la interfaz se registran en `PAIRS` de
+  `lib/associationRepository.ts` con tipo `task`.
+- Cualquier miembro crea, edita y archiva tareas; quien archiva sigue viendo la
+  tarea archivada. Una tarea archivada no recibe responsables ni asociaciones.
+
 ### Campos personalizados (Configuración → Campos)
 
 Por cuenta y por objeto (contacto, empresa, negocio). Tipos: texto, texto
@@ -307,12 +380,15 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 ### Pendiente
 
 - Archivar/restaurar contactos, empresas y negocios desde la interfaz.
-- Tareas, cotizaciones, productos y comentarios persistentes.
+- Configuración → Tipos de tarea (crear, renombrar y archivar los
+  personalizados; la base ya lo admite para el superadministrador).
+- Búsqueda de tareas sin tildes (hoy `ilike` sobre el título).
+- Cotizaciones, productos y comentarios persistentes.
 - Invitar usuarios a una cuenta existente; permisos por rol reales.
 - Buscador de la cronología del lado del servidor (hoy busca en las actividades
   ya cargadas).
-- Correo, enviar correo y tareas como actividades reales.
-- Tareas, cotizaciones y creación rápida usan selectores con los **primeros 200**
+- Correo y enviar correo como actividades reales.
+- Cotizaciones usan selectores con los **primeros 200**
   registros por nombre (prototipo); al hacerlos persistentes deben usar un
   selector con búsqueda (`useRecordSearch`).
 - La importación de cronología compara correos en minúsculas: un contacto
@@ -351,6 +427,16 @@ erDiagram
     CONTACTS ||--o{ ATTACHMENTS : "adjuntos"
     COMPANIES ||--o{ ATTACHMENTS : "adjuntos"
     DEALS ||--o{ ATTACHMENTS : "adjuntos"
+    ORGANIZATIONS ||--o{ TASK_TYPES : "configura"
+    TASK_TYPES ||--o{ TASKS : "tipo"
+    TASKS ||--o{ TASK_ASSIGNEES : "responsables"
+    PROFILES ||--o{ TASK_ASSIGNEES : "asignado"
+    TASKS ||--o{ TASK_CONTACTS : ""
+    TASKS ||--o{ TASK_COMPANIES : ""
+    TASKS ||--o{ TASK_DEALS : ""
+    CONTACTS ||--o{ TASK_CONTACTS : ""
+    COMPANIES ||--o{ TASK_COMPANIES : ""
+    DEALS ||--o{ TASK_DEALS : ""
 ```
 
 | Tabla | Columnas propias | Reglas clave |
@@ -370,12 +456,19 @@ erDiagram
 | `email_messages` | `recipients` (text[]), `subject`, `status`, `error` | Lo escribe la función `send-email` con la sesión de quien envía; máx. 100 por usuario por hora |
 | `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; solo el autor edita o archiva |
 
+| `task_types` | `name`, `system_key` (`call`/`email`/`meeting` o nulo), `position` | Tipos base sembrados por cuenta (trigger en `organizations`), no se renombran ni archivan; nombre activo único; solo superadmin crea y archiva; no se archiva un tipo con tareas activas |
+| `tasks` | `title`, `description`, `task_type_id`, `status` (`todo`/`done`), `progress` (0–100), `due_at`, `completed_at` | Tipo activo de la cuenta (FK compuesta + trigger); `progress` y `completed_at` los calcula la base; con responsables el estado se deriva de ellos |
+| `task_assignees` | `task_id`, `user_id`, `is_completed`, `completed_at` | Usuario activo de la cuenta, par activo único; solo el responsable cambia `is_completed`; recalcula el progreso de la tarea |
+| `task_contacts`, `task_companies`, `task_deals` | `task_id` + `contact_id` / `company_id` / `deal_id` | Par activo único; tarea y registro activos de la misma cuenta |
+
 Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
 `is_superadmin`, `is_free_email_domain`, `company_domain_from_email`, validadores
 de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
 `last_activity_at`, incluidas las actividades donde el contacto participa),
-`validate_participants`, `protect_pipeline_in_use`, `fold` (texto sin tildes) y
-`record_list_source`. Expuestas (seguridad del invocador, la RLS aplica):
+`validate_participants`, `protect_pipeline_in_use`, `fold` (texto sin tildes),
+`record_list_source` y, para tareas, `seed_task_types`, `protect_task_type`,
+`validate_task_type`, `validate_task_assignee`, `sync_task_progress`,
+`refresh_task_progress` y `validate_task_link`. Expuestas (seguridad del invocador, la RLS aplica):
 `public.organization_members()` (miembros activos de la propia cuenta con su
 correo), `public.list_records(...)` (página de ids ordenada + total, con
 búsqueda, propietario, fechas, pipeline, etapa y filtros de campos Y/O) y
@@ -420,6 +513,7 @@ filtros).
 23. `20261101100000_call_activities.sql` — llamadas: contacto, sentido y fecha.
 24. `20261101110000_whatsapp_activities.sql` — WhatsApp con los mismos campos de la llamada.
 25. `20261102090000_email_messages.sql` — registro de correos enviados y límite por hora.
+26. `20261103090000_task_module.sql` — tareas: tipos configurables con tipos base por cuenta, responsables múltiples, progreso calculado y asociaciones con contactos, empresas y negocios.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -431,7 +525,8 @@ npm run build
 npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
-         server_side_lists meeting_activities call_activities timeline_import email_messages; do
+         server_side_lists meeting_activities call_activities timeline_import email_messages \
+         task_isolation task_progress; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```
