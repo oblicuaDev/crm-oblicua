@@ -163,10 +163,9 @@ begin
   update public.webhook_deliveries set next_attempt_at = now() - interval '1 second' where id = delivery;
   select * into claimed from public.claim_webhook_deliveries(10) c where c.id = delivery;
   if claimed.attempts <> 2 or claimed.payload <> first_payload then raise exception 'El reintento cambió el payload'; end if;
-  if public.complete_webhook_delivery(delivery, 200, 'ok', null, 80) <> 'success'
-      or (select delivered_at from public.webhook_deliveries where id = delivery) is null then
-    raise exception 'No quedó entregado';
-  end if;
+  -- En dos sentencias: dentro de una misma expresión la subconsulta no ve el cambio de la función.
+  if public.complete_webhook_delivery(delivery, 200, 'ok', null, 80) <> 'success' then raise exception 'No quedó entregado'; end if;
+  if (select delivered_at from public.webhook_deliveries where id = delivery) is null then raise exception 'Sin fecha de entrega'; end if;
   -- Sin conexión en el sexto intento: queda fallido.
   update public.webhook_deliveries set attempts = 6 where event = 'deal.stage_changed';
   if public.complete_webhook_delivery((select id from public.webhook_deliveries where event = 'deal.stage_changed'), null, null, 'No se pudo conectar', 10000) <> 'failed' then
@@ -243,8 +242,10 @@ begin
   if contact->'custom_fields'->>'documento' <> '00123' or contact->'owner'->>'id' <> current_setting('qa.w_a') then
     raise exception 'Contacto por API inesperado: %', contact;
   end if;
-  if (select c.created from public.integration_upsert_contact(key.organization_id, key.user_id, '{"email":"JUAN.API@example.invalid","phone":"3200000000"}') c)
-      or (select count(*) from public.contacts where lower(email) = 'juan.api@example.invalid') <> 1
+  if (select c.created from public.integration_upsert_contact(key.organization_id, key.user_id, '{"email":"JUAN.API@example.invalid","phone":"3200000000"}') c) then
+    raise exception 'Se duplicó el contacto';
+  end if;
+  if (select count(*) from public.contacts where lower(email) = 'juan.api@example.invalid') <> 1
       or (select phone from public.contacts where email = 'juan.api@example.invalid') <> '3200000000' then
     raise exception 'El correo existente no se actualizó';
   end if;
