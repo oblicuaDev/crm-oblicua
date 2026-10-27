@@ -7,6 +7,7 @@ import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
 import RecordTasks from '../../components/tasks/RecordTasks'
+import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
 import { Avatar, Card, cop } from '../../components/ui'
@@ -49,6 +50,7 @@ export default function DealDetail() {
       right={<>
         <RecordAssociations sourceType="deal" sourceId={deal.id} targets={['contact', 'company']} />
         <RecordTasks objectType="deal" objectId={deal.id} onAdd={() => setTaskOpen(true)} />
+        <RecordInvoices objectType="deal" objectId={deal.id} />
         <AssociationCard title="Cotizaciones" items={relatedQuotes} onAdd={() => navigate(`/quotes/new?deal=${deal.id}`)} />
         <RecordAttachments objectType="deal" objectId={deal.id} />
       </>}

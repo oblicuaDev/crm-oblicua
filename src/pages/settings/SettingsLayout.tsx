@@ -7,6 +7,7 @@ const tabs = [
   { to: '/settings/permissions', label: 'Permisos' },
   { to: '/settings/fields', label: 'Campos' },
   { to: '/settings/pipelines', label: 'Pipelines' },
+  { to: '/settings/products', label: 'Productos' },
   { to: '/settings/integrations', label: 'Integraciones' },
 ]
 

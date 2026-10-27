@@ -12,6 +12,7 @@ const navItems = [
   { to: '/companies', label: 'Empresas', icon: CompaniesIcon },
   { to: '/deals', label: 'Negocios', icon: DealsIcon },
   { to: '/quotes', label: 'Cotizaciones', icon: QuotesIcon },
+  { to: '/invoices', label: 'Facturas', icon: InvoicesIcon },
   { to: '/tasks', label: 'Tareas', icon: TasksIcon },
 ]
 
@@ -189,6 +190,15 @@ function QuotesIcon(props: React.SVGProps<SVGSVGElement>) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
       <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" strokeLinejoin="round" />
       <path d="M14 3v5h5M9 13h6M9 17h4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function InvoicesIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" strokeLinejoin="round" />
+      <path d="M9 8h6M9 12h6M9 16h3" strokeLinecap="round" />
     </svg>
   )
 }

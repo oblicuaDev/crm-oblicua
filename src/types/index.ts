@@ -129,14 +129,66 @@ export const QUOTE_STATUSES: QuoteStatus[] = [
   'Vencida',
 ]
 
-/** Catálogo de productos/servicios reutilizables en cotizaciones. */
+/** Catálogo de productos y servicios de la cuenta, usado en facturas y cotizaciones. */
 export type Product = {
   id: string
   name: string
+  /** Código o referencia interna. */
+  code?: string
   description?: string
+  /** Precio unitario antes de IVA (COP). */
   unitPrice: number
   unit: string
+  /** IVA sugerido para las líneas, en porcentaje. */
+  taxRate: number
+  /** Inactivo: no se ofrece en documentos nuevos. */
   active: boolean
+}
+
+/** Estados fijos para todas las cuentas. */
+export type InvoiceStatus = 'draft' | 'issued' | 'paid' | 'cancelled'
+
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  draft: 'Borrador',
+  issued: 'Emitida',
+  paid: 'Pagada',
+  cancelled: 'Anulada',
+}
+
+export type InvoiceItem = {
+  productId?: string
+  name: string
+  description?: string
+  unit?: string
+  quantity: number
+  unitPrice: number
+  discountPct: number
+  taxRate: number
+}
+
+/** Factura registrada en el CRM (la emisión fiscal ocurre fuera). */
+export type Invoice = {
+  id: string
+  number: string
+  status: InvoiceStatus
+  /** Fechas AAAA-MM-DD. */
+  issueDate: string
+  dueDate?: string
+  paidOn?: string
+  /** Asesor comercial (informes y comisiones). */
+  ownerId: string
+  contactId?: string
+  companyId?: string
+  dealId?: string
+  notes?: string
+  /** Los calcula la base a partir de las líneas. */
+  subtotal: number
+  discountTotal: number
+  taxTotal: number
+  total: number
+  createdBy: string
+  createdAt: string
+  items: InvoiceItem[]
 }
 
 export type QuoteLineItem = {

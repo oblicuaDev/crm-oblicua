@@ -78,13 +78,13 @@ export const customValues: CustomValues = {
 }
 
 export const products: Product[] = [
-  { id: 'p1', name: 'Diseño UX/UI', description: 'Diseño de interfaz y experiencia por pantalla.', unitPrice: 850000, unit: 'pantalla', active: true },
-  { id: 'p2', name: 'Desarrollo frontend', description: 'Implementación de interfaz en React.', unitPrice: 180000, unit: 'hora', active: true },
-  { id: 'p3', name: 'Desarrollo backend', description: 'API, integraciones y base de datos.', unitPrice: 200000, unit: 'hora', active: true },
-  { id: 'p4', name: 'Agente IA a la medida', description: 'Diseño e implementación de agente conversacional.', unitPrice: 12000000, unit: 'proyecto', active: true },
-  { id: 'p5', name: 'Soporte mensual', description: 'Mesa de ayuda y mantenimiento correctivo.', unitPrice: 2400000, unit: 'mes', active: true },
-  { id: 'p6', name: 'Capacitación al equipo', description: 'Sesión de formación para usuarios finales.', unitPrice: 1200000, unit: 'sesión', active: true },
-  { id: 'p7', name: 'Hosting y monitoreo', description: 'Infraestructura administrada.', unitPrice: 950000, unit: 'mes', active: false },
+  { id: 'p1', name: 'Diseño UX/UI', description: 'Diseño de interfaz y experiencia por pantalla.', unitPrice: 850000, unit: 'pantalla', taxRate: 19, active: true },
+  { id: 'p2', name: 'Desarrollo frontend', description: 'Implementación de interfaz en React.', unitPrice: 180000, unit: 'hora', taxRate: 19, active: true },
+  { id: 'p3', name: 'Desarrollo backend', description: 'API, integraciones y base de datos.', unitPrice: 200000, unit: 'hora', taxRate: 19, active: true },
+  { id: 'p4', name: 'Agente IA a la medida', description: 'Diseño e implementación de agente conversacional.', unitPrice: 12000000, unit: 'proyecto', taxRate: 19, active: true },
+  { id: 'p5', name: 'Soporte mensual', description: 'Mesa de ayuda y mantenimiento correctivo.', unitPrice: 2400000, unit: 'mes', taxRate: 19, active: true },
+  { id: 'p6', name: 'Capacitación al equipo', description: 'Sesión de formación para usuarios finales.', unitPrice: 1200000, unit: 'sesión', taxRate: 19, active: true },
+  { id: 'p7', name: 'Hosting y monitoreo', description: 'Infraestructura administrada.', unitPrice: 950000, unit: 'mes', taxRate: 19, active: false },
 ]
 
 export const quotes: Quote[] = [

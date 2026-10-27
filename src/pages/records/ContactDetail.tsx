@@ -6,6 +6,7 @@ import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import RecordTasks from '../../components/tasks/RecordTasks'
+import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
@@ -44,6 +45,7 @@ export default function ContactDetail() {
       right={<>
         <RecordAssociations sourceType="contact" sourceId={contact.id} targets={['deal', 'contact', 'company']} />
         <RecordTasks objectType="contact" objectId={contact.id} onAdd={() => setTaskOpen(true)} />
+        <RecordInvoices objectType="contact" objectId={contact.id} />
         <RecordAttachments objectType="contact" objectId={contact.id} />
       </>}
     />

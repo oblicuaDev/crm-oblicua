@@ -1,0 +1,158 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useCrm } from '../../context/CrmContext'
+import { useToast } from '../../context/ToastContext'
+import { archiveInvoice, invoiceErrorMessage, itemAmounts, setInvoiceStatus, updateInvoiceDetails } from '../../lib/invoiceRepository'
+import { useCanEditInvoice, useInvoice } from '../../hooks/useInvoices'
+import { formatDay } from '../../lib/invoiceDisplay'
+import { InvoiceStatusBadge, RecordLink, RecordSearchSelect } from '../../components/invoices/InvoiceParts'
+import UserPicker from '../../components/UserPicker'
+import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Textarea, cop, formatDateTime } from '../../components/ui'
+import { InvoiceTotalsCard } from './InvoiceEditor'
+import type { Invoice, InvoiceStatus } from '../../types'
+
+/** Ficha de una factura: líneas, totales, cliente, negocio y cambios de estado. */
+export default function InvoiceDetail() {
+  const { id } = useParams()
+  const { invoice, loading, missing } = useInvoice(id)
+  if (loading && !invoice) return <p className="p-6 text-sm text-navy-500">Cargando factura…</p>
+  if (missing || !invoice) return <p className="p-6 text-sm text-navy-500">La factura no existe o fue eliminada. <Link to="/invoices" className="text-link-500">Volver a facturas</Link></p>
+  return <InvoiceView invoice={invoice} />
+}
+
+function InvoiceView({ invoice }: { invoice: Invoice }) {
+  const { users, userById, productById, currentUser, bumpInvoices } = useCrm()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const canEdit = useCanEditInvoice()(invoice)
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState<'cancel' | 'delete' | null>(null)
+  const [paying, setPaying] = useState(false)
+  const [paidOn, setPaidOn] = useState(new Date().toLocaleDateString('en-CA'))
+  const [notes, setNotes] = useState(invoice.notes ?? '')
+
+  async function run(action: () => Promise<void>, success: string) {
+    setBusy(true)
+    try {
+      await action()
+      bumpInvoices()
+      toast.success(success, { description: invoice.number })
+      return true
+    } catch (cause) {
+      toast.error('No se pudo guardar', { description: invoiceErrorMessage(cause) })
+      return false
+    } finally { setBusy(false) }
+  }
+  const changeStatus = (status: InvoiceStatus, success: string, day?: string) => run(() => setInvoiceStatus(invoice.id, status, day), success)
+  const owners = users.filter((user) => user.active || user.id === invoice.ownerId)
+  const open = invoice.status === 'draft' || invoice.status === 'issued'
+
+  return <div className="p-6 max-w-6xl">
+    <Link to="/invoices" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">← Facturas</Link>
+    <div className="flex flex-wrap items-start gap-3 mb-5">
+      <div>
+        <div className="flex items-center gap-3"><h1 className="text-xl font-semibold text-navy-700">Factura {invoice.number}</h1><InvoiceStatusBadge invoice={invoice} /></div>
+        <p className="text-sm text-navy-500 mt-0.5">Registrada el {formatDateTime(invoice.createdAt)} por {userById(invoice.createdBy)?.name ?? '—'}</p>
+      </div>
+      {canEdit && <div className="ml-auto flex flex-wrap gap-2">
+        {invoice.status === 'draft' && <>
+          <Button onClick={() => setConfirm('delete')} disabled={busy}>Eliminar</Button>
+          <Button onClick={() => navigate(`/invoices/${invoice.id}/edit`)} disabled={busy}>Editar</Button>
+          <Button variant="primary" onClick={() => { void changeStatus('issued', 'Factura emitida') }} disabled={busy}>Emitir</Button>
+        </>}
+        {invoice.status === 'issued' && <Button variant="primary" onClick={() => setPaying(true)} disabled={busy}>Registrar pago</Button>}
+        {invoice.status === 'paid' && <Button onClick={() => { void changeStatus('issued', 'Pago revertido') }} disabled={busy}>Revertir pago</Button>}
+        {open && <Button onClick={() => setConfirm('cancel')} disabled={busy}>Anular</Button>}
+      </div>}
+    </div>
+    {!canEdit && invoice.status !== 'cancelled' && <p className="mb-4 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede modificar esta factura.</p>}
+
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
+      <div className="space-y-4">
+        <Card className="p-5 grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Field label="Empresa" value={invoice.companyId && <RecordLink type="company" id={invoice.companyId} />} />
+          <Field label="Contacto" value={invoice.contactId && <RecordLink type="contact" id={invoice.contactId} />} />
+          <Field label="Fecha de emisión" value={formatDay(invoice.issueDate)} />
+          <Field label="Pagada el" value={invoice.paidOn && formatDay(invoice.paidOn)} />
+        </Card>
+
+        <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
+          <thead><tr className="border-b border-border-light text-left text-navy-500">
+            <th className="py-2.5 px-4 font-medium">Concepto</th>
+            <th className="py-2.5 px-4 font-medium text-right">Cantidad</th>
+            <th className="py-2.5 px-4 font-medium text-right">Precio unitario</th>
+            <th className="py-2.5 px-4 font-medium text-right">Desc.</th>
+            <th className="py-2.5 px-4 font-medium text-right">IVA</th>
+            <th className="py-2.5 px-4 font-medium text-right">Total</th>
+          </tr></thead>
+          <tbody>{invoice.items.map((item, index) => <tr key={index} className="border-b border-border-light last:border-0 align-top">
+            <td className="py-2.5 px-4">
+              <p className="text-navy-700 font-medium">{item.name}</p>
+              {item.description && <p className="text-xs text-navy-500">{item.description}</p>}
+              {item.productId && <p className="text-xs text-navy-500">Catálogo{productById(item.productId)?.code ? ` · ${productById(item.productId)?.code}` : ''}</p>}
+            </td>
+            <td className="py-2.5 px-4 text-right text-navy-700 whitespace-nowrap">{item.quantity.toLocaleString('es-CO')}{item.unit ? ` ${item.unit}` : ''}</td>
+            <td className="py-2.5 px-4 text-right text-navy-700 whitespace-nowrap">{cop.format(item.unitPrice)}</td>
+            <td className="py-2.5 px-4 text-right text-navy-700">{item.discountPct ? `${item.discountPct} %` : '—'}</td>
+            <td className="py-2.5 px-4 text-right text-navy-700">{item.taxRate} %</td>
+            <td className="py-2.5 px-4 text-right text-navy-700 font-medium whitespace-nowrap">{cop.format(itemAmounts(item).total)}</td>
+          </tr>)}</tbody>
+        </table></Card>
+
+        <Card className="p-4">
+          <Label>Notas internas</Label>
+          {canEdit && invoice.status !== 'cancelled'
+            ? <Textarea rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)}
+                onBlur={() => { if (notes.trim() !== (invoice.notes ?? '')) void run(() => updateInvoiceDetails(invoice.id, { notes }), 'Notas guardadas') }} />
+            : <p className="text-sm text-navy-700 whitespace-pre-wrap">{invoice.notes || '—'}</p>}
+        </Card>
+      </div>
+
+      <div className="space-y-4">
+        <InvoiceTotalsCard totals={invoice} />
+        <Card className="p-4 space-y-4">
+          <p className="text-xs text-navy-500">El asesor, el negocio y el vencimiento se pueden corregir aun después de emitir.</p>
+          <div><Label>Asesor</Label>
+            {canEdit && invoice.status !== 'cancelled'
+              ? <UserPicker users={owners} value={invoice.ownerId} disabled={busy} className="w-full"
+                  onChange={(ownerId) => { if (ownerId !== invoice.ownerId) void run(() => updateInvoiceDetails(invoice.id, { ownerId }), 'Asesor actualizado') }} />
+              : <p className="text-sm text-navy-700">{userById(invoice.ownerId)?.name ?? '—'}</p>}
+          </div>
+          <div><Label>Negocio</Label>
+            {canEdit && invoice.status !== 'cancelled'
+              ? <RecordSearchSelect type="deal" label="Negocio" value={invoice.dealId ?? ''} disabled={busy}
+                  onChange={(dealId) => { void run(() => updateInvoiceDetails(invoice.id, { dealId }), dealId ? 'Negocio relacionado' : 'Negocio quitado') }} />
+              : <RecordLink type="deal" id={invoice.dealId} />}
+          </div>
+          <div><Label>Vencimiento</Label>
+            {canEdit && invoice.status !== 'cancelled'
+              ? <Input type="date" value={invoice.dueDate ?? ''} min={invoice.issueDate} disabled={busy}
+                  onChange={(e) => { void run(() => updateInvoiceDetails(invoice.id, { dueDate: e.target.value }), 'Vencimiento actualizado') }} />
+              : <p className="text-sm text-navy-700">{formatDay(invoice.dueDate)}</p>}
+          </div>
+        </Card>
+      </div>
+    </div>
+
+    <Modal open={paying} title="Registrar pago" onClose={() => setPaying(false)}>
+      <form className="space-y-4" onSubmit={(event) => {
+        event.preventDefault()
+        void changeStatus('paid', 'Pago registrado', paidOn).then((ok) => { if (ok) setPaying(false) })
+      }}>
+        <div><Label>Fecha de pago</Label><Input type="date" required value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
+        <p className="text-sm text-navy-500">Total pagado: <strong className="text-navy-700">{cop.format(invoice.total)}</strong></p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={() => setPaying(false)} disabled={busy}>Cancelar</Button>
+          <Button type="submit" variant="primary" disabled={busy || !paidOn}>{busy ? 'Guardando…' : 'Registrar pago'}</Button>
+        </div>
+      </form>
+    </Modal>
+    <ConfirmDialog open={confirm === 'cancel'} busy={busy} title="Anular factura" confirmLabel="Anular"
+      message={<>¿Anular la factura <strong>{invoice.number}</strong>? Deja de contar en los informes de ventas y no se puede revertir.</>}
+      onCancel={() => setConfirm(null)} onConfirm={() => { void changeStatus('cancelled', 'Factura anulada').then(() => setConfirm(null)) }} />
+    <ConfirmDialog open={confirm === 'delete'} busy={busy} title="Eliminar borrador"
+      message={<>¿Eliminar el borrador <strong>{invoice.number}</strong>?</>}
+      onCancel={() => setConfirm(null)}
+      onConfirm={() => { void run(() => archiveInvoice(invoice.id, currentUser.id), 'Borrador eliminado').then((ok) => { if (ok) navigate('/invoices') }) }} />
+  </div>
+}

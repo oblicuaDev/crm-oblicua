@@ -100,7 +100,9 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Campos personalizados | Funcional (contactos, empresas, negocios) | `custom_fields` |
 | Dashboard | Parcial: contactos, negocios y tareas reales (conteos y sumas en la base); cotizaciones de prototipo | Mixto |
 | Tareas | Funcional: lista, ficha en panel lateral, responsables múltiples, progreso, «mi parte» y asociaciones (falta configurar tipos personalizados desde la interfaz) | `task_types`, `tasks`, `task_assignees`, `task_contacts`, `task_companies`, `task_deals` |
-| Cotizaciones, productos, comentarios | Prototipo en memoria | Se pierden al recargar |
+| Catálogo de productos | Funcional: Configuración → Productos (administradores); se elige en facturas y cotizaciones | `products` |
+| Facturas | Funcional: registro (sin emisión fiscal), estados, relación con clientes y negocios, informe de ventas por asesor | `invoices`, `invoice_items` |
+| Cotizaciones, comentarios | Prototipo en memoria (las cotizaciones ya usan el catálogo real) | Se pierden al recargar |
 | Equipo y matriz de permisos | Vista inicial | Perfil real; matriz en memoria (no autoriza nada) |
 
 ### Identidad visual
@@ -369,6 +371,60 @@ await sendEmail({
 - Cualquier miembro crea, edita y archiva tareas; quien archiva sigue viendo la
   tarea archivada. Una tarea archivada no recibe responsables ni asociaciones.
 
+### Catálogo de productos (`/settings/products`)
+
+- Filas por cuenta en `products`: nombre (único activo por cuenta, sin distinguir
+  mayúsculas), código opcional (único), descripción, unidad, **precio unitario
+  antes de IVA** (`numeric(15,2)`, COP) e **IVA sugerido** (%).
+- **Activo / inactivo:** un producto inactivo deja de ofrecerse en facturas y
+  cotizaciones nuevas, pero sigue en los documentos que ya lo usan. Eliminar es
+  borrado lógico (el nombre se puede volver a usar).
+- Todos los miembros consultan el catálogo; **solo `superadmin` y `admin`**
+  crean, editan y eliminan (RLS con `oblicua_private.is_account_admin()`).
+- Se carga con la configuración en `CrmContext` (`products`, `productById`,
+  `addProduct`, `editProduct`, `removeProduct`); `lib/productRepository.ts`.
+- Al elegir un producto en una línea se **copian** nombre, unidad, precio e IVA:
+  cambiar el catálogo no altera documentos registrados.
+
+### Facturas (`/invoices`, `/invoices/new`, `/invoices/:id`, `/invoices/:id/edit`)
+
+El CRM **registra** las facturas emitidas en el sistema de facturación para el
+seguimiento de ventas y las comisiones. **No** genera, emite ni valida la
+factura electrónica ante la DIAN (pendiente de confirmar en requerimientos).
+
+- **Campos:** número (único activo por cuenta), fecha de emisión, vencimiento,
+  **asesor** (`owner_id`, base del informe y las comisiones; por defecto quien
+  registra), cliente (**empresa y/o contacto, al menos uno**), negocio
+  opcional, notas internas y líneas.
+- **Líneas** (`invoice_items`): producto del catálogo (opcional), concepto,
+  descripción, unidad, cantidad, precio unitario, descuento % e IVA %. Los
+  valores de la línea son columnas calculadas y los **totales de la factura**
+  (subtotal, descuentos, IVA, total) los calcula la base
+  (`sync_invoice_totals`); el cliente no los escribe. `lib/invoiceRepository.ts`
+  replica el cálculo para mostrarlo mientras se edita.
+- **Estados fijos:** `draft` (Borrador) → `issued` (Emitida) → `paid` (Pagada,
+  con fecha de pago); Borrador o Emitida → `cancelled` (Anulada, definitivo).
+  «Revertir pago» vuelve de Pagada a Emitida. Una emitida con vencimiento
+  pasado se muestra **Vencida** (se deriva, no es un estado).
+- **Bloqueos:** solo los borradores cambian líneas y se eliminan (borrado
+  lógico); tras emitir no cambian número, fecha ni cliente. Asesor, negocio,
+  vencimiento y notas se pueden corregir mientras no esté anulada.
+- **Permisos:** todos los miembros ven las facturas de la cuenta y registran
+  nuevas; editan el **asesor**, **quien la registró** y `superadmin`, `admin` o
+  `manager` (`oblicua_private.can_edit_invoice`).
+- **Guardar** usa `public.save_invoice(p_id, p_invoice, p_items)`: guarda el
+  borrador y reemplaza sus líneas en una sola transacción (seguridad del
+  invocador, aplica la RLS). Las líneas anteriores quedan archivadas.
+- **Informe:** `public.invoice_sales_by_owner(p_from, p_to)` suma por asesor las
+  facturas emitidas y pagadas (cantidad, subtotal, IVA, total y pagado) por
+  fecha de emisión. La lista de facturas lo muestra arriba («Ventas por
+  asesor», por defecto el mes en curso) y filtra por número, estado, asesor y
+  fechas.
+- Fichas de contacto, empresa y negocio: caja **«Facturas»** con las 20 más
+  recientes y «+ Agregar», que abre el registro ya relacionado
+  (`/invoices/new?deal=…`; con un negocio completa contacto y empresa
+  asociados).
+
 ### Campos personalizados (Configuración → Campos)
 
 Por cuenta y por objeto (contacto, empresa, negocio). Tipos: texto, texto
@@ -383,7 +439,11 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 - Configuración → Tipos de tarea (crear, renombrar y archivar los
   personalizados; la base ya lo admite para el superadministrador).
 - Búsqueda de tareas sin tildes (hoy `ilike` sobre el título).
-- Cotizaciones, productos y comentarios persistentes.
+- Cotizaciones y comentarios persistentes (las cotizaciones deben guardar sus
+  líneas con `product_id`, como las facturas).
+- Facturas: confirmar en requerimientos los campos y estados de negocio, la
+  emisión o validación fiscal y si los asesores de ventas deben ver solo sus
+  facturas; exportar el informe por asesor a Excel; informe por producto.
 - Invitar usuarios a una cuenta existente; permisos por rol reales.
 - Buscador de la cronología del lado del servidor (hoy busca en las actividades
   ya cargadas).
@@ -437,6 +497,13 @@ erDiagram
     CONTACTS ||--o{ TASK_CONTACTS : ""
     COMPANIES ||--o{ TASK_COMPANIES : ""
     DEALS ||--o{ TASK_DEALS : ""
+    ORGANIZATIONS ||--o{ PRODUCTS : "catálogo"
+    INVOICES ||--o{ INVOICE_ITEMS : "líneas"
+    PRODUCTS ||--o{ INVOICE_ITEMS : "producto"
+    PROFILES ||--o{ INVOICES : "asesor"
+    CONTACTS ||--o{ INVOICES : "cliente"
+    COMPANIES ||--o{ INVOICES : "cliente"
+    DEALS ||--o{ INVOICES : "negocio"
 ```
 
 | Tabla | Columnas propias | Reglas clave |
@@ -460,6 +527,9 @@ erDiagram
 | `tasks` | `title`, `description`, `task_type_id`, `status` (`todo`/`done`), `progress` (0–100), `due_at`, `completed_at` | Tipo activo de la cuenta (FK compuesta + trigger); `progress` y `completed_at` los calcula la base; con responsables el estado se deriva de ellos |
 | `task_assignees` | `task_id`, `user_id`, `is_completed`, `completed_at` | Usuario activo de la cuenta, par activo único; solo el responsable cambia `is_completed`; recalcula el progreso de la tarea |
 | `task_contacts`, `task_companies`, `task_deals` | `task_id` + `contact_id` / `company_id` / `deal_id` | Par activo único; tarea y registro activos de la misma cuenta |
+| `products` | `name`, `code`, `description`, `unit`, `unit_price`, `tax_rate`, `is_active` | Nombre y código activos únicos por cuenta; solo `superadmin`/`admin` escriben |
+| `invoices` | `number`, `status` (`draft`/`issued`/`paid`/`cancelled`), `issue_date`, `due_date`, `paid_on`, `owner_id`, `contact_id`, `company_id`, `deal_id`, `notes`, `subtotal`, `discount_total`, `tax_total`, `total` | Número activo único; contacto o empresa obligatorio; se registra como borrador; transiciones y bloqueos por trigger; totales calculados; solo borradores se archivan; editan asesor, creador y `superadmin`/`admin`/`manager` |
+| `invoice_items` | `invoice_id`, `product_id`, `position`, `name`, `description`, `unit`, `quantity`, `unit_price`, `discount_pct`, `tax_rate`, `gross_amount`, `net_amount`, `tax_amount` (calculadas) | Solo en borradores; producto activo al insertar; recalcula los totales de la factura |
 
 Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
 `is_superadmin`, `is_free_email_domain`, `company_domain_from_email`, validadores
@@ -468,12 +538,14 @@ de valores, propietario, dominio y etapa, `refresh_last_activity` (mantiene
 `validate_participants`, `protect_pipeline_in_use`, `fold` (texto sin tildes),
 `record_list_source` y, para tareas, `seed_task_types`, `protect_task_type`,
 `validate_task_type`, `validate_task_assignee`, `sync_task_progress`,
-`refresh_task_progress` y `validate_task_link`. Expuestas (seguridad del invocador, la RLS aplica):
+`refresh_task_progress` y `validate_task_link`; para catálogo y facturas,
+`is_account_admin`, `has_role`, `validate_invoice`, `validate_invoice_item`,
+`sync_invoice_totals` y `can_edit_invoice`. Expuestas (seguridad del invocador, la RLS aplica):
 `public.organization_members()` (miembros activos de la propia cuenta con su
 correo), `public.list_records(...)` (página de ids ordenada + total, con
-búsqueda, propietario, fechas, pipeline, etapa y filtros de campos Y/O) y
+búsqueda, propietario, fechas, pipeline, etapa y filtros de campos Y/O),
 `public.deal_stage_summary(...)` (cantidad y valor por etapa con los mismos
-filtros).
+filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 
 ### Seguridad (RLS)
 
@@ -514,6 +586,8 @@ filtros).
 24. `20261101110000_whatsapp_activities.sql` — WhatsApp con los mismos campos de la llamada.
 25. `20261102090000_email_messages.sql` — registro de correos enviados y límite por hora.
 26. `20261103090000_task_module.sql` — tareas: tipos configurables con tipos base por cuenta, responsables múltiples, progreso calculado y asociaciones con contactos, empresas y negocios.
+27. `20261106090000_product_catalog.sql` — catálogo de productos por cuenta, administrado por `superadmin`/`admin`.
+28. `20261106100000_invoice_module.sql` — facturas y líneas, totales calculados, estados, permisos por asesor, `save_invoice` e informe `invoice_sales_by_owner`.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -526,7 +600,7 @@ npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation task_progress; do
+         task_isolation task_progress product_catalog invoice_module; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

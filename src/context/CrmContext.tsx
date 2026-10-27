@@ -13,6 +13,7 @@ import {
   TaskSetupError, addAssignees, archiveAssignees, archiveTask, createTask, deriveTaskProgress, loadTaskTypes, loadTasksByIds, setOwnPart, updateTask,
   type NewTask, type TaskPatch,
 } from '../lib/taskRepository'
+import { archiveProduct, createProduct, loadProducts, updateProduct, type ProductInput } from '../lib/productRepository'
 import { createCompany, importCompanies as importCompanyRows, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
 import { importTimeline as importTimelineRows } from '../lib/timelineImport'
@@ -84,7 +85,16 @@ type CrmState = {
   setMyTaskPart: (id: string, done: boolean) => Promise<void>
   removeTask: (id: string) => Promise<void>
   customFields: CustomField[]
+  /** Catálogo de productos de la cuenta (activos e inactivos), cargado con la configuración. */
   products: Product[]
+  productById: (id: string) => Product | undefined
+  /** Solo administradores (lo exige la RLS). */
+  addProduct: (input: ProductInput) => Promise<Product>
+  editProduct: (id: string, patch: Partial<ProductInput>) => Promise<void>
+  removeProduct: (id: string) => Promise<void>
+  /** Cambia al crear, editar o eliminar facturas: listas y cajas se vuelven a consultar. */
+  invoiceVersion: number
+  bumpInvoices: () => void
   quotes: Quote[]
   rolePermissions: Record<Role, PermissionSet>
   currentUser: User
@@ -165,7 +175,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
   const [comments, setComments] = useState<Comment[]>([])
-  const [products] = useState<Product[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [invoiceVersion, setInvoiceVersion] = useState(0)
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [customFields, setCustomFields] = useState<CustomField[]>([])
   const [customValues, setCustomValues] = useState<CustomValues>({})
@@ -176,12 +187,13 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!organization) return
     let cancelled = false
-    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id), loadTaskTypes(organization.id)]).then(([fields, module, types]) => {
+    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id), loadTaskTypes(organization.id), loadProducts(organization.id)]).then(([fields, module, types, catalog]) => {
       if (cancelled) return
       setCustomFields(fields)
       setPipelines(module.pipelines)
       setStages(module.stages)
       setTaskTypes(types)
+      setProducts(catalog)
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')
@@ -764,6 +776,29 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     setStages((prev) => prev.filter((s) => s.id !== id))
   }, [currentUserId])
 
+  // ─── Catálogo de productos ───
+  const productById = useCallback((id: string) => products.find((product) => product.id === id), [products])
+  const sortProducts = (list: Product[]) => [...list].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+
+  const addProduct = useCallback(async (input: ProductInput) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const created = await createProduct(organization.id, currentUserId, input)
+    setProducts((prev) => sortProducts([...prev, created]))
+    return created
+  }, [organization, currentUserId])
+
+  const editProduct = useCallback(async (id: string, patch: Partial<ProductInput>) => {
+    const saved = await updateProduct(id, patch)
+    setProducts((prev) => sortProducts(prev.map((product) => (product.id === id ? saved : product))))
+  }, [])
+
+  const removeProduct = useCallback(async (id: string) => {
+    await archiveProduct(id, currentUserId)
+    setProducts((prev) => prev.filter((product) => product.id !== id))
+  }, [currentUserId])
+
+  const bumpInvoices = useCallback(() => setInvoiceVersion((v) => v + 1), [])
+
   const addQuote = useCallback((q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => {
     const id = `q${Date.now()}`
     setQuotes((prev) => {
@@ -906,6 +941,12 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       removeTask,
       customFields,
       products,
+      productById,
+      addProduct,
+      editProduct,
+      removeProduct,
+      invoiceVersion,
+      bumpInvoices,
       quotes,
       addQuote,
       updateQuote,
@@ -959,7 +1000,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, customFields,
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
       comments, addComment, updateComment, deleteComment, commentsFor,
-      products, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
+      products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
       rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,

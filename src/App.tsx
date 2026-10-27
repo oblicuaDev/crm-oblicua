@@ -20,11 +20,15 @@ import DealDetail from './pages/records/DealDetail'
 import Quotes from './pages/quotes/Quotes'
 import QuoteEditor from './pages/quotes/QuoteEditor'
 import QuoteDetail from './pages/quotes/QuoteDetail'
+import Invoices from './pages/invoices/Invoices'
+import InvoiceEditor from './pages/invoices/InvoiceEditor'
+import InvoiceDetail from './pages/invoices/InvoiceDetail'
 import SettingsLayout from './pages/settings/SettingsLayout'
 import Team from './pages/settings/Team'
 import Permissions from './pages/settings/Permissions'
 import Fields from './pages/settings/Fields'
 import Pipelines from './pages/settings/Pipelines'
+import Products from './pages/settings/Products'
 import Profile from './pages/settings/Profile'
 import Integrations from './pages/settings/Integrations'
 
@@ -56,6 +60,10 @@ function App() {
           <Route path="/quotes/new" element={<QuoteEditor />} />
           <Route path="/quotes/:id" element={<QuoteDetail />} />
           <Route path="/quotes/:id/edit" element={<QuoteEditor />} />
+          <Route path="/invoices" element={<Invoices />} />
+          <Route path="/invoices/new" element={<InvoiceEditor />} />
+          <Route path="/invoices/:id" element={<InvoiceDetail />} />
+          <Route path="/invoices/:id/edit" element={<InvoiceEditor />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/settings" element={<SettingsLayout />}>
             <Route index element={<Navigate to="/settings/profile" replace />} />
@@ -64,6 +72,7 @@ function App() {
             <Route path="permissions" element={<Permissions />} />
             <Route path="fields" element={<Fields />} />
             <Route path="pipelines" element={<Pipelines />} />
+            <Route path="products" element={<Products />} />
             <Route path="integrations" element={<Integrations />} />
           </Route>
         </Route>
