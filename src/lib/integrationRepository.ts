@@ -1,0 +1,166 @@
+import { supabase } from './supabase'
+
+/**
+ * Catálogo de eventos de los webhooks, agrupado para la interfaz.
+ * Réplica de oblicua_private.webhook_event_types (migración 20261107090000_webhooks_api.sql).
+ */
+export const WEBHOOK_EVENT_GROUPS: { label: string; events: { value: string; label: string }[] }[] = [
+  { label: 'Contactos', events: [{ value: 'contact.created', label: 'Contacto creado' }, { value: 'contact.updated', label: 'Contacto actualizado' }] },
+  { label: 'Empresas', events: [{ value: 'company.created', label: 'Empresa creada' }, { value: 'company.updated', label: 'Empresa actualizada' }] },
+  { label: 'Negocios', events: [
+    { value: 'deal.created', label: 'Negocio creado' }, { value: 'deal.updated', label: 'Negocio actualizado' },
+    { value: 'deal.stage_changed', label: 'Cambio de etapa' }, { value: 'deal.won', label: 'Negocio ganado' }, { value: 'deal.lost', label: 'Negocio perdido' },
+  ] },
+  { label: 'Facturas', events: [
+    { value: 'invoice.issued', label: 'Factura emitida' }, { value: 'invoice.paid', label: 'Factura pagada' }, { value: 'invoice.cancelled', label: 'Factura anulada' },
+  ] },
+  { label: 'Tareas', events: [{ value: 'task.created', label: 'Tarea creada' }, { value: 'task.completed', label: 'Tarea terminada' }] },
+]
+
+export const WEBHOOK_EVENT_LABELS: Record<string, string> = {
+  'webhook.test': 'Evento de prueba',
+  ...Object.fromEntries(WEBHOOK_EVENT_GROUPS.flatMap((group) => group.events.map((event) => [event.value, event.label]))),
+}
+
+/** Permisos de las llaves (réplica de oblicua_private.api_scopes). */
+export const API_SCOPES: { value: string; label: string }[] = [
+  { value: 'contacts:read', label: 'Leer contactos' },
+  { value: 'contacts:write', label: 'Crear y actualizar contactos' },
+  { value: 'deals:read', label: 'Leer negocios y pipelines' },
+  { value: 'deals:write', label: 'Crear y mover negocios' },
+  { value: 'invoices:read', label: 'Leer facturas' },
+]
+
+/** URL base de la API para los servicios externos. */
+export const API_BASE_URL = `${__SUPABASE_URL__}/functions/v1/crm-api/v1`
+
+export type WebhookEndpoint = { id: string; name: string; url: string; events: string[]; active: boolean; createdAt: string }
+export type DeliveryStatus = 'pending' | 'success' | 'failed'
+export type WebhookDelivery = {
+  id: string; endpointId: string; event: string; status: DeliveryStatus; attempts: number
+  nextAttemptAt: string; lastAttemptAt?: string; responseStatus?: number; responseBody?: string; error?: string
+  durationMs?: number; deliveredAt?: string; createdAt: string; payload?: unknown
+}
+export type ApiKey = { id: string; name: string; prefix: string; scopes: string[]; lastUsedAt?: string; createdAt: string; createdBy: string; revokedAt?: string }
+export type ApiRequest = { id: string; apiKeyId: string; method: string; path: string; status: number; error?: string; durationMs?: number; createdAt: string }
+
+/** Mensaje legible para los errores de la base en integraciones. */
+export function integrationErrorMessage(cause: unknown): string {
+  const error = cause as { code?: string; message?: string }
+  const message = error?.message ?? ''
+  if (error?.code === '42501') return 'Solo los administradores de la cuenta administran las integraciones.'
+  if (error?.code === '23505') return 'Ya existe un destino con ese nombre.'
+  if (error?.code === '23514') return 'Revisa los datos: la URL debe empezar por https:// y hay que elegir al menos un evento.'
+  if (message.includes('Solo se reintentan')) return 'Solo se reintentan envíos fallidos de destinos activos.'
+  if (message.includes('desactivado')) return 'El destino está desactivado.'
+  return 'No se pudo completar la acción. Revisa la conexión.'
+}
+
+// El secreto no se lee con SELECT (sin permiso de columna): se revela con webhook_endpoint_secret.
+const ENDPOINT_COLUMNS = 'id,name,url,events,is_active,created_at'
+type EndpointRow = { id: string; name: string; url: string; events: string[]; is_active: boolean; created_at: string }
+const endpointFromRow = (row: EndpointRow): WebhookEndpoint => ({ id: row.id, name: row.name, url: row.url, events: row.events, active: row.is_active, createdAt: row.created_at })
+
+export async function loadEndpoints() {
+  const { data, error } = await supabase.from('webhook_endpoints').select(ENDPOINT_COLUMNS).is('deleted_at', null).order('created_at')
+  if (error) throw error
+  return (data as EndpointRow[]).map(endpointFromRow)
+}
+
+export type EndpointInput = Pick<WebhookEndpoint, 'name' | 'url' | 'events' | 'active'>
+
+export async function createEndpoint(organizationId: string, userId: string, input: EndpointInput) {
+  const { data, error } = await supabase.from('webhook_endpoints').insert({
+    organization_id: organizationId, created_by: userId, name: input.name.trim(), url: input.url.trim(), events: input.events, is_active: input.active,
+  }).select(ENDPOINT_COLUMNS).single()
+  if (error) throw error
+  return endpointFromRow(data as EndpointRow)
+}
+
+export async function updateEndpoint(id: string, input: EndpointInput) {
+  const { data, error } = await supabase.from('webhook_endpoints')
+    .update({ name: input.name.trim(), url: input.url.trim(), events: input.events, is_active: input.active })
+    .eq('id', id).select(ENDPOINT_COLUMNS).single()
+  if (error) throw error
+  return endpointFromRow(data as EndpointRow)
+}
+
+/** Eliminar es borrado lógico; sus envíos pendientes se cierran como fallidos. */
+export async function archiveEndpoint(id: string, userId: string) {
+  const { error } = await supabase.from('webhook_endpoints').update({ deleted_at: new Date().toISOString(), deleted_by: userId }).eq('id', id)
+  if (error) throw error
+}
+
+async function rpc<T>(name: string, args: Record<string, unknown>) {
+  const { data, error } = await supabase.rpc(name, args)
+  if (error) throw error
+  return data as T
+}
+
+export const revealSecret = (id: string) => rpc<string>('webhook_endpoint_secret', { p_endpoint_id: id })
+export const rotateSecret = (id: string) => rpc<string>('rotate_webhook_secret', { p_endpoint_id: id })
+export const sendTest = (id: string) => rpc<string>('send_webhook_test', { p_endpoint_id: id })
+export const retryDelivery = (id: string) => rpc<null>('retry_webhook_delivery', { p_delivery_id: id })
+
+type DeliveryRow = {
+  id: string; endpoint_id: string; event: string; status: DeliveryStatus; attempts: number; next_attempt_at: string
+  last_attempt_at: string | null; response_status: number | null; response_body: string | null; error: string | null
+  duration_ms: number | null; delivered_at: string | null; created_at: string; payload: unknown
+}
+
+/** Registro de envíos, del más reciente al más viejo. */
+export async function loadDeliveries(filter: { status?: DeliveryStatus; endpointId?: string }, offset: number, limit: number) {
+  let query = supabase.from('webhook_deliveries')
+    .select('id,endpoint_id,event,status,attempts,next_attempt_at,last_attempt_at,response_status,response_body,error,duration_ms,delivered_at,created_at,payload', { count: 'exact' })
+  if (filter.status) query = query.eq('status', filter.status)
+  if (filter.endpointId) query = query.eq('endpoint_id', filter.endpointId)
+  const { data, error, count } = await query.order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+  if (error) throw error
+  return {
+    total: count ?? 0,
+    rows: (data as DeliveryRow[]).map((row): WebhookDelivery => ({
+      id: row.id, endpointId: row.endpoint_id, event: row.event, status: row.status, attempts: row.attempts, nextAttemptAt: row.next_attempt_at,
+      lastAttemptAt: row.last_attempt_at ?? undefined, responseStatus: row.response_status ?? undefined, responseBody: row.response_body ?? undefined,
+      error: row.error ?? undefined, durationMs: row.duration_ms ?? undefined, deliveredAt: row.delivered_at ?? undefined, createdAt: row.created_at,
+      payload: row.payload ?? undefined,
+    })),
+  }
+}
+
+type ApiKeyRow = { id: string; name: string; prefix: string; scopes: string[]; last_used_at: string | null; created_at: string; created_by: string; deleted_at: string | null }
+
+export async function loadApiKeys() {
+  const { data, error } = await supabase.from('api_keys').select('id,name,prefix,scopes,last_used_at,created_at,created_by,deleted_at').order('created_at', { ascending: false })
+  if (error) throw error
+  return (data as ApiKeyRow[]).map((row): ApiKey => ({
+    id: row.id, name: row.name, prefix: row.prefix, scopes: row.scopes, lastUsedAt: row.last_used_at ?? undefined,
+    createdAt: row.created_at, createdBy: row.created_by, revokedAt: row.deleted_at ?? undefined,
+  }))
+}
+
+/** Crea la llave; la llave completa solo se devuelve esta vez. */
+export async function createApiKey(name: string, scopes: string[]) {
+  const [row] = await rpc<{ id: string; prefix: string; api_key: string }[]>('create_api_key', { p_name: name.trim(), p_scopes: scopes })
+  return { id: row.id, prefix: row.prefix, apiKey: row.api_key }
+}
+
+export async function revokeApiKey(id: string, userId: string) {
+  const { error } = await supabase.from('api_keys').update({ deleted_at: new Date().toISOString(), deleted_by: userId }).eq('id', id)
+  if (error) throw error
+}
+
+type ApiRequestRow = { id: string; api_key_id: string; method: string; path: string; status: number; error: string | null; duration_ms: number | null; created_at: string }
+
+export async function loadApiRequests(offset: number, limit: number) {
+  const { data, error, count } = await supabase.from('api_request_log')
+    .select('id,api_key_id,method,path,status,error,duration_ms,created_at', { count: 'exact' })
+    .order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+  if (error) throw error
+  return {
+    total: count ?? 0,
+    rows: (data as ApiRequestRow[]).map((row): ApiRequest => ({
+      id: row.id, apiKeyId: row.api_key_id, method: row.method, path: row.path, status: row.status,
+      error: row.error ?? undefined, durationMs: row.duration_ms ?? undefined, createdAt: row.created_at,
+    })),
+  }
+}
