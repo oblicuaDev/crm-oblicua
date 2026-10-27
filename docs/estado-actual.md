@@ -371,6 +371,92 @@ await sendEmail({
 - Cualquier miembro crea, edita y archiva tareas; quien archiva sigue viendo la
   tarea archivada. Una tarea archivada no recibe responsables ni asociaciones.
 
+### Google Calendar (Configuración → Integraciones)
+
+Cada usuario **conecta su propia cuenta** de Google y las tareas con fecha de
+vencimiento se agendan en el calendario de cada responsable conectado.
+
+- **Permiso único:** `https://www.googleapis.com/auth/calendar.events` (ver y
+  editar eventos). No se pide perfil, correo ni lista de calendarios; el nombre
+  de la cuenta se toma del calendario principal con ese mismo permiso.
+- **Flujo OAuth 2.0 con PKCE (S256) y `state` de un solo uso:**
+  1. «Conectar con Google Calendar» llama a la Edge Function
+     `google-calendar-auth` (`action: 'start'`, con sesión). La función guarda
+     el **hash** del `state`, el verificador PKCE cifrado y el origen del CRM
+     (validado contra `APP_ORIGINS`), y devuelve la URL de Google
+     (`access_type=offline`, `prompt=consent`).
+  2. Google redirige a `google-calendar-callback` (pública,
+     `verify_jwt = false`), que consume el `state` de forma atómica (10
+     minutos), comprueba que el usuario y la empresa siguen activos, cambia el
+     código por los tokens, exige el permiso de eventos (si el usuario lo
+     desmarcó, revoca y avisa), **cifra** los tokens y los guarda.
+  3. El navegador vuelve a `/settings/integrations?google=<resultado>`
+     (`connected`, `denied`, `missing_scope`, `invalid_state`, `error`); la
+     página muestra el aviso y limpia la URL. La respuesta lleva
+     `Referrer-Policy: no-referrer` para que el código no se filtre.
+- **Desconectar** (`action: 'disconnect'`): revoca el token en Google y borra
+  los tokens; la fila queda archivada como historial.
+- **Tokens cifrados en la aplicación** (AES-256-GCM en las funciones, módulo
+  `supabase/functions/_shared/googleOAuth.ts`), con un dato adicional que ata
+  cada texto cifrado a su usuario y tipo de token. La clave vive solo en los
+  secretos de las funciones: una copia de la base no basta para usarlos. Se
+  descartó pgsodium (Supabase lo está retirando) y Vault (cualquier acceso SQL
+  privilegiado lee el valor descifrado).
+- **El navegador nunca ve tokens:** las tablas no tienen permisos para `anon` ni
+  `authenticated`; el estado se lee con `public.google_calendar_status()`
+  (conectado, cuenta, permisos y fecha, solo del usuario en sesión). Cliente:
+  `src/lib/googleCalendar.ts`.
+- **Configuración inicial:**
+  1. Google Cloud Console: habilitar *Google Calendar API*; pantalla de
+     consentimiento con el permiso `calendar.events`; credencial *ID de cliente
+     OAuth* de tipo **Aplicación web** con el URI de redireccionamiento
+     `https://<proyecto>.supabase.co/functions/v1/google-calendar-callback`.
+  2. Secretos: `supabase secrets set GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=…
+     GOOGLE_TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+     APP_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`. Al publicar,
+     agregar el dominio real a `APP_ORIGINS`. **Si se pierde o cambia la clave
+     de cifrado, los usuarios deben volver a conectar.**
+  3. Desplegar: `supabase functions deploy google-calendar-auth --use-api` y
+     `supabase functions deploy google-calendar-callback --no-verify-jwt --use-api`.
+- **Token vigente para otras funciones:** `getValidAccessToken(userId)` (en
+  `_shared/googleOAuth.ts`) descifra el token y lo renueva con el de refresco
+  si vence en menos de un minuto. Si Google revocó el acceso, archiva la
+  conexión y lanza `GoogleCalendarNotConnectedError`. Quien la llame debe haber
+  verificado antes que el `userId` es legítimo.
+
+#### Sincronización de tareas (`google-calendar-sync`)
+
+- **Disparo desde la base** con `pg_net` (asíncrono: sale tras el commit y
+  nunca bloquea el guardado):
+  - `INSERT` en `tasks` y `UPDATE` solo cuando cambian `title`, `description` o
+    `due_at` (el recálculo del progreso no dispara nada).
+  - `INSERT` en `task_assignees`, por sentencia: los responsables se guardan
+    después de la tarea, así que asignar reenvía la tarea (una petición por
+    tarea aunque se asignen varios).
+  - Payload: `{ type, table: 'tasks', record: { id, organization_id, title,
+    description, due_at, updated_at, deleted_at } }`.
+- **Seguridad:** la función se despliega sin JWT y exige el encabezado
+  `x-sync-secret` (= secreto `GOOGLE_CALENDAR_SYNC_SECRET`). La URL y el
+  secreto que usa el trigger viven en **Supabase Vault**; sin ellos no se envía
+  nada.
+- **Lógica:** sin `due_at` (o tarea archivada) responde 200 sin hacer nada. Con
+  fecha, crea un evento de una hora (`summary` = título, `description`,
+  `start` = `due_at`, `end` = +1 h, enlace a `/tasks?task=<id>`) en el
+  calendario principal de cada responsable activo. Los responsables sin Google
+  conectado se omiten. La primera vez hace `POST` y después `PATCH` del mismo
+  evento (`task_calendar_events` guarda el id por tarea y usuario); si el
+  usuario lo borró en Google, se crea otro. Un payload más viejo que la última
+  sincronización se descarta (pg_net no garantiza el orden) y un duplicado por
+  ejecuciones simultáneas se borra.
+- **Aún no:** quitar el evento al archivar la tarea, al borrar su fecha o al
+  quitar a un responsable; reintentos si Google falla (pg_net no reintenta).
+- **Configuración:**
+  1. `supabase secrets set GOOGLE_CALENDAR_SYNC_SECRET="$(openssl rand -hex 32)"`
+  2. En el editor SQL, con el mismo valor:
+     `select vault.create_secret('https://<proyecto>.supabase.co/functions/v1/google-calendar-sync', 'google_calendar_sync_url');`
+     `select vault.create_secret('<GOOGLE_CALENDAR_SYNC_SECRET>', 'google_calendar_sync_secret');`
+  3. `supabase functions deploy google-calendar-sync --no-verify-jwt --use-api`
+
 ### Catálogo de productos (`/settings/products`)
 
 - Filas por cuenta en `products`: nombre (único activo por cuenta, sin distinguir
@@ -520,6 +606,9 @@ erDiagram
 | `deal_contacts`, `deal_companies` | `deal_id` + `contact_id` / `company_id` | Par activo único |
 | `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
+| `google_calendar_connections` | `user_id`, `google_account`, `scopes`, `access_token_encrypted`, `refresh_token_encrypted`, `access_token_expires_at` | Una activa por usuario; tokens cifrados (formato `v1.<iv>.<cifrado>`, la activa exige ambos y al desconectar se borran); sin permisos para el cliente, solo `service_role` sin DELETE |
+| `task_calendar_events` | `task_id`, `user_id`, `google_event_id`, `synced_task_updated_at` | Un evento por tarea y responsable; solo lo escribe `google-calendar-sync` (`service_role`); sin permisos para el cliente |
+| `google_oauth_states` | `state_hash`, `code_verifier_encrypted`, `return_origin`, `expires_at`, `used_at` | Hash SHA-256 del `state`, 10 minutos y un solo uso; máx. 10 por usuario por hora; sin permisos para el cliente |
 | `email_messages` | `recipients` (text[]), `subject`, `status`, `error` | Lo escribe la función `send-email` con la sesión de quien envía; máx. 100 por usuario por hora |
 | `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; solo el autor edita o archiva |
 
@@ -586,8 +675,10 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 24. `20261101110000_whatsapp_activities.sql` — WhatsApp con los mismos campos de la llamada.
 25. `20261102090000_email_messages.sql` — registro de correos enviados y límite por hora.
 26. `20261103090000_task_module.sql` — tareas: tipos configurables con tipos base por cuenta, responsables múltiples, progreso calculado y asociaciones con contactos, empresas y negocios.
-27. `20261106090000_product_catalog.sql` — catálogo de productos por cuenta, administrado por `superadmin`/`admin`.
-28. `20261106100000_invoice_module.sql` — facturas y líneas, totales calculados, estados, permisos por asesor, `save_invoice` e informe `invoice_sales_by_owner`.
+27. `20261104090000_google_calendar_connections.sql` — conexiones de Google Calendar por usuario (tokens cifrados, sin acceso del cliente), estados OAuth de un solo uso con límite de 10 por hora y `google_calendar_status()`.
+28. `20261105090000_google_calendar_sync.sql` — `pg_net`, `task_calendar_events` y triggers de `tasks` y `task_assignees` que envían la tarea a `google-calendar-sync`.
+29. `20261106090000_product_catalog.sql` — catálogo de productos por cuenta, administrado por `superadmin`/`admin`.
+30. `20261106100000_invoice_module.sql` — facturas y líneas, totales calculados, estados, permisos por asesor, `save_invoice` e informe `invoice_sales_by_owner`.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -600,7 +691,8 @@ npm run lint
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation task_progress product_catalog invoice_module; do
+         task_isolation task_progress google_calendar google_calendar_sync \
+         product_catalog invoice_module; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

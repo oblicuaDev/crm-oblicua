@@ -412,3 +412,16 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Google Calendar: la función de inicio exige sesión; el callback lo abre Google
+# con el navegador del usuario (sin JWT) y lo identifica por el `state` de un solo uso.
+[functions.google-calendar-auth]
+verify_jwt = true
+
+[functions.google-calendar-callback]
+verify_jwt = false
+
+# La llama la base (pg_net) al crear o editar tareas; se autentica con el
+# encabezado x-sync-secret (GOOGLE_CALENDAR_SYNC_SECRET), no con JWT.
+[functions.google-calendar-sync]
+verify_jwt = false
