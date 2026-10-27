@@ -154,7 +154,7 @@ begin
   end if;
   -- Falla del receptor: vuelve a pendiente con espera de 1 minuto.
   if public.complete_webhook_delivery(delivery, 500, 'error', null, 120) <> 'pending' then raise exception 'Una falla no quedó pendiente'; end if;
-  if (select row(attempts, error, response_status) from public.webhook_deliveries where id = delivery) is distinct from row(1, 'Respuesta HTTP 500', 500)
+  if (select row(attempts, error, response_status) from public.webhook_deliveries where id = delivery) is distinct from row(1, 'Respuesta HTTP 500'::text, 500)
       or (select next_attempt_at from public.webhook_deliveries where id = delivery) < now() + interval '55 seconds' then
     raise exception 'Reintento mal agendado';
   end if;
@@ -183,7 +183,7 @@ declare
   test_delivery uuid;
 begin
   perform public.retry_webhook_delivery((select id from public.webhook_deliveries where event = 'deal.stage_changed'));
-  if (select row(status, attempts) from public.webhook_deliveries where event = 'deal.stage_changed') is distinct from row('pending', 0) then
+  if (select row(status, attempts) from public.webhook_deliveries where event = 'deal.stage_changed') is distinct from row('pending'::text, 0) then
     raise exception 'No se reabrió el envío';
   end if;
   begin
