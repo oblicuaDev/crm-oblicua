@@ -29,6 +29,7 @@ import Permissions from './pages/settings/Permissions'
 import Fields from './pages/settings/Fields'
 import Pipelines from './pages/settings/Pipelines'
 import Products from './pages/settings/Products'
+import Webhooks from './pages/settings/Webhooks'
 import Profile from './pages/settings/Profile'
 import Integrations from './pages/settings/Integrations'
 
@@ -73,6 +74,7 @@ function App() {
             <Route path="fields" element={<Fields />} />
             <Route path="pipelines" element={<Pipelines />} />
             <Route path="products" element={<Products />} />
+            <Route path="webhooks" element={<Webhooks />} />
             <Route path="integrations" element={<Integrations />} />
           </Route>
         </Route>

@@ -425,3 +425,12 @@ verify_jwt = false
 # encabezado x-sync-secret (GOOGLE_CALENDAR_SYNC_SECRET), no con JWT.
 [functions.google-calendar-sync]
 verify_jwt = false
+
+# Webhooks: la llama la base (pg_net y pg_cron) con el encabezado
+# x-dispatch-secret (WEBHOOK_DISPATCH_SECRET), no con JWT.
+[functions.webhook-dispatch]
+verify_jwt = false
+
+# API para servicios externos: se autentica con llaves de la cuenta (ocrm_…), no con JWT.
+[functions.crm-api]
+verify_jwt = false

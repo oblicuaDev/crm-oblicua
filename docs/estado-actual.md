@@ -102,6 +102,7 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Tareas | Funcional: lista, ficha en panel lateral, responsables múltiples, progreso, «mi parte» y asociaciones (falta configurar tipos personalizados desde la interfaz) | `task_types`, `tasks`, `task_assignees`, `task_contacts`, `task_companies`, `task_deals` |
 | Catálogo de productos | Funcional: Configuración → Productos (administradores); se elige en facturas y cotizaciones | `products` |
 | Facturas | Funcional: registro (sin emisión fiscal), estados, relación con clientes y negocios, informe de ventas por asesor | `invoices`, `invoice_items` |
+| Webhooks y API | Funcional: eventos firmados con reintentos y registro; API REST con llaves por cuenta (ver `docs/webhooks-api.md`) | `webhook_endpoints`, `webhook_deliveries`, `api_keys`, `api_request_log` |
 | Cotizaciones, comentarios | Prototipo en memoria (las cotizaciones ya usan el catálogo real) | Se pierden al recargar |
 | Equipo y matriz de permisos | Vista inicial | Perfil real; matriz en memoria (no autoriza nada) |
 
@@ -511,6 +512,28 @@ factura electrónica ante la DIAN (pendiente de confirmar en requerimientos).
   (`/invoices/new?deal=…`; con un negocio completa contacto y empresa
   asociados).
 
+### Webhooks y API (Configuración → Webhooks y API)
+
+Referencia completa (eventos, payloads, firma, rutas, errores y puesta en
+marcha) en **`docs/webhooks-api.md`**. Resumen:
+
+- **Webhooks:** destinos por cuenta (URL https, eventos del catálogo
+  `oblicua_private.webhook_event_types()`, activo). Triggers en contactos,
+  empresas, negocios, facturas y tareas registran un envío por destino
+  suscrito (`webhook_deliveries`); un fallo aquí nunca impide guardar. La
+  Edge Function `webhook-dispatch` (pg_net al registrar y pg_cron cada minuto)
+  arma el payload en el primer intento, firma con HMAC-SHA256 y la base agenda
+  los reintentos (1 min → 6 h, 6 intentos). Registro con código, respuesta,
+  error y duración; reintento manual, evento de prueba y rotación del secreto.
+- **API:** Edge Function `crm-api` con llaves `ocrm_…` (solo se guarda su
+  hash) y permisos por llave. Contactos (consulta y alta/actualización por
+  correo con campos personalizados), pipelines, negocios (alta y cambio de
+  etapa por id o nombre) y facturas (lectura). Las escrituras son funciones
+  `integration_*` de la base, una transacción cada una, a nombre de quien creó
+  la llave. Cada petición queda en `api_request_log`.
+- Solo `superadmin` y `admin` ven y configuran todo esto. Secretos y hashes no
+  tienen permiso de columna para el navegador. Registros: 90 días.
+
 ### Campos personalizados (Configuración → Campos)
 
 Por cuenta y por objeto (contacto, empresa, negocio). Tipos: texto, texto
@@ -619,6 +642,10 @@ erDiagram
 | `products` | `name`, `code`, `description`, `unit`, `unit_price`, `tax_rate`, `is_active` | Nombre y código activos únicos por cuenta; solo `superadmin`/`admin` escriben |
 | `invoices` | `number`, `status` (`draft`/`issued`/`paid`/`cancelled`), `issue_date`, `due_date`, `paid_on`, `owner_id`, `contact_id`, `company_id`, `deal_id`, `notes`, `subtotal`, `discount_total`, `tax_total`, `total` | Número activo único; contacto o empresa obligatorio; se registra como borrador; transiciones y bloqueos por trigger; totales calculados; solo borradores se archivan; editan asesor, creador y `superadmin`/`admin`/`manager` |
 | `invoice_items` | `invoice_id`, `product_id`, `position`, `name`, `description`, `unit`, `quantity`, `unit_price`, `discount_pct`, `tax_rate`, `gross_amount`, `net_amount`, `tax_amount` (calculadas) | Solo en borradores; producto activo al insertar; recalcula los totales de la factura |
+| `webhook_endpoints` | `name`, `url`, `events` (text[]), `is_active`, `secret` | URL https; eventos del catálogo; el secreto no se lee con SELECT (`webhook_endpoint_secret`, `rotate_webhook_secret`); solo administradores |
+| `webhook_deliveries` | `endpoint_id`, `event_id`, `event`, `object_type`, `object_id`, `previous`, `payload`, `status` (`pending`/`success`/`failed`), `attempts`, `next_attempt_at`, `response_status`, `response_body`, `error`, `duration_ms` | La escriben los triggers y `webhook-dispatch` (`claim_webhook_deliveries`, `complete_webhook_delivery`); el cliente solo lee (administradores) |
+| `api_keys` | `name`, `prefix`, `key_hash`, `scopes`, `last_used_at` | Se crea con `create_api_key` (devuelve la llave una vez); revocar = borrado lógico |
+| `api_request_log` | `api_key_id`, `method`, `path`, `status`, `error`, `duration_ms` | Lo escribe `crm-api`; sin cuerpos |
 
 Funciones en `oblicua_private` (no expuestas por la API): `current_organization_id`,
 `is_superadmin`, `is_free_email_domain`, `company_domain_from_email`, validadores
@@ -679,6 +706,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 28. `20261105090000_google_calendar_sync.sql` — `pg_net`, `task_calendar_events` y triggers de `tasks` y `task_assignees` que envían la tarea a `google-calendar-sync`.
 29. `20261106090000_product_catalog.sql` — catálogo de productos por cuenta, administrado por `superadmin`/`admin`.
 30. `20261106100000_invoice_module.sql` — facturas y líneas, totales calculados, estados, permisos por asesor, `save_invoice` e informe `invoice_sales_by_owner`.
+31. `20261107090000_webhooks_api.sql` — webhooks (destinos, eventos, cola con reintentos, pg_cron) y API (llaves, registro y funciones `integration_*`).
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -688,11 +716,12 @@ los cambios van en una migración nueva.
 ```sh
 npm run build
 npm run lint
+npm run test:integrations
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation task_progress google_calendar google_calendar_sync \
-         product_catalog invoice_module; do
+         product_catalog invoice_module webhooks_api; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

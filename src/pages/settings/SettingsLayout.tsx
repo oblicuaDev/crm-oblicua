@@ -9,6 +9,7 @@ const tabs = [
   { to: '/settings/pipelines', label: 'Pipelines' },
   { to: '/settings/products', label: 'Productos' },
   { to: '/settings/integrations', label: 'Integraciones' },
+  { to: '/settings/webhooks', label: 'Webhooks y API' },
 ]
 
 function SettingsLayout() {
