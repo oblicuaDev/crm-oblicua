@@ -15,8 +15,8 @@ select set_config('request.jwt.claims', json_build_object('sub', current_setting
 set local role authenticated;
 insert into public.pipelines(organization_id, name, created_by) values (current_setting('qa.w_org_a')::uuid, 'Visas', current_setting('qa.w_a')::uuid);
 insert into public.pipeline_stages(organization_id, pipeline_id, name, position, outcome, created_by)
-select current_setting('qa.w_org_a')::uuid, id, s.name, s.position, s.outcome, current_setting('qa.w_a')::uuid
-from public.pipelines, (values ('Nuevo', 0, 'open'), ('Aprobada', 1, 'won')) as s(name, position, outcome) where name = 'Visas';
+select current_setting('qa.w_org_a')::uuid, p.id, s.name, s.position, s.outcome, current_setting('qa.w_a')::uuid
+from public.pipelines p, (values ('Nuevo', 0, 'open'), ('Aprobada', 1, 'won')) as s(name, position, outcome) where p.name = 'Visas';
 insert into public.custom_fields(organization_id, object_type, field_key, label, field_type, created_by)
 values (current_setting('qa.w_org_a')::uuid, 'contact', 'documento', 'Documento de identidad', 'digits', current_setting('qa.w_a')::uuid);
 
