@@ -23,7 +23,7 @@ import QuoteDetail from './pages/quotes/QuoteDetail'
 import Invoices from './pages/invoices/Invoices'
 import InvoiceEditor from './pages/invoices/InvoiceEditor'
 import InvoiceDetail from './pages/invoices/InvoiceDetail'
-import SettingsLayout from './pages/settings/SettingsLayout'
+import SettingsLayout, { AdminOnlyRoute } from './pages/settings/SettingsLayout'
 import Team from './pages/settings/Team'
 import Permissions from './pages/settings/Permissions'
 import Fields from './pages/settings/Fields'
@@ -74,12 +74,12 @@ function App() {
           <Route path="/settings" element={<SettingsLayout />}>
             <Route index element={<Navigate to="/settings/profile" replace />} />
             <Route path="profile" element={<Profile />} />
-            <Route path="team" element={<Team />} />
-            <Route path="permissions" element={<Permissions />} />
-            <Route path="fields" element={<Fields />} />
-            <Route path="pipelines" element={<Pipelines />} />
-            <Route path="products" element={<Products />} />
-            <Route path="webhooks" element={<Webhooks />} />
+            <Route path="team"        element={<AdminOnlyRoute><Team /></AdminOnlyRoute>} />
+            <Route path="permissions" element={<AdminOnlyRoute><Permissions /></AdminOnlyRoute>} />
+            <Route path="fields"      element={<AdminOnlyRoute><Fields /></AdminOnlyRoute>} />
+            <Route path="pipelines"   element={<AdminOnlyRoute><Pipelines /></AdminOnlyRoute>} />
+            <Route path="products"    element={<AdminOnlyRoute><Products /></AdminOnlyRoute>} />
+            <Route path="webhooks"    element={<AdminOnlyRoute><Webhooks /></AdminOnlyRoute>} />
             <Route path="integrations" element={<Integrations />} />
           </Route>
         </Route>
