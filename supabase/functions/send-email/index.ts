@@ -1,13 +1,10 @@
 // Envía correos transaccionales con la plantilla base de Oblicua CRM por el
-// SMTP configurado en los secretos de la función (SMTP_SERVER, SMTP_PORT,
-// SMTP_USER, SMTP_PASSWORD y SMTP_FROM, el remitente verificado en el proveedor). Solo la llaman usuarios con sesión; cada envío
-// queda registrado en email_messages, donde la base limita el volumen.
-//
-// Supabase bloquea la salida por los puertos 25 y 587: usar 465 (SSL) o 2525
-// (STARTTLS, el que ofrece Brevo).
-import nodemailer from 'npm:nodemailer@6.9.16'
+// SMTP configurado en los secretos de la función (ver _shared/mailer.ts). Solo
+// la llaman usuarios con sesión; cada envío queda registrado en email_messages,
+// donde la base limita el volumen.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
-import { renderEmailHtml, renderEmailText, type EmailContent } from '../_shared/emailTemplate.ts'
+import type { EmailContent } from '../_shared/emailTemplate.ts'
+import { sendTemplatedEmail } from '../_shared/mailer.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -69,32 +66,14 @@ Deno.serve(async (request) => {
     return json(500, { error: 'No se pudo registrar el envío' })
   }
 
-  const port = Number(Deno.env.get('SMTP_PORT') ?? '465')
-  const user_ = Deno.env.get('SMTP_USER') ?? ''
   try {
-    const transporter = nodemailer.createTransport({
-      host: Deno.env.get('SMTP_SERVER'),
-      port,
-      secure: port === 465,
-      // En los demás puertos se exige STARTTLS: la contraseña nunca viaja sin cifrar.
-      requireTLS: port !== 465,
-      auth: { user: user_, pass: Deno.env.get('SMTP_PASSWORD') },
-    })
     const content: EmailContent = {
       title: payload.title.trim(), preheader: payload.preheader, paragraphs: payload.paragraphs,
       details: payload.details, action: payload.action, footer: payload.footer,
     }
-    const info = await transporter.sendMail({
-      // El usuario SMTP de Brevo no es un buzón real: el remitente es SMTP_FROM.
-      from: `"Oblicua CRM" <${Deno.env.get('SMTP_FROM') || user_}>`,
-      to: recipients,
-      replyTo: payload.replyTo,
-      subject: payload.subject.trim(),
-      html: renderEmailHtml(content),
-      text: renderEmailText(content),
-    })
+    const messageId = await sendTemplatedEmail({ to: recipients, subject: payload.subject.trim(), content, replyTo: payload.replyTo })
     await supabase.from('email_messages').update({ status: 'sent' }).eq('id', log.id)
-    return json(200, { id: log.id, messageId: info.messageId })
+    return json(200, { id: log.id, messageId })
   } catch (cause) {
     // Solo el motivo técnico, nunca credenciales.
     const message = cause instanceof Error ? cause.message.slice(0, 500) : 'Error SMTP'

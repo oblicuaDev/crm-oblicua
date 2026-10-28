@@ -47,9 +47,10 @@ declare
   first record;
   secret text := (select decrypted_secret from vault.decrypted_secrets where name = 'google_calendar_sync_secret');
 begin
-  if (select count(*) from pg_temp.queued('Llamar a Ana') where body ->> 'type' = 'INSERT') <> 1 then raise exception 'El INSERT no encoló una petición'; end if;
+  -- Sin responsables al crearla, el INSERT no envía nada (llegaría vacío y competiría con el de responsables).
+  if (select count(*) from pg_temp.queued('Llamar a Ana') where body ->> 'type' = 'INSERT') <> 0 then raise exception 'El INSERT sin responsables encoló una petición'; end if;
   if (select count(*) from pg_temp.queued('Llamar a Ana') where body ->> 'type' = 'ASSIGNEE') <> 1 then raise exception 'Asignar a dos usuarios no encoló exactamente una petición'; end if;
-  select * into first from pg_temp.queued('Llamar a Ana') where body ->> 'type' = 'INSERT';
+  select * into first from pg_temp.queued('Llamar a Ana') where body ->> 'type' = 'ASSIGNEE';
   if first.body -> 'record' ->> 'id' <> (select id::text from public.tasks where title = 'Llamar a Ana')
     or first.body -> 'record' ->> 'description' <> 'Confirmar visita'
     or (first.body -> 'record' ->> 'due_at')::timestamptz <> '2026-11-03 15:00:00+00' then
@@ -97,5 +98,68 @@ exception when insufficient_privilege then null;
 end;
 $$;
 reset role;
-select 'PASS: triggers de tareas y responsables encolan el payload para google-calendar-sync' as result;
+-- Una tarea sin responsables no envía nada al editarla.
+select set_config('request.jwt.claims', json_build_object('sub', current_setting('qa.s_a'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+insert into public.tasks(organization_id, title, task_type_id, due_at, created_by)
+select current_setting('qa.s_org')::uuid, 'Sin responsables', id, now() + interval '1 day', current_setting('qa.s_a')::uuid
+from public.task_types where system_key = 'call';
+update public.tasks set due_at = now() + interval '2 days' where title = 'Sin responsables';
+reset role;
+do $$
+begin
+  if exists (select 1 from pg_temp.queued('Sin responsables')) then raise exception 'Se encoló una tarea sin responsables'; end if;
+end;
+$$;
+
+-- Bloqueo por tarea y responsable: una sola ejecución a la vez; las demás marcan el evento para repetir.
+set local role service_role;
+do $$
+declare
+  v_task uuid := (select id from public.tasks where title = 'Llamar a Ana (reprogramada)');
+  first record;
+  second record;
+begin
+  select * into first from public.claim_task_calendar_event(v_task, current_setting('qa.s_a')::uuid);
+  if not first.acquired then raise exception 'La primera ejecución no tomó el bloqueo'; end if;
+  select * into second from public.claim_task_calendar_event(v_task, current_setting('qa.s_a')::uuid);
+  if second.acquired then raise exception 'Dos ejecuciones tomaron el mismo bloqueo'; end if;
+  if not (select dirty from public.task_calendar_events where id = first.id) then raise exception 'La segunda ejecución no dejó la marca'; end if;
+  -- Con la marca, soltar pide otra ronda y guarda el evento.
+  if public.release_task_calendar_event(first.id, 'evento1', now()) then raise exception 'Se soltó el bloqueo con cambios pendientes'; end if;
+  if (select google_event_id from public.task_calendar_events where id = first.id) <> 'evento1' then raise exception 'No se guardó el id del evento'; end if;
+  if not public.release_task_calendar_event(first.id, null, now()) then raise exception 'No se soltó el bloqueo sin cambios'; end if;
+  if (select locked_until from public.task_calendar_events where id = first.id) is not null then raise exception 'El bloqueo quedó tomado'; end if;
+  -- Ids de evento: hasta 1024 caracteres del alfabeto de Google (antes el check rechazaba cualquiera).
+  update public.task_calendar_events set google_event_id = repeat('a', 1024) where id = first.id;
+  begin
+    update public.task_calendar_events set google_event_id = repeat('a', 1025) where id = first.id;
+    raise exception 'Se aceptó un id de evento demasiado largo';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.task_calendar_events set google_event_id = 'id con espacios' where id = first.id;
+    raise exception 'Se aceptó un id de evento inválido';
+  exception when check_violation then null;
+  end;
+  -- Otro responsable tiene su propio bloqueo; abandonar lo suelta sin guardar.
+  select * into second from public.claim_task_calendar_event(v_task, current_setting('qa.s_b')::uuid);
+  if not second.acquired then raise exception 'El bloqueo de un responsable afectó al otro'; end if;
+  perform public.abandon_task_calendar_event(second.id);
+  if not (select acquired from public.claim_task_calendar_event(v_task, current_setting('qa.s_b')::uuid)) then raise exception 'Abandonar no soltó el bloqueo'; end if;
+end;
+$$;
+reset role;
+
+-- El cliente no puede tomar ni soltar bloqueos.
+set local role authenticated;
+do $$
+begin
+  perform public.claim_task_calendar_event(gen_random_uuid(), gen_random_uuid());
+  raise exception 'El cliente tomó un bloqueo';
+exception when insufficient_privilege then null;
+end;
+$$;
+reset role;
+select 'PASS: triggers de tareas y responsables encolan el payload y el bloqueo evita sincronizaciones dobles' as result;
 rollback;
