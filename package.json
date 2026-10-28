@@ -12,6 +12,8 @@
     "hubspot:inventory": "node scripts/hubspot/inventory.mjs",
     "hubspot:extract": "node scripts/hubspot/extract.mjs",
     "hubspot:profile": "node scripts/hubspot/profile.mjs",
+    "hubspot:files": "node scripts/hubspot/files.mjs",
+    "hubspot:export": "node scripts/hubspot/export.mjs",
     "test:config": "node --test config/supabase-env.test.mjs",
     "test:auth": "node --experimental-strip-types --test tests/registration.test.ts tests/session-window.test.ts",
     "test:integrations": "node --experimental-strip-types --test tests/integrations.test.ts"

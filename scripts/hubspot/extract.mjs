@@ -27,6 +27,11 @@ const OBJECTS = {
       'createdate', 'closedate', 'lastmodifieddate'],
     associations: ['contacts', 'companies'],
   },
+  leads: {
+    properties: ['hs_lead_name', 'hs_lead_type', 'hs_lead_label', 'hs_pipeline', 'hs_pipeline_stage', 'hubspot_owner_id',
+      'hs_createdate', 'hs_lastmodifieddate'],
+    associations: ['contacts', 'companies', 'deals'],
+  },
   notes: {
     properties: ['hs_note_body', 'hs_timestamp', 'hubspot_owner_id', 'hs_created_by', 'hs_attachment_ids', 'hs_createdate'],
     associations: ACTIVITY_ASSOCIATIONS,

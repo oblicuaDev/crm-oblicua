@@ -63,4 +63,4 @@ export async function paginate(path) {
   return results
 }
 
-export const describe = (error) => (error.status === 403 ? 'sin permiso (falta scope)' : error.message)
+export const describe = (error) => (error.status === 403 ? 'sin permiso (HTTP 403)' : error.message)

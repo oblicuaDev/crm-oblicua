@@ -6,11 +6,16 @@ import { OUT_DIR, describe, hubspot, paginate, sleep } from './client.mjs'
 
 const COUNT_OBJECTS = [
   'contacts', 'companies', 'deals', 'notes', 'calls', 'meetings', 'emails',
-  'communications', 'tasks', 'products', 'line_items', 'quotes', 'invoices',
+  'communications', 'tasks', 'products', 'line_items', 'quotes', 'invoices', 'leads',
 ]
-const PROPERTY_OBJECTS = ['contacts', 'companies', 'deals', 'tasks', 'products']
+const PROPERTY_OBJECTS = [
+  'contacts', 'companies', 'deals', 'tasks', 'products', 'invoices', 'line_items',
+  'notes', 'calls', 'meetings', 'communications', 'leads',
+]
 
-const inventory = { generatedAt: new Date().toISOString(), counts: {}, owners: [], pipelines: {}, customProperties: {} }
+const inventory = {
+  generatedAt: new Date().toISOString(), counts: {}, archivedCounts: {}, owners: [], pipelines: {}, customProperties: {},
+}
 
 console.log('Cantidades por objeto')
 for (const object of COUNT_OBJECTS) {
@@ -26,6 +31,21 @@ for (const object of COUNT_OBJECTS) {
     console.log(`  ${object.padEnd(16)} ${describe(error)}`)
   }
   await sleep(250)
+}
+
+// Los registros en la papelera de HubSpot no entran en la descarga (archived=false);
+// se cuentan para documentarlos como no exportados.
+console.log('\nEn la papelera')
+for (const object of COUNT_OBJECTS) {
+  if (typeof inventory.counts[object] !== 'number') continue
+  try {
+    const archived = await paginate(`/crm/v3/objects/${object}?limit=100&archived=true&properties=hs_object_id`)
+    inventory.archivedCounts[object] = archived.length
+    if (archived.length) console.log(`  ${object.padEnd(16)} ${archived.length}`)
+  } catch (error) {
+    inventory.archivedCounts[object] = { error: describe(error) }
+    console.log(`  ${object.padEnd(16)} ${describe(error)}`)
+  }
 }
 
 console.log('\nPropietarios')
@@ -47,7 +67,7 @@ try {
 }
 
 console.log('\nPipelines')
-for (const object of ['deals', 'tickets']) {
+for (const object of ['deals', 'tickets', 'leads']) {
   try {
     const { results } = await hubspot(`/crm/v3/pipelines/${object}`)
     inventory.pipelines[object] = results.map((pipeline) => ({
