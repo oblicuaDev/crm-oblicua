@@ -1,38 +1,108 @@
-import { useCrm } from '../../context/CrmContext'
-import { Badge, Card, Select } from '../../components/ui'
+import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { Badge, Button, Card, Select } from '../../components/ui'
 import type { ObjectType, Permission, PermissionSet, Role } from '../../types'
+import {
+  type RolePermissionsMap,
+  fetchRolePermissions,
+  saveRolePermissions,
+  defaultPermissions,
+} from '../../lib/permissionsRepository'
 
 const roleLabels: Record<Role, string> = {
-  admin: 'Administrador',
+  admin:   'Administrador',
   manager: 'Gerente',
-  sales: 'Ventas',
+  sales:   'Ventas',
 }
 
 const objectLabels: Record<ObjectType, string> = {
   contact: 'Contactos',
   company: 'Empresas',
-  deal: 'Negocios',
+  deal:    'Negocios',
 }
 
 const permissionOptions: { value: Permission; label: string }[] = [
-  { value: 'none', label: 'Sin acceso' },
-  { value: 'view', label: 'Ver' },
-  { value: 'edit', label: 'Ver y editar' },
+  { value: 'none',   label: 'Sin acceso' },
+  { value: 'view',   label: 'Ver' },
+  { value: 'edit',   label: 'Ver y editar' },
   { value: 'delete', label: 'Ver, editar y eliminar' },
 ]
 
 function Permissions() {
-  const { rolePermissions, setRolePermission, users } = useCrm()
+  const { profile } = useAuth()
+  const isSuperadmin = profile?.role === 'superadmin'
+
+  const [perms,    setPerms]    = useState<RolePermissionsMap>(defaultPermissions)
+  const [loading,  setLoading]  = useState(true)
+  const [dirty,    setDirty]    = useState(false)
+  const [saving,   setSaving]   = useState(false)
+  const [error,    setError]    = useState('')
+  const [success,  setSuccess]  = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      setPerms(await fetchRolePermissions())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudieron cargar los permisos.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  function set(role: Role, key: keyof PermissionSet, value: never) {
+    setPerms((prev) => ({ ...prev, [role]: { ...prev[role], [key]: value } }))
+    setDirty(true)
+    setSuccess(false)
+  }
+
+  async function handleSave() {
+    setSaving(true)
+    setError('')
+    setSuccess(false)
+    try {
+      await saveRolePermissions(perms)
+      setDirty(false)
+      setSuccess(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudieron guardar los permisos.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const roles = Object.keys(roleLabels) as Role[]
+
+  if (loading) return <p className="text-sm text-navy-500">Cargando permisos…</p>
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="font-semibold text-navy-700">Permisos por rol</h2>
-        <p className="text-sm text-navy-500">
-          Define qué puede hacer cada rol sobre cada tipo de objeto.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-semibold text-navy-700">Permisos por rol</h2>
+          <p className="text-sm text-navy-500">
+            Define qué puede hacer cada rol sobre cada tipo de objeto.
+            {!isSuperadmin && ' Solo el superadministrador puede editarlos.'}
+          </p>
+        </div>
+        {isSuperadmin && (
+          <div className="flex items-center gap-3 shrink-0">
+            {success && <span className="text-sm text-success-600">Guardado</span>}
+            <Button
+              variant="primary"
+              disabled={!dirty || saving}
+              onClick={() => { void handleSave() }}
+            >
+              {saving ? 'Guardando…' : 'Guardar cambios'}
+            </Button>
+          </div>
+        )}
       </div>
+
+      {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
 
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
@@ -40,9 +110,7 @@ function Permissions() {
             <tr className="border-b border-border-light text-left text-navy-500">
               <th className="py-2.5 px-3 font-medium">Rol</th>
               {(Object.keys(objectLabels) as ObjectType[]).map((o) => (
-                <th key={o} className="py-2.5 px-3 font-medium">
-                  {objectLabels[o]}
-                </th>
+                <th key={o} className="py-2.5 px-3 font-medium">{objectLabels[o]}</th>
               ))}
               <th className="py-2.5 px-3 font-medium">Administrar equipo</th>
               <th className="py-2.5 px-3 font-medium">Exportar</th>
@@ -53,44 +121,36 @@ function Permissions() {
               <tr key={role} className="border-b border-border-light last:border-0">
                 <td className="py-2.5 px-3">
                   <p className="font-medium text-navy-700">{roleLabels[role]}</p>
-                  <p className="text-xs text-navy-500">
-                    {users.filter((u) => u.role === role).length} usuarios
-                  </p>
                 </td>
                 {(Object.keys(objectLabels) as ObjectType[]).map((obj) => (
                   <td key={obj} className="py-2.5 px-3">
                     <Select
-                      value={rolePermissions[role][obj]}
-                      onChange={(v) =>
-                        setRolePermission(role, obj as keyof PermissionSet, v as never)
-                      }
+                      value={perms[role][obj as ObjectType]}
+                      onChange={(v) => set(role, obj as keyof PermissionSet, v as never)}
                       options={permissionOptions}
+                      disabled={!isSuperadmin}
                     />
                   </td>
                 ))}
                 <td className="py-2.5 px-3">
                   <button
-                    onClick={() =>
-                      setRolePermission(
-                        role,
-                        'canManageTeam',
-                        !rolePermissions[role].canManageTeam as never,
-                      )
-                    }
+                    type="button"
+                    disabled={!isSuperadmin}
+                    onClick={() => set(role, 'canManageTeam', !perms[role].canManageTeam as never)}
                   >
-                    <Badge tone={rolePermissions[role].canManageTeam ? 'success' : 'neutral'}>
-                      {rolePermissions[role].canManageTeam ? 'Permitido' : 'Bloqueado'}
+                    <Badge tone={perms[role].canManageTeam ? 'success' : 'neutral'}>
+                      {perms[role].canManageTeam ? 'Permitido' : 'Bloqueado'}
                     </Badge>
                   </button>
                 </td>
                 <td className="py-2.5 px-3">
                   <button
-                    onClick={() =>
-                      setRolePermission(role, 'canExport', !rolePermissions[role].canExport as never)
-                    }
+                    type="button"
+                    disabled={!isSuperadmin}
+                    onClick={() => set(role, 'canExport', !perms[role].canExport as never)}
                   >
-                    <Badge tone={rolePermissions[role].canExport ? 'success' : 'neutral'}>
-                      {rolePermissions[role].canExport ? 'Permitido' : 'Bloqueado'}
+                    <Badge tone={perms[role].canExport ? 'success' : 'neutral'}>
+                      {perms[role].canExport ? 'Permitido' : 'Bloqueado'}
                     </Badge>
                   </button>
                 </td>
@@ -98,32 +158,6 @@ function Permissions() {
             ))}
           </tbody>
         </table>
-      </Card>
-
-      <Card className="p-4">
-        <p className="font-semibold text-navy-700 mb-3">Permisos por usuario</p>
-        <div className="space-y-2">
-          {users.map((u) => (
-            <div
-              key={u.id}
-              className="flex items-center gap-3 border border-border-light rounded-md p-2.5 text-sm"
-            >
-              <span className="font-medium text-navy-700 w-40">{u.name}</span>
-              <span className="text-navy-500">{roleLabels[u.role]}</span>
-              <div className="ml-auto flex gap-1.5">
-                {(Object.keys(objectLabels) as ObjectType[]).map((obj) => (
-                  <Badge
-                    key={obj}
-                    tone={rolePermissions[u.role][obj] === 'none' ? 'neutral' : 'info'}
-                  >
-                    {objectLabels[obj]}:{' '}
-                    {permissionOptions.find((p) => p.value === rolePermissions[u.role][obj])?.label}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
       </Card>
     </div>
   )

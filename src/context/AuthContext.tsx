@@ -12,6 +12,7 @@ export type AccountProfile = {
   last_name: string
   job_title: string
   role: 'superadmin' | 'admin' | 'manager' | 'sales'
+  is_pending: boolean
   deleted_at: string | null
 }
 
@@ -90,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function loadAccount() {
       try {
         const { data: account, error: profileError } = await supabase.from('profiles')
-          .select('id, organization_id, first_name, last_name, job_title, role, deleted_at')
+          .select('id, organization_id, first_name, last_name, job_title, role, is_pending, deleted_at')
           .eq('id', userId).is('deleted_at', null).abortSignal(AbortSignal.timeout(15000)).single()
         if (profileError || !account) throw new Error('Tu cuenta no tiene un perfil activo. Contacta al administrador.')
         const { data: company, error: companyError } = await supabase.from('organizations')

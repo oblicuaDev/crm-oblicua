@@ -32,9 +32,12 @@ import Products from './pages/settings/Products'
 import Webhooks from './pages/settings/Webhooks'
 import Profile from './pages/settings/Profile'
 import Integrations from './pages/settings/Integrations'
+import Join from './pages/Join'
 
 function ProtectedRoutes() {
   const { profile } = useAuth()
+  // Usuarios invitados que aún no completaron su perfil van a /join.
+  if (profile?.is_pending) return <Navigate to="/join" replace />
   return <AccountGate><CrmProvider key={profile?.id}><AppLayout /></CrmProvider></AccountGate>
 }
 
@@ -48,6 +51,7 @@ function App() {
         <Route path="/welcome" element={<AccountGate><Welcome /></AccountGate>} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/join" element={<Join />} />
 
         <Route element={<ProtectedRoutes />}>
           <Route path="/" element={<Dashboard />} />
