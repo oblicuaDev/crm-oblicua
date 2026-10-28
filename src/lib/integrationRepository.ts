@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 
 /**
  * Catálogo de eventos de los webhooks, agrupado para la interfaz.
- * Réplica de oblicua_private.webhook_event_types (migración 20261107090000_webhooks_api.sql).
+ * Réplica de oblicua_private.webhook_event_types (migración 20261107095000_webhooks_api.sql).
  */
 export const WEBHOOK_EVENT_GROUPS: { label: string; events: { value: string; label: string }[] }[] = [
   { label: 'Contactos', events: [{ value: 'contact.created', label: 'Contacto creado' }, { value: 'contact.updated', label: 'Contacto actualizado' }] },

@@ -300,6 +300,41 @@ await sendEmail({
   (`smtp-relay.brevo.com`) se usa **2525**. Fuera del 465 la función exige
   STARTTLS.
 - Para desplegar cambios: `supabase functions deploy send-email --use-api`.
+- El transporte SMTP vive en `supabase/functions/_shared/mailer.ts`
+  (`sendTemplatedEmail`) y lo comparten `send-email` y `task-notifications`.
+
+### Avisos de tareas por correo (`task-notifications`)
+
+- **Asignación:** al insertar en `task_assignees` a alguien distinto de quien
+  asigna (`created_by`), se le avisa por correo. Asignarse a uno mismo no envía
+  nada.
+- **Vencimiento:** `pg_cron` corre cada 5 minutos
+  (`oblicua_private.enqueue_task_due_reminders`, trabajo `task-notifications`)
+  y avisa a cada responsable que **no ha completado su parte** cuando la tarea
+  por hacer vence dentro de **1 hora**. Si la tarea se reprograma, la nueva
+  fecha genera otro aviso; la misma fecha nunca se avisa dos veces.
+- **Bandeja de salida** `task_notifications`: los triggers y el cron solo
+  encolan (con `dedupe_key` único) y piden el envío; la Edge Function reserva
+  los avisos con `SKIP LOCKED` (`claim_task_notifications`), comprueba que
+  sigan aplicando (tarea activa, sigue siendo responsable, no completó su parte,
+  la fecha no cambió ni pasó) y envía con la plantilla base. Los fallidos se
+  reintentan en las pasadas siguientes con espera creciente (máx. 5 intentos);
+  los que ya no aplican quedan `skipped` con el motivo.
+- Correo: asunto «Nueva tarea asignada: …» o «Tarea por vencer: …», tarea, tipo,
+  fecha en la zona de la cuenta (`APP_TIME_ZONE`, por defecto
+  `America/Bogota`), descripción y botón «Ver tarea» (`/tasks?task=<id>`).
+- **Configuración:**
+  1. `supabase secrets set TASK_NOTIFICATIONS_SECRET="$(openssl rand -hex 32)" APP_URL=https://<dominio del CRM>`
+     (sin `APP_URL` se usa el primer origen de `APP_ORIGINS`; usa el dominio
+     https real al publicar). Usa los mismos secretos SMTP de `send-email`.
+  2. En el editor SQL:
+     `select vault.create_secret('https://<proyecto>.supabase.co/functions/v1/task-notifications', 'task_notifications_url');`
+     `select vault.create_secret('<TASK_NOTIFICATIONS_SECRET>', 'task_notifications_secret');`
+  3. `supabase functions deploy task-notifications --no-verify-jwt --use-api`
+     (y volver a desplegar `send-email` y `google-calendar-sync`, que ahora
+     importan `_shared/mailer.ts` y `_shared/webhook.ts`).
+- **Aún no:** que cada usuario elija qué avisos recibe, y la anticipación por
+  cuenta (hoy 1 hora para todas).
 
 ### Tareas (`/tasks`, `/tasks?task=:id`)
 
@@ -430,7 +465,8 @@ vencimiento se agendan en el calendario de cada responsable conectado.
 - **Disparo desde la base** con `pg_net` (asíncrono: sale tras el commit y
   nunca bloquea el guardado):
   - `INSERT` en `tasks` y `UPDATE` solo cuando cambian `title`, `description` o
-    `due_at` (el recálculo del progreso no dispara nada).
+    `due_at` (el recálculo del progreso no dispara nada), y solo si la tarea ya
+    tiene responsables.
   - `INSERT` en `task_assignees`, por sentencia: los responsables se guardan
     después de la tarea, así que asignar reenvía la tarea (una petición por
     tarea aunque se asignen varios).
@@ -444,11 +480,20 @@ vencimiento se agendan en el calendario de cada responsable conectado.
   fecha, crea un evento de una hora (`summary` = título, `description`,
   `start` = `due_at`, `end` = +1 h, enlace a `/tasks?task=<id>`) en el
   calendario principal de cada responsable activo. Los responsables sin Google
-  conectado se omiten. La primera vez hace `POST` y después `PATCH` del mismo
-  evento (`task_calendar_events` guarda el id por tarea y usuario); si el
-  usuario lo borró en Google, se crea otro. Un payload más viejo que la última
-  sincronización se descarta (pg_net no garantiza el orden) y un duplicado por
-  ejecuciones simultáneas se borra.
+  conectado se omiten. El contenido se lee de la tarea en la base al
+  sincronizar (no del payload), así que una petición atrasada nunca envía una
+  versión vieja.
+- **Sin duplicados:**
+  - Bloqueo con vencimiento (2 minutos) por tarea y responsable en
+    `task_calendar_events` (`claim_task_calendar_event`,
+    `release_task_calendar_event`, `abandon_task_calendar_event`, solo
+    `service_role`). Si otra ejecución lo tiene, la nueva marca `dirty` y
+    termina; la que tiene el bloqueo repite con la tarea actual (hasta 3
+    rondas). Varias ediciones seguidas terminan en una sola actualización.
+  - En Google, el evento se busca por la propiedad privada `oblicuaTaskId`: se
+    conserva uno, se actualiza (`PATCH`) y los demás se borran; si no hay
+    ninguno se crea (`POST`). Así también se limpian los duplicados creados
+    antes de esta corrección, la próxima vez que la tarea se sincronice.
 - **Aún no:** quitar el evento al archivar la tarea, al borrar su fecha o al
   quitar a un responsable; reintentos si Google falla (pg_net no reintenta).
 - **Configuración:**
@@ -630,7 +675,8 @@ erDiagram
 | `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
 | `google_calendar_connections` | `user_id`, `google_account`, `scopes`, `access_token_encrypted`, `refresh_token_encrypted`, `access_token_expires_at` | Una activa por usuario; tokens cifrados (formato `v1.<iv>.<cifrado>`, la activa exige ambos y al desconectar se borran); sin permisos para el cliente, solo `service_role` sin DELETE |
-| `task_calendar_events` | `task_id`, `user_id`, `google_event_id`, `synced_task_updated_at` | Un evento por tarea y responsable; solo lo escribe `google-calendar-sync` (`service_role`); sin permisos para el cliente |
+| `task_notifications` | `task_id`, `user_id`, `kind` (`assigned`/`due_soon`), `dedupe_key`, `actor_id`, `due_at`, `recipient_email`, `status`, `attempts`, `next_attempt_at`, `last_error`, `sent_at` | Bandeja de avisos por correo; `dedupe_key` único (un aviso nunca se repite); `service_role` solo lee y la procesa con `claim_task_notifications` y `complete_task_notification`; sin permisos para el cliente |
+| `task_calendar_events` | `task_id`, `user_id`, `google_event_id`, `synced_task_updated_at`, `locked_until`, `dirty` | Un evento por tarea y responsable, con bloqueo para una sola sincronización a la vez; solo lo escribe `google-calendar-sync` (`service_role`); sin permisos para el cliente |
 | `google_oauth_states` | `state_hash`, `code_verifier_encrypted`, `return_origin`, `expires_at`, `used_at` | Hash SHA-256 del `state`, 10 minutos y un solo uso; máx. 10 por usuario por hora; sin permisos para el cliente |
 | `email_messages` | `recipients` (text[]), `subject`, `status`, `error` | Lo escribe la función `send-email` con la sesión de quien envía; máx. 100 por usuario por hora |
 | `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; solo el autor edita o archiva |
@@ -704,9 +750,19 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 26. `20261103090000_task_module.sql` — tareas: tipos configurables con tipos base por cuenta, responsables múltiples, progreso calculado y asociaciones con contactos, empresas y negocios.
 27. `20261104090000_google_calendar_connections.sql` — conexiones de Google Calendar por usuario (tokens cifrados, sin acceso del cliente), estados OAuth de un solo uso con límite de 10 por hora y `google_calendar_status()`.
 28. `20261105090000_google_calendar_sync.sql` — `pg_net`, `task_calendar_events` y triggers de `tasks` y `task_assignees` que envían la tarea a `google-calendar-sync`.
-29. `20261106090000_product_catalog.sql` — catálogo de productos por cuenta, administrado por `superadmin`/`admin`.
-30. `20261106100000_invoice_module.sql` — facturas y líneas, totales calculados, estados, permisos por asesor, `save_invoice` e informe `invoice_sales_by_owner`.
-31. `20261107090000_webhooks_api.sql` — webhooks (destinos, eventos, cola con reintentos, pg_cron) y API (llaves, registro y funciones `integration_*`).
+29. `20261106090000_google_calendar_sync_concurrency.sql` — bloqueo por tarea y responsable para google-calendar-sync y envío desde `tasks` solo con responsables.
+30. `20261106095000_product_catalog.sql` — catálogo de productos por cuenta, administrado por `superadmin`/`admin`.
+31. `20261106100000_invoice_module.sql` — facturas y líneas, totales calculados, estados, permisos por asesor, `save_invoice` e informe `invoice_sales_by_owner`.
+32. `20261107090000_fix_task_calendar_event_id_check.sql` — corrige el formato de `google_event_id` (el patrón `{1,1024}` superaba el máximo de 255 repeticiones de Postgres y rechazaba todo id de evento).
+33. `20261107095000_webhooks_api.sql` — webhooks (destinos, eventos, cola con reintentos, pg_cron) y API (llaves, registro y funciones `integration_*`).
+34. `20261108090000_task_notifications.sql` — `pg_cron`, bandeja `task_notifications`, avisos de asignación (trigger) y de vencimiento (cada 5 minutos), y funciones de reserva y cierre para `task-notifications`.
+35. `20261108095000_member_invitations.sql` — invitaciones de miembros (`invite_member`), cambio de rol, desactivación y reactivación de miembros.
+36. `20261108100000_role_permissions.sql` — permisos por rol configurables por cuenta (`role_permissions`, `save_role_permissions`).
+
+Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
+y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
+conservando el orden de dependencias y se marcaron como aplicadas con
+`supabase migration repair`, porque sus objetos ya existían en la base.
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -720,7 +776,7 @@ npm run test:integrations
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation task_progress google_calendar google_calendar_sync \
+         task_isolation task_progress google_calendar google_calendar_sync task_reassign task_notifications \
          product_catalog invoice_module webhooks_api; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done

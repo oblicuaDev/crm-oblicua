@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { User } from '../types'
 
 const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -38,6 +39,8 @@ export default function UserPicker({
   }, [users, query])
 
   // Posición fija calculada desde el botón: así una tabla con overflow no recorta el panel.
+  // El panel se dibuja en <body> (portal): dentro de un Drawer, su `translate` haría que
+  // `position: fixed` se midiera desde el Drawer y la lista quedaría fuera de la pantalla.
   useLayoutEffect(() => {
     if (!open || !buttonRef.current) return
     const rect = buttonRef.current.getBoundingClientRect()
@@ -93,7 +96,7 @@ export default function UserPicker({
         <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100' : ''}`}>▾</span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
           ref={panelRef}
           onClick={(event) => event.stopPropagation()}
@@ -110,7 +113,8 @@ export default function UserPicker({
                   if (event.key === 'ArrowDown') { event.preventDefault(); setHighlight((h) => Math.min(h + 1, results.length - 1)) }
                   else if (event.key === 'ArrowUp') { event.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)) }
                   else if (event.key === 'Enter' && results[highlight]) { event.preventDefault(); choose(results[highlight].id) }
-                  else if (event.key === 'Escape') { setOpen(false); buttonRef.current?.focus() }
+                  // Escape cierra solo la lista, no el Drawer que la contiene.
+                  else if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); buttonRef.current?.focus() }
                 }}
                 placeholder="Buscar"
                 aria-label="Buscar usuario"
@@ -138,7 +142,8 @@ export default function UserPicker({
               </li>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

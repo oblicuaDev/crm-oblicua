@@ -434,3 +434,8 @@ verify_jwt = false
 # API para servicios externos: se autentica con llaves de la cuenta (ocrm_…), no con JWT.
 [functions.crm-api]
 verify_jwt = false
+
+# Avisos de tareas por correo: la llaman el trigger de task_assignees y pg_cron
+# (vía pg_net); se autentica con x-notifications-secret (TASK_NOTIFICATIONS_SECRET).
+[functions.task-notifications]
+verify_jwt = false

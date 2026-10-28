@@ -238,7 +238,7 @@ curl -X PATCH "$CRM_API/deals/<id>" -H "Authorization: Bearer $CRM_KEY" -H "Cont
 
 ## Puesta en marcha (una vez por proyecto)
 
-1. Migración `20261107090000_webhooks_api.sql` (habilita `pg_net` y
+1. Migración `20261107095000_webhooks_api.sql` (habilita `pg_net` y
    `pg_cron`, y programa los trabajos `webhook-dispatch` cada minuto e
    `integration-logs-cleanup` diario).
 2. Secreto de la función de envío:

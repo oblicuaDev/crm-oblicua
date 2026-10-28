@@ -1,6 +1,6 @@
 // Envía los webhooks pendientes a los destinos de cada cuenta.
 // La llama la base (pg_net) cuando se registra un evento y cada minuto con
-// pg_cron si hay envíos vencidos (migración 20261107090000_webhooks_api.sql); no
+// pg_cron si hay envíos vencidos (migración 20261107095000_webhooks_api.sql); no
 // hay sesión de usuario, así que se despliega con verify_jwt = false y exige el
 // secreto compartido WEBHOOK_DISPATCH_SECRET en el encabezado x-dispatch-secret.
 //

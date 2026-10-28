@@ -111,10 +111,14 @@ export default function TaskFormDrawer({ open, onClose, task, links = [], onCrea
           })}
           {!assigneeIds.length && <li className="text-sm font-normal text-navy-500">Sin responsables: la tarea se termina a mano.</li>}
         </ul>
-        {available.length > 0 && <div className="mt-2">
-          <UserPicker users={available} value="" placeholder="+ Agregar responsable" disabled={busy} className="w-full"
-            onChange={(userId) => setAssigneeIds((ids) => [...ids, userId])} />
-        </div>}
+        {available.length > 0
+          ? <div className="mt-2">
+            <UserPicker users={available} value="" placeholder="+ Agregar responsable" disabled={busy} className="w-full"
+              onChange={(userId) => setAssigneeIds((ids) => (ids.includes(userId) ? ids : [...ids, userId]))} />
+          </div>
+          : <p className="mt-2 font-normal">{users.length <= 1
+            ? 'No hay otros usuarios en la cuenta para asignar.'
+            : 'Todos los usuarios de la cuenta ya son responsables.'}</p>}
       </fieldset>
       <label className="block text-xs font-medium text-navy-500">Descripción
         <Textarea className="mt-1" rows={4} maxLength={4000} value={description} disabled={busy} onChange={(e) => setDescription(e.target.value)} />
