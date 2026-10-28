@@ -19,6 +19,9 @@ dist-ssr
 *.pem
 *.key
 
+# Datos exportados de HubSpot y reportes de importación (contienen datos personales)
+/.import/
+
 # Configuración local de herramientas
 .claude/
 
