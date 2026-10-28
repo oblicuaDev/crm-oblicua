@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
+import { fetchRolePermissions } from '../lib/permissionsRepository'
 import { useAuth } from './AuthContext'
 import { archiveActivity, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
 import {
@@ -187,13 +188,14 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!organization) return
     let cancelled = false
-    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id), loadTaskTypes(organization.id), loadProducts(organization.id)]).then(([fields, module, types, catalog]) => {
+    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id), loadTaskTypes(organization.id), loadProducts(organization.id), fetchRolePermissions()]).then(([fields, module, types, catalog, perms]) => {
       if (cancelled) return
       setCustomFields(fields)
       setPipelines(module.pipelines)
       setStages(module.stages)
       setTaskTypes(types)
       setProducts(catalog)
+      setRolePermissions(perms)
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')

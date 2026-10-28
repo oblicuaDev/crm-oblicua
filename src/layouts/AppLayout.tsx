@@ -6,19 +6,28 @@ import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
 import { useAuth } from '../context/AuthContext'
 
-const navItems = [
-  { to: '/', label: 'Inicio', end: true, icon: HomeIcon },
-  { to: '/contacts', label: 'Contactos', icon: ContactsIcon },
-  { to: '/companies', label: 'Empresas', icon: CompaniesIcon },
-  { to: '/deals', label: 'Negocios', icon: DealsIcon },
-  { to: '/quotes', label: 'Cotizaciones', icon: QuotesIcon },
-  { to: '/invoices', label: 'Facturas', icon: InvoicesIcon },
-  { to: '/tasks', label: 'Tareas', icon: TasksIcon },
+const allNavItems = [
+  { to: '/', label: 'Inicio', end: true, icon: HomeIcon, permission: null },
+  { to: '/contacts', label: 'Contactos', icon: ContactsIcon, permission: 'contact' as const },
+  { to: '/companies', label: 'Empresas', icon: CompaniesIcon, permission: 'company' as const },
+  { to: '/deals', label: 'Negocios', icon: DealsIcon, permission: 'deal' as const },
+  { to: '/quotes', label: 'Cotizaciones', icon: QuotesIcon, permission: null },
+  { to: '/invoices', label: 'Facturas', icon: InvoicesIcon, permission: null },
+  { to: '/tasks', label: 'Tareas', icon: TasksIcon, permission: null },
 ]
 
 function AppLayout() {
-  const { currentUser, logout } = useCrm()
-  const { organization } = useAuth()
+  const { currentUser, logout, rolePermissions } = useCrm()
+  const { organization, profile } = useAuth()
+
+  // Superadmin y admin ven todo. Los demás solo ven lo que su rol permite.
+  const role = profile?.role
+  const navItems = allNavItems.filter((item) => {
+    if (!item.permission) return true
+    if (!role || role === 'superadmin' || role === 'admin') return true
+    const perm = rolePermissions[role as 'manager' | 'sales']?.[item.permission]
+    return perm && perm !== 'none'
+  })
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')

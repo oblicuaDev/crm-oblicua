@@ -33,6 +33,7 @@ import Webhooks from './pages/settings/Webhooks'
 import Profile from './pages/settings/Profile'
 import Integrations from './pages/settings/Integrations'
 import Join from './pages/Join'
+import PermissionGate from './components/PermissionGate'
 
 function ProtectedRoutes() {
   const { profile } = useAuth()
@@ -55,12 +56,12 @@ function App() {
 
         <Route element={<ProtectedRoutes />}>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/contacts" element={<Contacts />} />
-          <Route path="/contacts/:id" element={<ContactDetail />} />
-          <Route path="/companies" element={<Companies />} />
-          <Route path="/companies/:id" element={<CompanyDetail />} />
-          <Route path="/deals" element={<Deals />} />
-          <Route path="/deals/:id" element={<DealDetail />} />
+          <Route path="/contacts" element={<PermissionGate object="contact"><Contacts /></PermissionGate>} />
+          <Route path="/contacts/:id" element={<PermissionGate object="contact"><ContactDetail /></PermissionGate>} />
+          <Route path="/companies" element={<PermissionGate object="company"><Companies /></PermissionGate>} />
+          <Route path="/companies/:id" element={<PermissionGate object="company"><CompanyDetail /></PermissionGate>} />
+          <Route path="/deals" element={<PermissionGate object="deal"><Deals /></PermissionGate>} />
+          <Route path="/deals/:id" element={<PermissionGate object="deal"><DealDetail /></PermissionGate>} />
           <Route path="/quotes" element={<Quotes />} />
           <Route path="/quotes/new" element={<QuoteEditor />} />
           <Route path="/quotes/:id" element={<QuoteDetail />} />
