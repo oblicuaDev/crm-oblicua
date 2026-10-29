@@ -53,7 +53,7 @@ export default function GlobalSearch() {
   }, [results])
 
   return (
-    <div className="relative w-96">
+    <div className="relative min-w-0 flex-1 max-w-96">
       <div className="flex items-center gap-2 bg-transparent border border-white/40 rounded-full px-4 py-1.5 hover:border-white/60 focus-within:border-white">
         <SearchIcon className="w-4 h-4 text-white/70 shrink-0" />
         <input
@@ -80,7 +80,7 @@ export default function GlobalSearch() {
           className="flex-1 bg-transparent text-sm text-white placeholder:text-white/60 focus:outline-none"
         />
         {!query && (
-          <kbd className="text-[10px] text-white/70 border border-white/30 rounded px-1.5 py-0.5 bg-transparent">
+          <kbd className="hidden sm:inline-block text-[10px] text-white/70 border border-white/30 rounded px-1.5 py-0.5 bg-transparent">
             /
           </kbd>
         )}

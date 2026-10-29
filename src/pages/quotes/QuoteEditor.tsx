@@ -131,7 +131,7 @@ function QuoteEditor() {
   const canContinue = step === 0 ? Boolean(dealId && title.trim()) : true
 
   return (
-    <div className="p-6 max-w-5xl">
+    <div className="p-4 sm:p-6 max-w-5xl">
       <Link
         to={selectedDeal ? `/deals/${selectedDeal.id}` : '/quotes'}
         className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block"
@@ -144,7 +144,7 @@ function QuoteEditor() {
       </h1>
 
       {/* Pasos */}
-      <div className="flex items-center gap-2 mb-5">
+      <div className="flex flex-wrap items-center gap-2 mb-5">
         {steps.map((s, i) => (
           <button
             key={s}
@@ -273,8 +273,8 @@ function QuoteEditor() {
             />
           </Card>
 
-          <Card className="overflow-hidden">
-            <table className="w-full text-sm">
+          <Card className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="border-b border-border-light text-left text-navy-500">
                   <th className="py-2.5 px-3 font-medium">Concepto</th>
@@ -413,7 +413,7 @@ function TotalsCard({
 }) {
   return (
     <Card className="p-4">
-      <div className="ml-auto w-72 space-y-2 text-sm">
+      <div className="ml-auto w-full sm:w-72 space-y-2 text-sm">
         <Row label="Subtotal bruto" value={cop.format(totals.listTotal)} />
         <Row label="Descuentos" value={`− ${cop.format(totals.discount)}`} />
         <Row label="Subtotal" value={cop.format(totals.subtotal)} strong />

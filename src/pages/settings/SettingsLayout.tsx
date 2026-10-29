@@ -19,23 +19,24 @@ function SettingsLayout() {
   const tabs = allTabs.filter((t) => !t.adminOnly || isAdmin)
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <Link to="/" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">
         ← Volver al CRM
       </Link>
       <h1 className="text-xl font-semibold text-navy-700 mb-4">Configuración</h1>
 
-      <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 items-start">
-        <nav className="space-y-1">
+      <div className="grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-4 md:gap-6 items-start">
+        {/* En pantallas pequeñas las secciones van en una fila que se desplaza. */}
+        <nav className="flex md:block gap-1 md:space-y-1 overflow-x-auto -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0">
           {tabs.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
               className={({ isActive }) =>
-                `block rounded-md px-3 py-2 text-sm transition-colors ${
+                `block shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors ${
                   isActive
                     ? 'bg-white border border-border-light text-navy-700 font-medium'
-                    : 'text-navy-500 hover:text-navy-700'
+                    : 'border border-transparent text-navy-500 hover:text-navy-700'
                 }`
               }
             >
@@ -43,7 +44,7 @@ function SettingsLayout() {
             </NavLink>
           ))}
         </nav>
-        <div>
+        <div className="min-w-0">
           <Outlet />
         </div>
       </div>

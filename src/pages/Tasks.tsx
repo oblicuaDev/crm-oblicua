@@ -87,8 +87,8 @@ export default function Tasks() {
 
   const header = (key: SortKey, label: string) => <SortableHeader label={label} column={key} sort={sort} onSort={setSort} />
 
-  return <div className="p-6 max-w-[1500px] mx-auto">
-    <div className="flex items-center gap-3 mb-5"><div>
+  return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+    <div className="flex flex-wrap items-center gap-3 mb-5"><div>
       <h1 className="text-xl font-semibold text-navy-700">Tareas</h1>
       <p className="text-sm text-navy-500 mt-0.5">Pendientes del equipo; cada responsable marca su parte.</p>
     </div>
@@ -100,7 +100,7 @@ export default function Tasks() {
         {([['mine', 'Mis tareas'], ['all', 'Todas']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => changeScope(value)} aria-pressed={scope === value}
           className={`px-3 py-1.5 text-sm ${scope === value ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>{label}</button>)}
       </div>
-      <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por título" aria-label="Buscar tareas" className="w-72" />
+      <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por título" aria-label="Buscar tareas" className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls="task-filters"
         className={showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}>
         ⚲ Filtros{activeCount ? ` (${activeCount})` : ''}

@@ -211,7 +211,7 @@ export function Drawer({
       <aside
         role="dialog"
         aria-modal="true"
-        className={`w-full max-w-md h-full bg-white shadow-xl flex flex-col transition-transform motion-reduce:transition-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
+        className={`w-full max-w-md h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-white shadow-xl flex flex-col transition-transform motion-reduce:transition-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}
       >

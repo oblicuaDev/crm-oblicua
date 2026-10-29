@@ -1,10 +1,24 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Avatar } from '../components/ui'
 import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
 import { useAuth } from '../context/AuthContext'
+import { useInstallPrompt } from '../lib/pwa'
+
+// Desde md (768px) la barra lateral queda fija; por debajo es un panel que se abre con ☰.
+const desktopQuery = '(min-width: 768px)'
+function useIsDesktop() {
+  return useSyncExternalStore(
+    (listener) => {
+      const media = window.matchMedia(desktopQuery)
+      media.addEventListener('change', listener)
+      return () => media.removeEventListener('change', listener)
+    },
+    () => window.matchMedia(desktopQuery).matches,
+  )
+}
 
 const allNavItems = [
   { to: '/', label: 'Inicio', end: true, icon: HomeIcon, permission: null },
@@ -30,7 +44,20 @@ function AppLayout() {
     return perm && perm !== 'none'
   })
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const install = useInstallPrompt()
+  const isDesktop = useIsDesktop()
   const [menuOpen, setMenuOpen] = useState(false)
+  // Panel de navegación en pantallas pequeñas: se cierra al cambiar de página.
+  const [navOpen, setNavOpen] = useState(false)
+  const [navPath, setNavPath] = useState(pathname)
+  if (navPath !== pathname) { setNavPath(pathname); setNavOpen(false) }
+  useEffect(() => {
+    if (!navOpen) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setNavOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navOpen])
   const [logoutError, setLogoutError] = useState('')
   // Preferencia por navegador: el menú arranca desplegado.
   const [collapsed, setCollapsed] = useState(() => {
@@ -43,18 +70,23 @@ function AppLayout() {
     })
   }
 
+  // El menú replegado solo aplica a la barra fija; el panel móvil siempre muestra los nombres.
+  const compact = collapsed && isDesktop
+
   return (
-    <div className="flex h-screen bg-white text-navy-700 font-sans">
+    <div className="flex h-dvh bg-white text-navy-700 font-sans">
+      {navOpen && <div className="fixed inset-0 z-40 bg-navy-900/40 md:hidden" onClick={() => setNavOpen(false)} />}
       <aside
-        className={`shrink-0 bg-chrome text-white border-r border-chrome-dark flex flex-col py-4 gap-1 transition-[width] duration-200 ease-out motion-reduce:transition-none ${collapsed ? 'w-16' : 'w-56'}`}
+        id="app-nav"
+        className={`fixed inset-y-0 left-0 z-50 w-64 md:static md:z-auto md:shrink-0 bg-chrome text-white border-r border-chrome-dark flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] gap-1 transition-[translate,width] duration-200 ease-out motion-reduce:transition-none md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'md:w-16' : 'md:w-56'}`}
       >
         <Link
           to="/"
-          className={`flex items-center gap-2.5 mb-4 h-8 ${collapsed ? 'justify-center' : 'px-4'}`}
+          className={`flex items-center gap-2.5 mb-4 h-8 ${compact ? 'justify-center' : 'px-4'}`}
         >
           <img src="/oblicua-isotipo.png" alt="Oblicua" className="w-8 h-8 shrink-0 object-contain" />
         </Link>
-        <nav className={`flex-1 flex flex-col gap-1 ${collapsed ? 'items-center' : 'px-3'}`}>
+        <nav className={`flex-1 flex flex-col gap-1 ${compact ? 'items-center' : 'px-3'}`}>
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -62,21 +94,21 @@ function AppLayout() {
               end={item.end}
               className={({ isActive }) =>
                 `flex items-center h-11 rounded-md transition-colors ${
-                  collapsed ? 'justify-center w-11' : 'gap-3 px-3 w-full'
+                  compact ? 'justify-center w-11' : 'gap-3 px-3 w-full'
                 } ${
                   isActive
                     ? 'bg-chrome-dark text-white'
                     : 'text-white/80 hover:bg-chrome-dark hover:text-white'
                 }`
               }
-              title={collapsed ? item.label : undefined}
+              title={compact ? item.label : undefined}
             >
               <item.icon className="w-5 h-5 shrink-0" />
-              {!collapsed && <span className="text-sm font-medium truncate">{item.label}</span>}
+              {!compact && <span className="text-sm font-medium truncate">{item.label}</span>}
             </NavLink>
           ))}
         </nav>
-        <div className={collapsed ? 'flex justify-center' : 'px-3'}>
+        <div className={collapsed ? 'hidden md:flex justify-center' : 'hidden md:block px-3'}>
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -93,11 +125,23 @@ function AppLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-14 border-b border-chrome-dark bg-chrome text-white flex items-center gap-4 px-5 shrink-0">
+        <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-chrome-dark bg-chrome text-white flex items-center gap-2 sm:gap-4 px-3 sm:px-5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setNavOpen(true)}
+            aria-label="Abrir menú"
+            aria-controls="app-nav"
+            aria-expanded={navOpen}
+            className="md:hidden w-9 h-9 shrink-0 rounded-md flex items-center justify-center text-white/85 hover:bg-chrome-dark hover:text-white"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
+              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            </svg>
+          </button>
           <GlobalSearch />
           <QuickCreate />
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
             <NavLink
               to="/settings/profile"
               className={({ isActive }) =>
@@ -112,10 +156,10 @@ function AppLayout() {
 
             <div className="relative min-w-0">
               <button onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} title={organization?.name}
-                className="flex items-center gap-2 min-w-0 rounded-full pl-1 pr-3 py-1 hover:bg-chrome-dark transition-colors">
+                className="flex items-center gap-2 min-w-0 rounded-full p-1 sm:pr-3 hover:bg-chrome-dark transition-colors">
                 <Avatar initials={currentUser.initials} size="md" />
-                <span className="text-sm font-medium text-white truncate max-w-40">{organization?.name}</span>
-                <span aria-hidden="true" className={`text-xs text-white/80 transition-transform ${menuOpen ? 'rotate-180' : ''}`}>▾</span>
+                <span className="hidden sm:inline text-sm font-medium text-white truncate max-w-40">{organization?.name}</span>
+                <span aria-hidden="true" className={`hidden sm:inline text-xs text-white/80 transition-transform ${menuOpen ? 'rotate-180' : ''}`}>▾</span>
               </button>
               {menuOpen && (
                 <>
@@ -124,7 +168,17 @@ function AppLayout() {
                     <div className="px-3 py-2 border-b border-border-light">
                       <p className="text-sm font-medium text-navy-700 truncate">{currentUser.name}</p>
                       <p className="text-xs text-navy-500 truncate">{currentUser.email}</p>
+                      <p className="sm:hidden text-xs text-navy-500 truncate mt-1">{organization?.name}</p>
                     </div>
+                    {install && (
+                      <button
+                        role="menuitem"
+                        onClick={() => { setMenuOpen(false); void install() }}
+                        className="w-full text-left px-3 py-2 text-sm text-navy-700 hover:bg-canvas"
+                      >
+                        Instalar aplicación
+                      </button>
+                    )}
                     <button
                       role="menuitem"
                       onClick={async () => {
@@ -147,7 +201,7 @@ function AppLayout() {
         </header>
         {logoutError && <p role="alert" className="px-5 py-2 text-sm text-danger-500">{logoutError}</p>}
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
           <Outlet />
         </main>
       </div>

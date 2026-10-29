@@ -57,9 +57,9 @@ function Dashboard() {
   const openQuotesValue = openQuotes.reduce((s, q) => s + quoteTotals(q).total, 0)
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <p className="text-sm text-navy-500 mb-1">Buenas tardes, {currentUser.name.split(' ')[0]}</p>
-      <h1 className="font-serif text-3xl text-navy-700 mb-5 leading-snug">
+      <h1 className="font-serif text-2xl sm:text-3xl text-navy-700 mb-5 leading-snug">
         Tenés algunos seguimientos listos para avanzar.
       </h1>
 
@@ -76,7 +76,7 @@ function Dashboard() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 mb-6">
         <Stat label="Contactos creados" value={recent.total} to="/contacts" />
         <Stat
           label="Negocios abiertos"
@@ -99,7 +99,7 @@ function Dashboard() {
         <Stat label="Tareas vencidas" value={overdue.total} tone="danger" to="/tasks" />
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
         {/* Pipeline por etapa */}
         <Card className="p-4">
           <p className="font-semibold text-navy-700 mb-4">Negocios por etapa{boardPipeline ? ` · ${boardPipeline.name}` : ''}</p>

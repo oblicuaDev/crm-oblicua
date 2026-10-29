@@ -93,7 +93,7 @@ export default function UserPicker({
         className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-link-500 bg-white' : 'border-transparent hover:border-border-light hover:bg-white'} px-2 -mx-2 transition-colors` : 'bg-white border border-border-light px-2.5 hover:border-border'} ${className}`}
       >
         <span className={`truncate ${!value ? 'text-navy-500' : ''}`}>{selected?.name ?? (value ? 'Usuario no disponible' : placeholder)}</span>
-        <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100' : ''}`}>▾</span>
+        <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100' : ''}`}>▾</span>
       </button>
 
       {open && createPortal(

@@ -92,9 +92,9 @@ function PipelineCard({ pipeline, stages, dealCount, summary, canEdit }: { pipel
   }
 
   return <Card className="p-4 space-y-3">
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       {canEdit
-        ? <Input value={name} maxLength={120} aria-label="Nombre del pipeline" onChange={(e) => setName(e.target.value)} className="font-semibold w-72"
+        ? <Input value={name} maxLength={120} aria-label="Nombre del pipeline" onChange={(e) => setName(e.target.value)} className="font-semibold w-full sm:w-72"
             onBlur={() => { if (name.trim() && name.trim() !== pipeline.name) void run(() => renamePipelineById(pipeline.id, name), 'Pipeline renombrado'); else setName(pipeline.name) }} />
         : <h3 className="font-semibold text-navy-700">{pipeline.name}</h3>}
       <Badge>{dealCount} {dealCount === 1 ? 'negocio' : 'negocios'}</Badge>
@@ -113,7 +113,7 @@ function PipelineCard({ pipeline, stages, dealCount, summary, canEdit }: { pipel
       if (!newStage.trim()) return
       void run(async () => { await addStage(pipeline.id, newStage, 'open'); setNewStage('') }, 'Etapa agregada')
     }}>
-      <Input value={newStage} maxLength={120} placeholder="Nueva etapa" aria-label="Nueva etapa" onChange={(e) => setNewStage(e.target.value)} className="w-72" />
+      <Input value={newStage} maxLength={120} placeholder="Nueva etapa" aria-label="Nueva etapa" onChange={(e) => setNewStage(e.target.value)} className="w-full sm:w-72" />
       <Button type="submit" size="sm" disabled={busy || !newStage.trim()}>+ Agregar etapa</Button>
     </form>}
 

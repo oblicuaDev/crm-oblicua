@@ -70,7 +70,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const editable = canEdit && invoice.status !== 'cancelled'
   const pointsOfSale = usePointsOfSale()
 
-  return <div className="p-6 max-w-6xl">
+  return <div className="p-4 sm:p-6 max-w-6xl">
     <Link to="/invoices" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">← Facturas</Link>
     <div className="flex flex-wrap items-start gap-3 mb-5">
       <div>

@@ -135,8 +135,8 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const hasQuery = Boolean(debouncedSearch) || activeCount > 0
   const filtersId = `${objectType}-filters`
 
-  return <div className="p-6 max-w-[1500px] mx-auto">
-    <div className="flex items-center gap-3 mb-5"><div>
+  return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+    <div className="flex flex-wrap items-center gap-3 mb-5"><div>
       <h1 className="text-xl font-semibold text-navy-700">{title}</h1>
       <p className="text-sm text-navy-500 mt-0.5">{subtitle}</p>
     </div><div className="ml-auto relative">
@@ -150,7 +150,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       </>}
     </div></div>
     <div className="flex flex-wrap items-center gap-2 mb-3">
-      <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder={searchPlaceholder} aria-label={`Buscar ${plural}`} className="w-72" />
+      <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder={searchPlaceholder} aria-label={`Buscar ${plural}`} className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls={filtersId}
         className={showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}>
         ⚲ Filtros{activeCount ? ` (${activeCount})` : ''}
@@ -194,7 +194,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={PAGE_SIZE} plural={plural} onPage={setPage} />
     </>}
     {showMore && <div className="fixed inset-0 z-40 flex justify-end bg-navy-900/35" onClick={() => setShowMore(false)}>
-      <aside className="w-full max-w-sm h-full bg-white shadow-xl p-5 overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
+      <aside className="w-full max-w-sm h-full bg-white shadow-xl p-5 pt-[max(1.25rem,env(safe-area-inset-top))] overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4 mb-5"><div><h2 className="font-semibold text-navy-700">Filtros de {plural}</h2><p className="text-xs text-navy-500 mt-1">Agrupa campos con «Y» para exigir todos, o con «O» para aceptar cualquiera.</p></div><button onClick={() => setShowMore(false)} aria-label="Cerrar filtros" className="text-xl text-navy-500">×</button></div>
         <div className="space-y-4">{extraFields.map((field) => <div key={field.id} className="rounded-lg border border-border-light p-3 space-y-2">
           <label className="block text-sm font-medium text-navy-700">{field.label}</label>
@@ -245,7 +245,7 @@ export function NameCell({ avatar, label, to, onPreview }: {
     {avatar}
     <Link to={to} className="font-medium text-link-500 hover:text-link-600 hover:underline">{label}</Link>
     <button type="button" onClick={onPreview} title="Vista previa" aria-label={`Vista previa de ${label}`}
-      className="ml-1 rounded-full border border-border-light bg-white px-1.5 py-0.5 text-xs text-navy-500 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-navy-700 transition-opacity">
+      className="ml-1 rounded-full border border-border-light bg-white px-1.5 py-0.5 text-xs text-navy-500 opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-navy-700 transition-opacity">
       Vista previa
     </button>
   </div>

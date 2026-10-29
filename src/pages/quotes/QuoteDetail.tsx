@@ -81,7 +81,7 @@ function QuoteDetail() {
   }
 
   return (
-    <div className="p-6 max-w-5xl">
+    <div className="p-4 sm:p-6 max-w-5xl">
       <Link
         to={deal ? `/deals/${deal.id}` : '/quotes'}
         className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block"
@@ -126,10 +126,10 @@ function QuoteDetail() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_260px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] gap-5 items-start">
         {/* Documento */}
-        <Card className="p-6">
-          <div className="flex items-start justify-between mb-6 pb-6 border-b border-border-light">
+        <Card className="p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 mb-6 pb-6 border-b border-border-light">
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-8 h-8 rounded brand-mark text-white flex items-center justify-center font-bold text-sm">
@@ -146,7 +146,7 @@ function QuoteDetail() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-6 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
             <div>
               <p className="text-xs text-navy-500 mb-1">Para</p>
               {company ? (
@@ -176,7 +176,7 @@ function QuoteDetail() {
             </div>
           </div>
 
-          <table className="w-full text-sm mb-5">
+          <div className="overflow-x-auto mb-5"><table className="w-full text-sm min-w-[520px]">
             <thead>
               <tr className="border-b border-border-light text-left text-navy-500">
                 <th className="py-2 font-medium">Concepto</th>
@@ -204,9 +204,9 @@ function QuoteDetail() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
 
-          <div className="ml-auto w-72 space-y-2 text-sm">
+          <div className="ml-auto w-full sm:w-72 space-y-2 text-sm">
             <Row label="Subtotal bruto" value={cop.format(totals.listTotal)} />
             <Row label="Descuentos" value={`− ${cop.format(totals.discount)}`} />
             <Row label="Subtotal" value={cop.format(totals.subtotal)} strong />

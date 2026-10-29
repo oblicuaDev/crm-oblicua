@@ -63,7 +63,7 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
         {item.to ? <Link to={item.to} className="text-sm font-medium text-link-500">{item.title}</Link> : <span className="text-sm font-medium text-navy-700">{item.title}</span>}
         {item.subtitle && <p className="text-xs text-navy-500 mt-0.5">{item.subtitle}</p>}
         {onRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar asociación con ${item.title}`} title="Quitar asociación"
-          className="absolute right-2 top-2 text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 hover:text-danger-500">×</button>}
+          className="absolute right-2 top-2 text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>}
       </div>)}
     </div>
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar asociación" confirmLabel="Quitar"
@@ -325,7 +325,7 @@ export function AboutCard({ children }: { children: ReactNode }) {
 
 /** Rejilla de la ficha: izquierda (datos), centro (cronología), derecha (asociaciones). */
 export function RecordGrid({ back, left, center, right }: { back: ReactNode; left: ReactNode; center: ReactNode; right: ReactNode }) {
-  return <div className="p-6 max-w-[1600px] mx-auto">
+  return <div className="p-4 sm:p-6 max-w-[1600px] mx-auto">
     {back}
     <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_280px] gap-5 items-start">
       <aside className="space-y-4">{left}</aside>

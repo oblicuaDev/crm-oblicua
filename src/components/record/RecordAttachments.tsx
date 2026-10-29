@@ -79,7 +79,7 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
             <button type="button" onClick={() => { void openFile(item) }} className="block text-left text-sm font-medium text-link-500 hover:underline break-all">{item.fileName}</button>
             <p className="text-xs text-navy-500">{formatBytes(item.sizeBytes)} · {formatDate(item.createdAt)}{item.activityId && ' · desde una nota'}</p>
           </div>
-          <div className="absolute right-2 top-2 flex gap-2 opacity-0 group-hover/item:opacity-100 focus-within:opacity-100">
+          <div className="absolute right-2 top-2 flex gap-2 opacity-0 group-hover/item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
             <button type="button" onClick={() => { void openFile(item, true) }} aria-label={`Descargar ${item.fileName}`} title="Descargar" className="text-navy-500 hover:text-navy-700">↓</button>
             {canRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar ${item.fileName}`} title="Quitar adjunto" className="text-navy-500 hover:text-danger-500">×</button>}
           </div>

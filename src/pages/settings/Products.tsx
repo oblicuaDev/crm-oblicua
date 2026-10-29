@@ -38,7 +38,7 @@ export default function Products() {
     {!canEdit && <p className="rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo los administradores de la cuenta pueden crear o editar productos.</p>}
 
     <div className="flex flex-wrap items-center gap-3">
-      <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre o código" aria-label="Buscar productos" className="w-72" />
+      <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre o código" aria-label="Buscar productos" className="w-full sm:w-72" />
       <label className="flex items-center gap-2 text-sm text-navy-700">
         <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Mostrar inactivos
       </label>

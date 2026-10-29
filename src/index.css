@@ -55,6 +55,19 @@ body {
   color: var(--color-navy-700);
 }
 
+/*
+ * Safari en iPhone acerca la página al enfocar un campo de menos de 16px y no
+ * vuelve a alejarla. En pantallas táctiles pequeñas los campos usan 16px.
+ */
+@media (pointer: coarse) and (max-width: 767px) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea,
+  [contenteditable='true'] {
+    font-size: 16px;
+  }
+}
+
 /* Marcador del editor de texto enriquecido cuando está vacío. */
 .rich-editor:empty::before {
   content: attr(data-placeholder);

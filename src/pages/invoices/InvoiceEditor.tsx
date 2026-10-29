@@ -191,17 +191,17 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const blocked = busy || !canEdit || problems.length > 0
 
   return <div className="min-h-full bg-white">
-    <div className="sticky top-0 z-30 flex items-center gap-3 bg-chrome px-6 py-3 text-white">
+    <div className="sticky top-0 z-30 flex items-center gap-2 sm:gap-3 bg-chrome px-4 sm:px-6 py-3 text-white">
       <Button onClick={() => navigate(back)} disabled={busy} className="!bg-transparent !text-white !border-white/40 hover:!bg-chrome-dark">Salir</Button>
       <Button onClick={() => { void save(false) }} disabled={blocked} title={problems.length ? `Falta: ${problems.join(', ')}.` : undefined}
         className="!bg-transparent !text-white !border-white/40 hover:!bg-chrome-dark">{busy ? 'Guardando…' : 'Guardar'}</Button>
-      <span className="text-sm font-medium text-white/80">{dirty ? 'Cambios sin guardar' : existing ? 'Borrador' : ''}</span>
+      <span className="hidden sm:inline text-sm font-medium text-white/80">{dirty ? 'Cambios sin guardar' : existing ? 'Borrador' : ''}</span>
       <h1 className="absolute left-1/2 -translate-x-1/2 text-base font-semibold hidden md:block">{existing ? `Editar ${existing.number}` : 'Crear factura'}</h1>
       <Button onClick={() => { void save(true) }} disabled={blocked} title={problems.length ? `Falta: ${problems.join(', ')}.` : undefined}
         className="ml-auto !bg-white !text-navy-700 !border-white hover:!bg-canvas">Crear</Button>
     </div>
 
-    <div className="max-w-6xl mx-auto px-6 py-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
       {!canEdit && <p className="mb-6 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede editar esta factura.</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-x-16 gap-y-8">
@@ -260,10 +260,10 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
           <p className="text-lg font-semibold text-navy-700">Agrega elementos de pedido a tu factura</p>
           <p className="text-sm text-navy-500 mt-1 mb-5">Agrega elementos de pedido por los productos que vendas a tu cliente.</p>
           <div className="flex flex-col items-center gap-2">
-            <Select value="" onChange={addFromProduct} disabled={configLoading || !activeProducts.length || !canEdit} aria-label="Seleccionar de la biblioteca de productos" className="!rounded-full !py-2 w-80 text-center font-medium"
+            <Select value="" onChange={addFromProduct} disabled={configLoading || !activeProducts.length || !canEdit} aria-label="Seleccionar de la biblioteca de productos" className="!rounded-full !py-2 w-full max-w-80 text-center font-medium"
               options={[{ value: '', label: activeProducts.length ? 'Seleccionar de la biblioteca de productos' : 'No hay productos activos en el catálogo' },
                 ...activeProducts.map((product) => ({ value: product.id, label: `${product.code ? `${product.code} · ` : ''}${product.name} — ${cop.format(product.unitPrice)}` }))]} />
-            <Button onClick={addCustomLine} disabled={!canEdit} className="w-80">Crear elemento de pedido personalizado</Button>
+            <Button onClick={addCustomLine} disabled={!canEdit} className="w-full max-w-80">Crear elemento de pedido personalizado</Button>
           </div>
         </Card> : <Card className="overflow-x-auto">
           <table className="w-full text-sm min-w-[900px]">

@@ -118,22 +118,22 @@ export default function Invoices() {
   const header = (key: SortKey, label: string, className = '') => <SortableHeader label={label} column={key} sort={sort} onSort={setSort} className={className} />
   const plain = (label: string, className = '') => <th scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>{label}</th>
 
-  return <div className="p-6 max-w-[1500px] mx-auto">
-    <div className="flex items-center gap-3 mb-4">
+  return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+    <div className="flex flex-wrap items-center gap-3 mb-4">
       <h1 className="text-2xl font-semibold text-navy-700">Facturas</h1>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <Button onClick={() => setShowReport((v) => !v)} aria-expanded={showReport}>Ventas por asesor</Button>
         <Button variant="primary" onClick={() => navigate('/invoices/new')}>Crear factura</Button>
       </div>
     </div>
 
-    <div role="tablist" aria-label="Vistas de facturas" className="flex flex-wrap border-b border-border mb-4">
+    <div role="tablist" aria-label="Vistas de facturas" className="flex overflow-x-auto border-b border-border mb-4">
       {VIEWS.map((item) => <button key={item.value} type="button" role="tab" aria-selected={view === item.value} onClick={() => setView(item.value)}
-        className={`px-4 py-2 text-sm -mb-px border-b-2 ${view === item.value ? 'border-accent-500 text-navy-700 font-medium' : 'border-transparent text-navy-500 hover:text-navy-700'}`}>{item.label}</button>)}
+        className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm -mb-px border-b-2 ${view === item.value ? 'border-accent-500 text-navy-700 font-medium' : 'border-transparent text-navy-500 hover:text-navy-700'}`}>{item.label}</button>)}
     </div>
 
     <div className="flex flex-wrap items-center gap-x-1 gap-y-2 mb-4">
-      <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número o cédula" aria-label="Buscar facturas" className="w-64 mr-2" />
+      <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número o cédula" aria-label="Buscar facturas" className="w-full sm:w-64 sm:mr-2" />
       {view === 'all' && <FilterChip label="Estado de la factura" value={status ? INVOICE_STATUS_LABELS[status] : undefined} onClear={() => setStatus('')}>
         {(close) => <OptionList value={status} onPick={(value) => { setStatus(value as InvoiceStatus); close() }}
           options={(Object.keys(INVOICE_STATUS_LABELS) as InvoiceStatus[]).map((value) => ({ value, label: INVOICE_STATUS_LABELS[value] }))} />}

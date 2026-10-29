@@ -36,7 +36,7 @@ function Fields() {
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-3 mb-4">
         <div>
           <h2 className="font-semibold text-navy-700">Campos</h2>
           <p className="text-sm text-navy-500">
