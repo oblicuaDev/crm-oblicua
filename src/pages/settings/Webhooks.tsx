@@ -302,9 +302,9 @@ function DeliveryRow({ delivery, endpoint, open, onToggle, onRetry }: { delivery
         {delivery.status === 'failed' && <button type="button" onClick={(e) => { e.stopPropagation(); onRetry() }} className="text-link-500 hover:underline">Reintentar</button>}
       </div>
       {delivery.error && <p className="text-danger-600"><strong>Error:</strong> {delivery.error}</p>}
-      {delivery.responseBody && <div><p className="font-semibold text-navy-700">Respuesta del receptor</p><pre className="whitespace-pre-wrap break-all bg-white border border-border-light rounded p-2 max-h-40 overflow-auto">{delivery.responseBody}</pre></div>}
+      {delivery.responseBody && <div><p className="font-semibold text-navy-700">Respuesta del receptor</p><pre className="whitespace-pre-wrap break-all bg-card border border-border-light rounded p-2 max-h-40 overflow-auto">{delivery.responseBody}</pre></div>}
       <div><p className="font-semibold text-navy-700">Payload</p>
-        <pre className="whitespace-pre-wrap break-all bg-white border border-border-light rounded p-2 max-h-72 overflow-auto">{delivery.payload ? JSON.stringify(delivery.payload, null, 2) : 'Se arma en el primer intento.'}</pre></div>
+        <pre className="whitespace-pre-wrap break-all bg-card border border-border-light rounded p-2 max-h-72 overflow-auto">{delivery.payload ? JSON.stringify(delivery.payload, null, 2) : 'Se arma en el primer intento.'}</pre></div>
     </td></tr>}
   </>
 }

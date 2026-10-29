@@ -4,7 +4,7 @@ El mismo código sirve para varios clientes. Cada uno tiene una carpeta en `bran
 con su nombre, textos, colores, tipografías e imágenes, y la variable `BRAND` elige
 cuál se compila. Sin `BRAND` se usa `brands/oblicua/`, la marca por defecto.
 
-```
+```text
 brands/
   oblicua/            ← marca por defecto
     brand.json        ← textos, colores y tipografías
@@ -39,7 +39,7 @@ ese cliente (ver `docs/despliegue.md`).
 ## brand.json
 
 | Campo | Para qué |
-|---|---|
+| --- | --- |
 | `name` | Nombre completo: título de la pestaña («Facturas · Nombre»), app instalada, vista previa. |
 | `shortName` | Nombre bajo el ícono en el celular (máx. ~12 caracteres). |
 | `company` | Nombre de la empresa (texto alternativo del logo). |
@@ -59,7 +59,7 @@ Los valores que no se definen usan el de `index.css`. Las tres primeras son
 obligatorias.
 
 | Clave | Dónde se ve |
-|---|---|
+| --- | --- |
 | `header` | Barra superior. También es el color de la barra del navegador y del sistema en el celular. |
 | `sidebar` | Menú lateral y barras oscuras (editor de factura, ventana de notas). |
 | `primary` | Botones de acción principal («Agregar», «Crear», «Iniciar sesión»). |
@@ -81,12 +81,34 @@ Revisar que el texto tenga buen contraste (4.5:1) sobre su fondo.
 Los colores de estado (éxito, error, advertencia) y los de las gráficas de informes
 no cambian por marca: están elegidos para que se distingan con daltonismo.
 
+### Modo oscuro
+
+Cada usuario lo activa con el botón sol/luna de la barra superior. La elección se
+guarda en ese dispositivo y, mientras no elija, se sigue el tema del sistema
+operativo. La paleta oscura está en `src/index.css` (`:root[data-theme='dark']`):
+redefine fondos, textos, bordes, menú y barra superior, y conserva el `primary`,
+`sidebar-active` y `accent` de la marca.
+
+Para ajustarla a un cliente, `brand.json` acepta `darkColors` con las mismas claves
+que `colors`, aplicadas solo en modo oscuro:
+
+```json
+"darkColors": {
+  "sidebar": "#0f1a14",
+  "primary": "#6a4cff"
+}
+```
+
+En los componentes, los fondos de tarjetas, campos y menús usan `bg-card` (no
+`bg-white`) y la opción elegida de un selector usa `bg-selected
+text-selected-text`, para que ambos cambien con el tema.
+
 ## Imágenes
 
 Todas son obligatorias. El nombre es fijo y se publican en la raíz del sitio.
 
 | Archivo | Tamaño | Uso |
-|---|---|---|
+| --- | --- | --- |
 | `logo-menu.png` | 128×128, fondo transparente | Logo en el menú lateral: debe verse sobre `sidebar`. |
 | `logo-login.png` | 128×128, fondo transparente | Logo en inicio de sesión: debe verse sobre `auth`. |
 | `favicon.svg` | vectorial | Ícono de la pestaña. |

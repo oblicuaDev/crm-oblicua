@@ -11,6 +11,15 @@
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="theme-color" content="%BRAND_THEME_COLOR%" />
+    <!-- Tema claro u oscuro antes de pintar (evita un destello claro); luego lo maneja src/lib/theme.ts. -->
+    <script>
+      try {
+        var theme = localStorage.getItem('crm-theme')
+        if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+      } catch (error) { /* sin almacenamiento: tema claro */ }
+    </script>
     <meta name="application-name" content="%BRAND_SHORT_NAME%" />
     <meta name="apple-mobile-web-app-title" content="%BRAND_SHORT_NAME%" />
     <meta name="format-detection" content="telephone=no" />

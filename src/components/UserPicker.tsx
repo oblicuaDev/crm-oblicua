@@ -90,7 +90,7 @@ export default function UserPicker({
         onClick={(event) => { event.stopPropagation(); setOpen((v) => !v); setHighlight(0) }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-link-500 bg-white' : 'border-transparent hover:border-border-light hover:bg-white'} px-2 -mx-2 transition-colors` : 'bg-white border border-border-light px-2.5 hover:border-border'} ${className}`}
+        className={`group flex items-center justify-between gap-2 rounded-md py-1.5 text-sm text-navy-700 text-left disabled:opacity-60 ${inline ? `border ${open ? 'border-link-500 bg-card' : 'border-transparent hover:border-border-light hover:bg-card'} px-2 -mx-2 transition-colors` : 'bg-card border border-border-light px-2.5 hover:border-border'} ${className}`}
       >
         <span className={`truncate ${!value ? 'text-navy-500' : ''}`}>{selected?.name ?? (value ? 'Usuario no disponible' : placeholder)}</span>
         <span className={`text-navy-500 text-xs ${inline && !open ? 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100' : ''}`}>▾</span>
@@ -101,7 +101,7 @@ export default function UserPicker({
           ref={panelRef}
           onClick={(event) => event.stopPropagation()}
           style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight }}
-          className="fixed z-[55] flex flex-col bg-white border border-border-light rounded-lg shadow-lg overflow-hidden"
+          className="fixed z-[55] flex flex-col bg-card border border-border-light rounded-lg shadow-lg overflow-hidden"
         >
           <div className="p-2 border-b border-border-light">
             <div className="flex items-center gap-2 border border-border-light rounded-full px-3 py-1.5 focus-within:border-link-500">

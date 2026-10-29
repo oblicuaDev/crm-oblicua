@@ -190,7 +190,7 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const back = existing ? `/invoices/${existing.id}` : dealId ? `/deals/${dealId}` : '/invoices'
   const blocked = busy || !canEdit || problems.length > 0
 
-  return <div className="min-h-full bg-white">
+  return <div className="min-h-full bg-card">
     <div className="sticky top-0 z-30 flex items-center gap-2 sm:gap-3 bg-sidebar px-4 sm:px-6 py-3 text-sidebar-text">
       <Button onClick={() => navigate(back)} disabled={busy} className="!bg-transparent !text-sidebar-text !border-sidebar-text/40 hover:!bg-sidebar-hover">Salir</Button>
       <Button onClick={() => { void save(false) }} disabled={blocked} title={problems.length ? `Falta: ${problems.join(', ')}.` : undefined}

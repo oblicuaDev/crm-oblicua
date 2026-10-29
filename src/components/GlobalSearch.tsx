@@ -77,7 +77,7 @@ export default function GlobalSearch() {
             }
           }}
           placeholder="Buscar en todo el CRM"
-          className="flex-1 bg-transparent text-sm text-header-text placeholder:text-header-text/50 focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent text-sm text-header-text placeholder:text-header-text/50 focus:outline-none"
         />
         {!query && (
           <kbd className="hidden sm:inline-block text-[10px] text-header-text/60 border border-header-text/25 rounded px-1.5 py-0.5 bg-transparent">
@@ -89,7 +89,7 @@ export default function GlobalSearch() {
       {open && query.trim() && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 right-0 top-11 z-20 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-96 overflow-y-auto">
+          <div className="absolute left-0 right-0 top-11 z-20 bg-card border border-border-light rounded-lg shadow-lg py-1 max-h-96 overflow-y-auto">
             {results.length === 0 && loading ? (
               <p className="px-3 py-4 text-sm text-navy-500 text-center">Buscando…</p>
             ) : results.length === 0 ? (

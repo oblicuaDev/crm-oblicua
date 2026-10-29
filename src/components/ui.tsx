@@ -73,7 +73,7 @@ export function Button({
 }) {
   const variants = {
     primary: 'bg-primary hover:bg-primary-hover text-primary-text border-transparent',
-    secondary: 'bg-white hover:bg-canvas text-navy-700 border-border',
+    secondary: 'bg-card hover:bg-canvas text-navy-700 border-border',
     ghost: 'bg-transparent hover:bg-canvas text-link-500 border-transparent',
   }[variant]
   const sizes = { sm: 'px-2.5 py-1 text-xs', md: 'px-4 py-2 text-sm' }[size]
@@ -89,7 +89,7 @@ export function Button({
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`bg-white border border-border-light rounded-lg ${className}`}>{children}</div>
+    <div className={`bg-card border border-border-light rounded-lg ${className}`}>{children}</div>
   )
 }
 
@@ -119,7 +119,7 @@ export function Select({
       {...rest}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`bg-white border border-border-light rounded-md px-2.5 py-1.5 text-sm text-navy-700 ${className}`}
+      className={`bg-card border border-border-light rounded-md px-2.5 py-1.5 text-sm text-navy-700 ${className}`}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -157,7 +157,7 @@ export function Modal({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/40 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
+      <div className="bg-card rounded-lg shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-border-light px-5 py-3">
           <h2 className="font-semibold text-navy-700">{title}</h2>
           <button onClick={onClose} className="text-navy-500 hover:text-navy-700 text-xl leading-none">
@@ -211,7 +211,7 @@ export function Drawer({
       <aside
         role="dialog"
         aria-modal="true"
-        className={`w-full max-w-md h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-white shadow-xl flex flex-col transition-transform motion-reduce:transition-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
+        className={`w-full max-w-md h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-card shadow-xl flex flex-col transition-transform motion-reduce:transition-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}
       >
@@ -237,7 +237,7 @@ export function Input(props: React.ComponentProps<'input'>) {
   return (
     <input
       {...props}
-      className={`${width} ${shape} bg-white border border-border-light py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${custom}`}
+      className={`${width} ${shape} bg-card border border-border-light py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${custom}`}
     />
   )
 }
@@ -246,7 +246,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   return (
     <textarea
       {...props}
-      className={`w-full bg-white border border-border-light rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${props.className ?? ''}`}
+      className={`w-full bg-card border border-border-light rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${props.className ?? ''}`}
     />
   )
 }

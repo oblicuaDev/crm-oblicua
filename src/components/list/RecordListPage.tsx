@@ -143,7 +143,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       <Button variant="primary" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}>{addLabel} ▾</Button>
       {addMenu && <>
         <div className="fixed inset-0 z-10" onClick={() => setAddMenu(false)} />
-        <div role="menu" className="absolute right-0 top-11 z-20 w-48 bg-white border border-border-light rounded-lg shadow-lg py-1">
+        <div role="menu" className="absolute right-0 top-11 z-20 w-48 bg-card border border-border-light rounded-lg shadow-lg py-1">
           <button role="menuitem" type="button" onClick={() => { setAddMenu(false); setCreating(true) }} className="w-full text-left px-4 py-2 text-sm text-navy-700 hover:bg-canvas">Crear nuevo</button>
           <button role="menuitem" type="button" onClick={() => { setAddMenu(false); setImporting(true) }} className="w-full text-left px-4 py-2 text-sm text-navy-700 hover:bg-canvas">Importar</button>
         </div>
@@ -158,7 +158,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
       {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
     </div>
-    {showFilters && <div id={filtersId} className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-white p-3">
+    {showFilters && <div id={filtersId} className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-card p-3">
       <label className="text-xs font-medium text-navy-500">{ownerLabel}
         <Select value={ownerFilter} onChange={setOwnerFilter} className="mt-1 block min-w-48"
           options={[{ value: '', label: 'Todos' }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />
@@ -194,7 +194,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={PAGE_SIZE} plural={plural} onPage={setPage} />
     </>}
     {showMore && <div className="fixed inset-0 z-40 flex justify-end bg-navy-900/35" onClick={() => setShowMore(false)}>
-      <aside className="w-full max-w-sm h-full bg-white shadow-xl p-5 pt-[max(1.25rem,env(safe-area-inset-top))] overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
+      <aside className="w-full max-w-sm h-full bg-card shadow-xl p-5 pt-[max(1.25rem,env(safe-area-inset-top))] overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4 mb-5"><div><h2 className="font-semibold text-navy-700">Filtros de {plural}</h2><p className="text-xs text-navy-500 mt-1">Agrupa campos con «Y» para exigir todos, o con «O» para aceptar cualquiera.</p></div><button onClick={() => setShowMore(false)} aria-label="Cerrar filtros" className="text-xl text-navy-500">×</button></div>
         <div className="space-y-4">{extraFields.map((field) => <div key={field.id} className="rounded-lg border border-border-light p-3 space-y-2">
           <label className="block text-sm font-medium text-navy-700">{field.label}</label>
@@ -228,7 +228,7 @@ export function Pagination({ total, shown, page, pageSize, plural, onPage }: {
       {pageWindow(page, totalPages).map((number, index) => number === null
         ? <span key={`gap-${index}`} className="px-1">…</span>
         : <button key={number} type="button" onClick={() => onPage(number)} aria-current={number === page ? 'page' : undefined}
-          className={`min-w-8 h-8 px-2 rounded-full text-sm ${number === page ? 'bg-navy-700 text-white' : 'text-navy-700 hover:bg-white border border-transparent hover:border-border-light'}`}>{number}</button>)}
+          className={`min-w-8 h-8 px-2 rounded-full text-sm ${number === page ? 'bg-selected text-selected-text' : 'text-navy-700 hover:bg-card border border-transparent hover:border-border-light'}`}>{number}</button>)}
       <Button size="sm" disabled={page === totalPages} onClick={() => onPage(page + 1)}>Siguiente ›</Button>
     </nav>}
   </div>
@@ -245,7 +245,7 @@ export function NameCell({ avatar, label, to, onPreview }: {
     {avatar}
     <Link to={to} className="font-medium text-link-500 hover:text-link-600 hover:underline">{label}</Link>
     <button type="button" onClick={onPreview} title="Vista previa" aria-label={`Vista previa de ${label}`}
-      className="ml-1 rounded-full border border-border-light bg-white px-1.5 py-0.5 text-xs text-navy-500 opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-navy-700 transition-opacity">
+      className="ml-1 rounded-full border border-border-light bg-card px-1.5 py-0.5 text-xs text-navy-500 opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-navy-700 transition-opacity">
       Vista previa
     </button>
   </div>

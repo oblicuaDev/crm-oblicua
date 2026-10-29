@@ -32,7 +32,10 @@
   --color-navy-500: #585858; /* texto secundario */
   --color-navy-300: #9ca3af; /* texto de ayuda, deshabilitado */
 
+  --color-card: #ffffff; /* tarjetas, campos, menús y paneles */
   --color-canvas: #f7f8fa; /* fondo de apoyo dentro de tarjetas: hover, chips */
+  --color-selected: #333333; /* opción elegida en selectores (Panel/Lista, página actual) */
+  --color-selected-text: #ffffff;
   --color-border: #e2e4e8;
   --color-border-light: #eef0f3;
 
@@ -62,6 +65,48 @@
 body {
   background-color: var(--color-surface);
   color: var(--color-navy-700);
+}
+
+/*
+ * Modo oscuro (src/lib/theme.ts). Redefine los neutros y la piel; la marca
+ * conserva su color principal y puede ajustar esta paleta con «darkColors» en
+ * brand.json. Fuera de @layer para ganarle a los valores de @theme.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-surface: #121316;
+  --color-card: #1b1c20;
+  --color-canvas: #25262b;
+  --color-border: #34353c;
+  --color-border-light: #2a2b30;
+  --color-header: #1b1c20;
+  --color-header-hover: #25262b;
+  --color-header-text: #e4e4e7;
+  --color-header-border: #2a2b30;
+  --color-sidebar: #17181b;
+  --color-sidebar-hover: #25262b;
+  --color-sidebar-text: #e4e4e7;
+  --color-auth: #121316;
+  --color-selected: #e4e4e7;
+  --color-selected-text: #121316;
+
+  --color-navy-900: #000000;
+  --color-navy-700: #e4e4e7;
+  --color-navy-500: #a1a1aa;
+  --color-navy-300: #71717a;
+
+  --color-brand-50: #221a4a;
+  --color-accent-50: #221a4a;
+  --color-link-50: #15233d;
+  --color-link-500: #6ea8ff;
+  --color-link-600: #9cc3ff;
+  --color-success-50: #10291c;
+  --color-success-600: #4ade80;
+  --color-danger-50: #331517;
+  --color-danger-500: #f2555a;
+  --color-danger-600: #ff8b8f;
+  --color-tan-100: #33260b;
+  --color-tan-700: #f5c56b;
 }
 
 /*

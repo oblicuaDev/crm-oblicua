@@ -42,9 +42,11 @@ export function loadBrand(root, id = DEFAULT_BRAND) {
   for (const key of ['name', 'shortName', 'company', 'description', 'shareDescription', 'lang', 'locale']) {
     if (typeof brand[key] !== 'string' || !brand[key].trim()) fail(id, `falta el texto «${key}»`)
   }
-  for (const [key, value] of Object.entries(brand.colors ?? {})) {
-    if (!TOKEN.test(key)) fail(id, `nombre de color inválido «${key}»`)
-    if (!HEX.test(value)) fail(id, `el color «${key}» debe ser hexadecimal (#rrggbb)`)
+  for (const group of ['colors', 'darkColors']) {
+    for (const [key, value] of Object.entries(brand[group] ?? {})) {
+      if (!TOKEN.test(key)) fail(id, `nombre de color inválido «${group}.${key}»`)
+      if (!HEX.test(value)) fail(id, `el color «${group}.${key}» debe ser hexadecimal (#rrggbb)`)
+    }
   }
   for (const key of ['header', 'sidebar', 'primary']) {
     if (!brand.colors?.[key]) fail(id, `falta el color «${key}»`)
@@ -78,12 +80,18 @@ function isLight(hex) {
 
 const fontStack = (name, fallback) => `"${name}", ${fallback}`
 
-/** Variables CSS que reemplazan las de @theme (src/index.css). */
+const declarations = (colors = {}) => Object.entries(colors).map(([key, value]) => `--color-${key}:${value}`)
+
+/**
+ * Variables CSS que reemplazan las de @theme (src/index.css). «darkColors» va con
+ * un selector más específico que el modo oscuro de index.css para ganarle.
+ */
 export function brandCss(brand) {
-  const lines = Object.entries(brand.colors).map(([key, value]) => `--color-${key}:${value}`)
+  const lines = declarations(brand.colors)
   if (brand.fonts?.sans) lines.push(`--font-sans:${fontStack(brand.fonts.sans, '"Helvetica Neue", Arial, sans-serif')}`)
   if (brand.fonts?.serif) lines.push(`--font-serif:${fontStack(brand.fonts.serif, 'Georgia, "Times New Roman", serif')}`)
-  return `:root{${lines.join(';')}}`
+  const dark = declarations(brand.darkColors)
+  return `:root{${lines.join(';')}}` + (dark.length ? `html:root[data-theme="dark"]{${dark.join(';')}}` : '')
 }
 
 export function brandManifest(brand) {

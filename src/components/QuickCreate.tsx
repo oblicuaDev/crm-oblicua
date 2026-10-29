@@ -36,7 +36,7 @@ export default function QuickCreate() {
         {menuOpen && (
           <>
             <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-            <div className="absolute left-0 top-11 z-20 w-48 bg-white border border-border-light rounded-lg shadow-lg py-1">
+            <div className="absolute left-0 top-11 z-20 w-48 bg-card border border-border-light rounded-lg shadow-lg py-1">
               <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-navy-500">
                 Crear
               </p>

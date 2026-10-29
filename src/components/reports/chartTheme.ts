@@ -15,9 +15,8 @@ export const OUTCOME_LABELS: Record<StageOutcome, string> = { won: 'Ganados', op
 /** Serie única (ventas por producto): índigo de la marca. */
 export const SERIES_COLOR = '#4824e4'
 
-/** Cuadrícula y ejes: líneas finas un paso sobre la superficie. */
-export const GRID_COLOR = '#eef0f3'
-export const AXIS_TEXT = '#585858'
+// Ejes y fondo del cursor: cssColor('navy-500') y cssColor('canvas') (src/lib/theme.ts),
+// para que sigan el modo claro u oscuro.
 
 /** Valores de eje compactos: 1,2 M · 850 mil. */
 export const compactCop = new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 })

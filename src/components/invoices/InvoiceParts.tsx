@@ -66,7 +66,7 @@ export function RecordSearchSelect({ type, value, onChange, disabled = false, la
     <Input value={query} disabled={disabled} placeholder={PLACEHOLDERS[type]} aria-label={label}
       onChange={(e) => { setQuery(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)}
       onBlur={() => setTimeout(() => setOpen(false), 150)} />
-    {open && <ul className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto rounded-md border border-border-light bg-white shadow-lg py-1">
+    {open && <ul className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto rounded-md border border-border-light bg-card shadow-lg py-1">
       {search.records.map((item) => {
         const hit = recordHit(type, item)
         return <li key={item.id}><button type="button" onMouseDown={(e) => e.preventDefault()}

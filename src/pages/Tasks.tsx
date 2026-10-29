@@ -98,7 +98,7 @@ export default function Tasks() {
     <div className="flex flex-wrap items-center gap-2 mb-3">
       <div className="flex border border-border-light rounded-full overflow-hidden" role="group" aria-label="Tareas que se muestran">
         {([['mine', 'Mis tareas'], ['all', 'Todas']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => changeScope(value)} aria-pressed={scope === value}
-          className={`px-3 py-1.5 text-sm ${scope === value ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>{label}</button>)}
+          className={`px-3 py-1.5 text-sm ${scope === value ? 'bg-selected text-selected-text' : 'bg-card text-navy-700 hover:bg-canvas'}`}>{label}</button>)}
       </div>
       <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por título" aria-label="Buscar tareas" className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls="task-filters"
@@ -107,7 +107,7 @@ export default function Tasks() {
       </Button>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
     </div>
-    {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-white p-3">
+    {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-card p-3">
       <label className="text-xs font-medium text-navy-500">Estado
         <Select value={status} onChange={(value) => setStatus(value as '' | TaskStatus)} className="mt-1 block min-w-40"
           options={[{ value: 'todo', label: 'Por hacer' }, { value: 'done', label: 'Terminada' }, { value: '', label: 'Todos' }]} />

@@ -35,7 +35,7 @@ function SettingsLayout() {
               className={({ isActive }) =>
                 `block shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors ${
                   isActive
-                    ? 'bg-white border border-border-light text-navy-700 font-medium'
+                    ? 'bg-card border border-border-light text-navy-700 font-medium'
                     : 'border border-transparent text-navy-500 hover:text-navy-700'
                 }`
               }

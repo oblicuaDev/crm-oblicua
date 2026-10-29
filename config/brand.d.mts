@@ -12,6 +12,7 @@ export type Brand = {
   locale: string
   fonts?: { sans?: string; serif?: string; stylesheet?: string }
   colors: Record<string, string>
+  darkColors?: Record<string, string>
   appIcon?: { background?: string }
 }
 

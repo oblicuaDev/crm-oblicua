@@ -9,7 +9,7 @@ import type { CustomField, ObjectType } from '../types'
  * Estilo de edición en línea: el valor se lee como texto sin borde y el
  * control aparece al pasar el mouse o al enfocarlo.
  */
-export const INLINE_FIELD = '!border-transparent !bg-transparent hover:!border-border-light hover:!bg-white focus:!border-link-500 focus:!bg-white !px-2 -mx-2 transition-colors'
+export const INLINE_FIELD = '!border-transparent !bg-transparent hover:!border-border-light hover:!bg-card focus:!border-link-500 focus:!bg-card !px-2 -mx-2 transition-colors'
 
 function EditableField({ field, stored, save }: { field: CustomField; stored: string; save: (value: string) => Promise<void> }) {
   const [draft, setDraft] = useState(stored)

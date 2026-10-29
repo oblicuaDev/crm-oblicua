@@ -34,7 +34,7 @@ function FilterChip({ label, value, onClear, children }: { label: string; value?
     </button>
     {open && <>
       <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-      <div role="dialog" aria-label={label} className="absolute left-0 top-10 z-20 min-w-60 rounded-lg border border-border-light bg-white p-3 shadow-lg">
+      <div role="dialog" aria-label={label} className="absolute left-0 top-10 z-20 min-w-60 rounded-lg border border-border-light bg-card p-3 shadow-lg">
         {children(() => setOpen(false))}
         {value && <button type="button" onClick={() => { onClear(); setOpen(false) }} className="mt-3 text-sm text-link-500 hover:text-link-600">Quitar filtro</button>}
       </div>

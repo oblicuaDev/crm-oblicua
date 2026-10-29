@@ -151,13 +151,13 @@ function QuoteEditor() {
             onClick={() => setStep(i)}
             className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm border transition-colors ${
               step === i
-                ? 'bg-navy-700 text-white border-navy-700'
-                : 'bg-white text-navy-500 border-border-light hover:text-navy-700'
+                ? 'bg-selected text-selected-text border-selected'
+                : 'bg-card text-navy-500 border-border-light hover:text-navy-700'
             }`}
           >
             <span
               className={`w-5 h-5 rounded-full text-xs flex items-center justify-center ${
-                step === i ? 'bg-white text-navy-700' : 'bg-canvas text-navy-500'
+                step === i ? 'bg-card text-navy-700' : 'bg-canvas text-navy-500'
               }`}
             >
               {i + 1}

@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 import { setupPwa } from './lib/pwa'
+import './lib/theme'
 
 setupPwa()
 

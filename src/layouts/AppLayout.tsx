@@ -7,6 +7,7 @@ import QuickCreate from '../components/QuickCreate'
 import { useAuth } from '../context/AuthContext'
 import { useInstallPrompt } from '../lib/pwa'
 import { LOGO_MENU, brand } from '../lib/brand'
+import { setTheme, useTheme } from '../lib/theme'
 
 // Desde md (768px) la barra lateral queda fija; por debajo es un panel que se abre con ☰.
 const desktopQuery = '(min-width: 768px)'
@@ -47,6 +48,7 @@ function AppLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const install = useInstallPrompt()
+  const theme = useTheme()
   const isDesktop = useIsDesktop()
   const [menuOpen, setMenuOpen] = useState(false)
   // Panel de navegación en pantallas pequeñas: se cierra al cambiar de página.
@@ -143,6 +145,15 @@ function AppLayout() {
           <QuickCreate />
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? 'Usar modo claro' : 'Usar modo oscuro'}
+              title={theme === 'dark' ? 'Usar modo claro' : 'Usar modo oscuro'}
+              className="w-9 h-9 rounded-md flex items-center justify-center text-header-text/80 hover:bg-header-hover hover:text-header-text transition-colors"
+            >
+              {theme === 'dark' ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
+            </button>
             <NavLink
               to="/settings/profile"
               className={({ isActive }) =>
@@ -165,7 +176,7 @@ function AppLayout() {
               {menuOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div role="menu" className="absolute right-0 top-11 z-20 w-56 bg-white border border-border-light rounded-lg shadow-lg py-1">
+                  <div role="menu" className="absolute right-0 top-11 z-20 w-56 bg-card border border-border-light rounded-lg shadow-lg py-1">
                     <div className="px-3 py-2 border-b border-border-light">
                       <p className="text-sm font-medium text-navy-700 truncate">{currentUser.name}</p>
                       <p className="text-xs text-navy-500 truncate">{currentUser.email}</p>
@@ -282,6 +293,23 @@ function TasksIcon(props: React.SVGProps<SVGSVGElement>) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
       <rect x="4" y="4" width="16" height="16" rx="2" />
       <path d="m8 12 2.5 2.5L16 9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function SunIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+      <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" strokeLinejoin="round" />
     </svg>
   )
 }

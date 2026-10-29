@@ -180,9 +180,9 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
       onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragOver(false); addFiles(event.dataTransfer.files) } }}
-      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
+      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-card border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
     >
-      {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
+      {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-card/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
       <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-sidebar text-sidebar-text rounded-t-lg cursor-move select-none">
         <span className="text-sm font-semibold">{name}</span>
         <button type="button" onClick={onClose} aria-label={`Cerrar ${name.toLowerCase()}`} className="ml-auto text-xl leading-none text-white/80 hover:text-white">×</button>
@@ -194,14 +194,14 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           {target ? (
             <span className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
               {target.title}
-              <button type="button" onClick={() => setTargetRef(null)} aria-label="Quitar registro" className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+              <button type="button" onClick={() => setTargetRef(null)} aria-label="Quitar registro" className="w-5 h-5 rounded-full text-navy-500 hover:bg-card">×</button>
             </span>
           ) : (
             <div className="relative flex-1">
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar contacto, empresa o negocio…" aria-label="Buscar registro asociado"
                 className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
               {matches.length > 0 && (
-                <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
+                <ul className="absolute left-0 right-0 top-9 z-10 bg-card border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
                   {matches.map((c) => (
                     <li key={`${c.objectType}-${c.id}`}>
                       <button type="button" onClick={() => { setTargetRef({ objectType: c.objectType, id: c.id }); setQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
@@ -222,11 +222,11 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           <span className="text-navy-500 shrink-0">Contacto:</span>
           {participants[0] ? <span className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
             {participants[0].firstName} {participants[0].lastName}
-            <button type="button" onClick={() => setParticipantIds([])} aria-label={`Quitar contacto ${ofCall}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+            <button type="button" onClick={() => setParticipantIds([])} aria-label={`Quitar contacto ${ofCall}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-card">×</button>
           </span> : <div className="relative flex-1 min-w-40">
             <input value={participantQuery} onChange={(e) => setParticipantQuery(e.target.value)} autoFocus placeholder={`Buscar contacto ${ofCall}…`} aria-label={`Buscar contacto ${ofCall}`}
               className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
-            {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
+            {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-card border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
               {participantSearch.records.map((c) => <li key={c.id}>
                 <button type="button" onClick={() => { setParticipantIds([c.id]); setParticipantQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
                   <span className="block text-sm text-navy-700">{c.firstName} {c.lastName}</span>
@@ -241,7 +241,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           <div className="flex border border-border-light rounded-full overflow-hidden" role="radiogroup" aria-label={`Sentido ${ofCall}`}>
             {([['outbound', 'Saliente'], ['inbound', 'Entrante']] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={direction === value}
               onClick={() => setDirection(value)}
-              className={`px-3 py-1 text-sm ${direction === value ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>{text}</button>)}
+              className={`px-3 py-1 text-sm ${direction === value ? 'bg-selected text-selected-text' : 'bg-card text-navy-700 hover:bg-canvas'}`}>{text}</button>)}
           </div>
           <label className="flex items-center gap-2 text-navy-500">
             <span className="shrink-0">Fecha y hora:</span>
@@ -263,12 +263,12 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           <span className="text-navy-500 shrink-0">Participantes:</span>
           {participants.map((contact) => <span key={contact.id} className="flex items-center gap-1 rounded-full bg-canvas border border-border-light pl-3 pr-1 py-0.5 text-navy-700">
             {contact.firstName} {contact.lastName}
-            <button type="button" onClick={() => setParticipantIds((prev) => prev.filter((id) => id !== contact.id))} aria-label={`Quitar a ${contact.firstName} ${contact.lastName}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+            <button type="button" onClick={() => setParticipantIds((prev) => prev.filter((id) => id !== contact.id))} aria-label={`Quitar a ${contact.firstName} ${contact.lastName}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-card">×</button>
           </span>)}
           <div className="relative flex-1 min-w-40">
             <input value={participantQuery} onChange={(e) => setParticipantQuery(e.target.value)} placeholder="Agregar contacto…" aria-label="Buscar contacto participante"
               className="w-full rounded-full border border-border-light px-3 py-1 text-sm focus:outline-none focus:border-link-500" />
-            {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-white border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
+            {participantQuery.trim() && <ul className="absolute left-0 right-0 top-9 z-10 bg-card border border-border-light rounded-lg shadow-lg py-1 max-h-48 overflow-y-auto">
               {participantSearch.records.filter((c) => !participantIds.includes(c.id)).map((c) => <li key={c.id}>
                 <button type="button" onClick={() => { setParticipantIds((prev) => [...prev, c.id]); setParticipantQuery('') }} className="w-full text-left px-3 py-1.5 hover:bg-canvas">
                   <span className="block text-sm text-navy-700">{c.firstName} {c.lastName}</span>
@@ -298,7 +298,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         {files.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
           {files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-1 rounded-full border border-border-light bg-canvas pl-3 pr-1 py-0.5 text-xs text-navy-700">
             📎 <span className="max-w-48 truncate">{file.name}</span> <span className="text-navy-500">{formatBytes(file.size)}</span>
-            <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-white">×</button>
+            <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-card">×</button>
           </li>)}
         </ul>}
         {fileErrors.map((error) => <p key={error} role="alert" className="text-xs text-danger-500">{error}</p>)}

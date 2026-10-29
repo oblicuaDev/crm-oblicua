@@ -128,6 +128,7 @@ Los componentes usan tokens con nombre por función definidos en el `@theme` de
 
 Estilo por defecto inspirado en Oblicua RFID: menú gris oscuro, barra superior
 blanca, fondo gris claro con tarjetas blancas y una sola tipografía (Montserrat).
+Modo oscuro opcional por usuario (botón sol/luna; ver `docs/marca-blanca.md`).
 Sin sombras salvo paneles flotantes. Los logos son `logo-menu.png` (menú) y
 `logo-login.png` (pantallas de acceso) de la marca. El enlace «Crear cuenta» está
 **oculto** en el inicio de sesión por ahora (la ruta `/register` sigue disponible).

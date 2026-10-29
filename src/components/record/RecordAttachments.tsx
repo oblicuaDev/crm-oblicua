@@ -22,7 +22,7 @@ export function AttachmentChip({ attachment }: { attachment: Attachment }) {
   const toast = useToast()
   return <button type="button" title={`Abrir ${attachment.fileName}`}
     onClick={() => { void attachmentUrl(attachment).then((url) => window.open(url, '_blank', 'noopener')).catch(() => toast.error('No se pudo abrir el archivo')) }}
-    className="inline-flex items-center gap-1 rounded-full border border-border-light bg-white px-3 py-1 text-xs text-link-600 hover:bg-canvas hover:underline">
+    className="inline-flex items-center gap-1 rounded-full border border-border-light bg-card px-3 py-1 text-xs text-link-600 hover:bg-canvas hover:underline">
     <span aria-hidden="true">{fileIcon(attachment.fileName)}</span>
     <span className="max-w-56 truncate">{attachment.fileName}</span>
     <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>

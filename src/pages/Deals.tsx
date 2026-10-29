@@ -67,7 +67,7 @@ export default function Deals() {
       options={[...(view === 'list' ? [{ value: '', label: 'Todos los pipelines' }] : []), ...pipelines.map((p) => ({ value: p.id, label: p.name }))]} />}
     <div className="flex border border-border-light rounded-full overflow-hidden" role="group" aria-label="Vista">
       {(['board', 'list'] as View[]).map((option) => <button key={option} type="button" onClick={() => changeView(option)} aria-pressed={view === option}
-        className={`px-3 py-1.5 text-sm ${view === option ? 'bg-navy-700 text-white' : 'bg-white text-navy-700 hover:bg-canvas'}`}>
+        className={`px-3 py-1.5 text-sm ${view === option ? 'bg-selected text-selected-text' : 'bg-card text-navy-700 hover:bg-canvas'}`}>
         {option === 'board' ? 'Panel' : 'Lista'}
       </button>)}
     </div>
@@ -153,7 +153,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
   const average = count ? Math.round(total / count) : 0
   return <section aria-label={stage.name}
     onDragOver={(event) => event.preventDefault()} onDrop={onDrop}
-    className={`w-72 shrink-0 rounded-lg border p-2 transition-colors ${dragging ? 'border-link-500/40 bg-white' : 'border-border-light bg-white'}`}>
+    className={`w-72 shrink-0 rounded-lg border p-2 transition-colors ${dragging ? 'border-link-500/40 bg-card' : 'border-border-light bg-card'}`}>
     <header className="px-2 pt-1 pb-2">
       <p className="text-sm font-semibold text-navy-700">{stage.name} <span className="font-normal text-navy-500">{count}</span></p>
       {stage.outcome !== 'open' && <p className="text-xs text-navy-500">{stage.outcome === 'won' ? 'Cierre ganado' : 'Cierre perdido'}</p>}
@@ -169,7 +169,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
         role="button" tabIndex={0} aria-label={`Vista previa de ${deal.name}`}
         onClick={() => openPreview(deal.id)}
         onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openPreview(deal.id) } }}
-        className={`group rounded-lg border border-border-light bg-white p-3 cursor-pointer active:cursor-grabbing hover:border-border focus:outline-none focus-visible:border-link-500 ${dragging === deal.id ? 'opacity-50' : ''}`}>
+        className={`group rounded-lg border border-border-light bg-card p-3 cursor-pointer active:cursor-grabbing hover:border-border focus:outline-none focus-visible:border-link-500 ${dragging === deal.id ? 'opacity-50' : ''}`}>
         <Link to={`/deals/${deal.id}`} onClick={(event) => event.stopPropagation()} draggable={false}
           className="block text-sm font-medium text-link-600 hover:underline leading-snug">{deal.name}</Link>
         <p className="text-xs text-navy-700 mt-1">{cop.format(deal.amount)}</p>
@@ -178,7 +178,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
         <DealCardActions dealName={deal.name} onAction={(kind) => onAction(deal.id, kind)} />
       </article>)}
       {list.total > stageDeals.length && <button type="button" onClick={() => setPages((n) => n + 1)} disabled={list.loading}
-        className="w-full rounded-md py-1.5 text-xs font-medium text-link-600 hover:bg-white disabled:text-navy-300">
+        className="w-full rounded-md py-1.5 text-xs font-medium text-link-600 hover:bg-card disabled:text-navy-300">
         {list.loading ? 'Cargando…' : `Ver más (${list.total - stageDeals.length})`}
       </button>}
     </div>

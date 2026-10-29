@@ -33,7 +33,7 @@ export function AssigneeStack({ task, max = 4 }: { task: Task; max?: number }) {
     {shown.map((assignee) => {
       const user = userById(assignee.userId)
       return <Tooltip key={assignee.userId} label={`${user?.name ?? 'Usuario no disponible'} · ${assignee.isCompleted ? 'completó su parte' : 'pendiente'}`}>
-        <span className={`relative rounded-full ring-2 ${assignee.isCompleted ? 'ring-success-500' : 'ring-white'}`}>
+        <span className={`relative rounded-full ring-2 ${assignee.isCompleted ? 'ring-success-500' : 'ring-card'}`}>
           <Avatar initials={user?.initials ?? '??'} size="md" />
           {assignee.isCompleted && <span aria-hidden="true" className="absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full bg-success-500 text-white text-[8px] leading-3 text-center">✓</span>}
         </span>

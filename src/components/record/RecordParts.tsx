@@ -87,17 +87,17 @@ export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp, onTask }:
       const enabled = ENABLED_ACTIONS.has(action.key) && Boolean(handlers[action.key])
       return <div key={action.title} className="flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
       <Tooltip label={enabled ? action.title : `${action.title} · próximamente`}><button type="button" disabled={!enabled} onClick={enabled ? handlers[action.key] : undefined} aria-label={action.title}
-        className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-white text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button></Tooltip>
+        className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-card text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button></Tooltip>
       <span className="text-[9px] leading-tight tracking-tight text-navy-500 w-full whitespace-nowrap">{action.label}</span>
     </div>
     })}
     {extra.length > 0 && <div className="relative flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
       <Tooltip label="Más acciones"><button type="button" onClick={() => setMore((v) => !v)} aria-label="Más acciones" aria-haspopup="menu" aria-expanded={more}
-        className="w-8 h-8 rounded-full border border-border-light bg-white text-navy-700 text-sm hover:bg-canvas">⋯</button></Tooltip>
+        className="w-8 h-8 rounded-full border border-border-light bg-card text-navy-700 text-sm hover:bg-canvas">⋯</button></Tooltip>
       <span className="text-[10px] leading-tight text-navy-500">Más</span>
       {more && <>
         <div className="fixed inset-0 z-10" onClick={() => setMore(false)} />
-        <div role="menu" className="absolute right-0 top-10 z-20 w-48 bg-white border border-border-light rounded-lg shadow-lg py-1 text-left">
+        <div role="menu" className="absolute right-0 top-10 z-20 w-48 bg-card border border-border-light rounded-lg shadow-lg py-1 text-left">
           {extra.map((action) => ENABLED_ACTIONS.has(action.key) && handlers[action.key]
             ? <button key={action.title} role="menuitem" type="button" onClick={() => { setMore(false); handlers[action.key]?.() }}
               className="w-full flex items-center gap-2 px-3 py-2 text-sm text-navy-700 hover:bg-canvas">
@@ -138,7 +138,7 @@ function ActivityActions({ activity }: { activity: Activity }) {
       className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
     {open && <>
       <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-      <div role="menu" className="absolute right-0 top-6 z-20 w-40 bg-white border border-border-light rounded-lg shadow-lg py-1">
+      <div role="menu" className="absolute right-0 top-6 z-20 w-40 bg-card border border-border-light rounded-lg shadow-lg py-1">
         <button role="menuitem" type="button" disabled={!isAuthor} title={isAuthor ? undefined : 'Solo el autor puede eliminarla'}
           onClick={() => { setOpen(false); setConfirming(true) }}
           className="w-full text-left px-3 py-2 text-sm text-danger-500 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent disabled:cursor-not-allowed">Eliminar</button>
@@ -238,7 +238,7 @@ function TimelineActions({ target }: { target: ActivityTarget }) {
       className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
     {menu && <>
       <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-      <div role="menu" className="absolute right-0 top-6 z-20 w-52 bg-white border border-border-light rounded-lg shadow-lg py-1">
+      <div role="menu" className="absolute right-0 top-6 z-20 w-52 bg-card border border-border-light rounded-lg shadow-lg py-1">
         <button role="menuitem" type="button" onClick={() => { setMenu(false); setImporting(true) }}
           className="w-full text-left px-3 py-2 text-sm text-navy-700 hover:bg-canvas">Importar cronología</button>
       </div>

@@ -1,5 +1,6 @@
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AXIS_TEXT, compactCop, truncate } from './chartTheme'
+import { compactCop, truncate } from './chartTheme'
+import { cssColor, useTheme } from '../../lib/theme'
 
 export type BarDatum = {
   key: string
@@ -26,13 +27,16 @@ export function HorizontalBarChart({ data, formatValue, formatLabel = (value) =>
   formatLabel?: (value: number) => string
   ariaLabel: string
 }) {
+  // Las gráficas no leen CSS: los colores del tema se resuelven al dibujar.
+  useTheme()
+  const axisText = cssColor('navy-500')
   return <div role="img" aria-label={ariaLabel} style={{ height: data.length * ROW_HEIGHT + 8 }}>
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 72, bottom: 4, left: 0 }} barCategoryGap={8}>
         <XAxis type="number" hide domain={[0, 'dataMax']} />
         <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false}
-          tick={{ fill: AXIS_TEXT, fontSize: 12 }} tickFormatter={(label: string) => truncate(label)} />
-        <Tooltip cursor={{ fill: '#f7f8fa' }} isAnimationActive={false}
+          tick={{ fill: axisText, fontSize: 12 }} tickFormatter={(label: string) => truncate(label)} />
+        <Tooltip cursor={{ fill: cssColor('canvas') }} isAnimationActive={false}
           content={({ active, payload }) => {
             const datum = active ? (payload?.[0]?.payload as BarDatum | undefined) : undefined
             if (!datum) return null
@@ -44,7 +48,7 @@ export function HorizontalBarChart({ data, formatValue, formatLabel = (value) =>
           }} />
         <Bar dataKey="value" barSize={18} radius={[0, 4, 4, 0]} isAnimationActive={false}>
           {data.map((datum) => <Cell key={datum.key} fill={datum.color} />)}
-          <LabelList dataKey="value" position="right" fill={AXIS_TEXT} fontSize={12}
+          <LabelList dataKey="value" position="right" fill={axisText} fontSize={12}
             formatter={(value) => formatLabel(Number(value))} />
         </Bar>
       </BarChart>

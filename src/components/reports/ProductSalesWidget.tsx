@@ -25,7 +25,7 @@ export function ProductSalesWidget({ products, loading, error }: { products: Pro
   const totals = products.reduce((acc, product) => ({ subtotal: acc.subtotal + product.subtotal, total: acc.total + product.total }), { subtotal: 0, total: 0 })
 
   const table = <div className="overflow-x-auto max-h-96"><table className="w-full text-sm">
-    <thead className="sticky top-0 bg-white"><tr className="text-left text-navy-500 border-b border-border-light">
+    <thead className="sticky top-0 bg-card"><tr className="text-left text-navy-500 border-b border-border-light">
       <th scope="col" className="py-2 pr-3 font-medium">Producto o servicio</th>
       <th scope="col" className="py-2 px-3 font-medium text-right">Cantidad</th>
       <th scope="col" className="py-2 px-3 font-medium text-right">Subtotal</th>
