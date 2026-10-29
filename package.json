@@ -22,6 +22,7 @@
     "hubspot:load": "node scripts/hubspot/import/load.mjs",
     "hubspot:verify": "node scripts/hubspot/import/verify.mjs",
     "hubspot:prune": "node scripts/hubspot/import/prune.mjs",
+    "hubspot:reassign": "node scripts/hubspot/import/reassign.mjs",
     "test:config": "node --test config/supabase-env.test.mjs",
     "test:auth": "node --experimental-strip-types --test tests/registration.test.ts tests/session-window.test.ts",
     "test:integrations": "node --experimental-strip-types --test tests/integrations.test.ts"
