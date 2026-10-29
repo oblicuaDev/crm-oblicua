@@ -16,8 +16,11 @@ export default defineConfig(({ mode }) => {
       transformIndexHtml: () => (siteUrl
         ? [
             { tag: 'meta', attrs: { property: 'og:url', content: `${siteUrl}/` }, injectTo: 'head' },
-            { tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/oblicua-isotipo.png` }, injectTo: 'head' },
-            { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Oblicua' }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/og-image.png` }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image:type', content: 'image/png' }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image:height', content: '630' }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Oblicua CRM: contactos, negocios, facturas y tareas del equipo comercial' }, injectTo: 'head' },
           ]
         : []),
     }],

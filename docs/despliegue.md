@@ -33,8 +33,13 @@ buscadores**, que cada pestaña tenga un título claro y que un enlace compartid
   enlaza.
 - **Títulos por pantalla:** `src/components/PageTitle.tsx` («Facturas · Oblicua CRM»).
   Al agregar una ruta nueva, agregarla también ahí.
-- **Vista previa:** etiquetas Open Graph en `index.html`; `og:url` y `og:image` se
-  completan al compilar con `DEPLOY_URL` (`vite.config.ts`), porque deben ser absolutas.
+- **Vista previa:** etiquetas Open Graph en `index.html` con la imagen
+  `public/og-image.png` (1200×630, isotipo de los logos oficiales sobre el fondo
+  oscuro de la marca y Montserrat). `og:url` y `og:image` se completan al compilar con
+  `DEPLOY_URL` (`vite.config.ts`), porque deben ser absolutas. WhatsApp guarda la
+  vista previa en caché: un cambio de imagen puede tardar en verse en enlaces ya
+  compartidos.
+- **Ícono en iPhone:** `public/apple-touch-icon.png` (180×180).
 - Si Google ya hubiera listado la dirección, en Search Console → Eliminaciones se
   pide quitarla; el `noindex` evita que vuelva.
 
