@@ -147,7 +147,7 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
         {importing && (
           <div>
             <div className="h-2 rounded-full bg-canvas overflow-hidden">
-              <div className="h-full bg-brand-500 transition-[width]" style={{ width: `${(progress / Math.max(parsed?.rows.length ?? 1, 1)) * 100}%` }} />
+              <div className="h-full bg-primary transition-[width]" style={{ width: `${(progress / Math.max(parsed?.rows.length ?? 1, 1)) * 100}%` }} />
             </div>
             <p className="text-xs text-navy-500 mt-1">Importando {progress} de {parsed?.rows.length}…</p>
           </div>

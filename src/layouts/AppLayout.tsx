@@ -6,6 +6,7 @@ import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
 import { useAuth } from '../context/AuthContext'
 import { useInstallPrompt } from '../lib/pwa'
+import { LOGO_MENU, brand } from '../lib/brand'
 
 // Desde md (768px) la barra lateral queda fija; por debajo es un panel que se abre con ☰.
 const desktopQuery = '(min-width: 768px)'
@@ -74,17 +75,17 @@ function AppLayout() {
   const compact = collapsed && isDesktop
 
   return (
-    <div className="flex h-dvh bg-white text-navy-700 font-sans">
+    <div className="flex h-dvh bg-surface text-navy-700 font-sans">
       {navOpen && <div className="fixed inset-0 z-40 bg-navy-900/40 md:hidden" onClick={() => setNavOpen(false)} />}
       <aside
         id="app-nav"
-        className={`fixed inset-y-0 left-0 z-50 w-64 md:static md:z-auto md:shrink-0 bg-chrome text-white border-r border-chrome-dark flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] gap-1 transition-[translate,width] duration-200 ease-out motion-reduce:transition-none md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'md:w-16' : 'md:w-56'}`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 md:static md:z-auto md:shrink-0 bg-sidebar text-sidebar-text border-r border-sidebar-hover flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] gap-1 transition-[translate,width] duration-200 ease-out motion-reduce:transition-none md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'md:w-16' : 'md:w-56'}`}
       >
         <Link
           to="/"
           className={`flex items-center gap-2.5 mb-4 h-8 ${compact ? 'justify-center' : 'px-4'}`}
         >
-          <img src="/oblicua-isotipo.png" alt="Oblicua" className="w-8 h-8 shrink-0 object-contain" />
+          <img src={LOGO_MENU} alt={brand.company} className="w-8 h-8 shrink-0 object-contain" />
         </Link>
         <nav className={`flex-1 flex flex-col gap-1 ${compact ? 'items-center' : 'px-3'}`}>
           {navItems.map((item) => (
@@ -97,8 +98,8 @@ function AppLayout() {
                   compact ? 'justify-center w-11' : 'gap-3 px-3 w-full'
                 } ${
                   isActive
-                    ? 'bg-chrome-dark text-white'
-                    : 'text-white/80 hover:bg-chrome-dark hover:text-white'
+                    ? 'bg-sidebar-active text-sidebar-active-text'
+                    : 'text-sidebar-text/80 hover:bg-sidebar-hover hover:text-sidebar-text'
                 }`
               }
               title={compact ? item.label : undefined}
@@ -114,7 +115,7 @@ function AppLayout() {
             onClick={toggleCollapsed}
             aria-label={collapsed ? 'Expandir menú' : 'Replegar menú'}
             title={collapsed ? 'Expandir menú' : 'Replegar menú'}
-            className={`flex items-center h-10 rounded-full text-white/80 hover:bg-chrome-dark hover:text-white transition-colors ${collapsed ? 'justify-center w-10' : 'gap-3 px-3 w-full'}`}
+            className={`flex items-center h-10 rounded-full text-sidebar-text/80 hover:bg-sidebar-hover hover:text-sidebar-text transition-colors ${collapsed ? 'justify-center w-10' : 'gap-3 px-3 w-full'}`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`w-5 h-5 shrink-0 transition-transform ${collapsed ? 'rotate-180' : ''}`}>
               <path d="m15 6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
@@ -125,14 +126,14 @@ function AppLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-chrome-dark bg-chrome text-white flex items-center gap-2 sm:gap-4 px-3 sm:px-5 shrink-0">
+        <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-header-border bg-header text-header-text flex items-center gap-2 sm:gap-4 px-3 sm:px-5 shrink-0">
           <button
             type="button"
             onClick={() => setNavOpen(true)}
             aria-label="Abrir menú"
             aria-controls="app-nav"
             aria-expanded={navOpen}
-            className="md:hidden w-9 h-9 shrink-0 rounded-md flex items-center justify-center text-white/85 hover:bg-chrome-dark hover:text-white"
+            className="md:hidden w-9 h-9 shrink-0 rounded-md flex items-center justify-center text-header-text/80 hover:bg-header-hover hover:text-header-text"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
               <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
@@ -146,7 +147,7 @@ function AppLayout() {
               to="/settings/profile"
               className={({ isActive }) =>
                 `w-9 h-9 rounded-md flex items-center justify-center transition-colors ${
-                  isActive ? 'bg-chrome-dark text-white' : 'text-white/85 hover:bg-chrome-dark hover:text-white'
+                  isActive ? 'bg-header-hover text-header-text' : 'text-header-text/80 hover:bg-header-hover hover:text-header-text'
                 }`
               }
               title="Configuración"
@@ -156,10 +157,10 @@ function AppLayout() {
 
             <div className="relative min-w-0">
               <button onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} title={organization?.name}
-                className="flex items-center gap-2 min-w-0 rounded-full p-1 sm:pr-3 hover:bg-chrome-dark transition-colors">
+                className="flex items-center gap-2 min-w-0 rounded-full p-1 sm:pr-3 hover:bg-header-hover transition-colors">
                 <Avatar initials={currentUser.initials} size="md" />
-                <span className="hidden sm:inline text-sm font-medium text-white truncate max-w-40">{organization?.name}</span>
-                <span aria-hidden="true" className={`hidden sm:inline text-xs text-white/80 transition-transform ${menuOpen ? 'rotate-180' : ''}`}>▾</span>
+                <span className="hidden sm:inline text-sm font-medium text-header-text truncate max-w-40">{organization?.name}</span>
+                <span aria-hidden="true" className={`hidden sm:inline text-xs text-header-text/70 transition-transform ${menuOpen ? 'rotate-180' : ''}`}>▾</span>
               </button>
               {menuOpen && (
                 <>

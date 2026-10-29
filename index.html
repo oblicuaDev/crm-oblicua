@@ -1,46 +1,44 @@
 <!doctype html>
-<html lang="es">
+<html lang="%BRAND_LANG%">
   <head>
     <meta charset="UTF-8" />
     <!-- viewport-fit=cover: instalada en iPhone ocupa toda la pantalla; los márgenes seguros van en AppLayout. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Oblicua CRM</title>
-    <meta name="description" content="CRM de Oblicua: contactos, negocios, facturas y tareas del equipo comercial. Acceso solo para usuarios registrados." />
+    <!-- Los %BRAND_…% los completa config/brand.mjs con brands/<BRAND>/brand.json (docs/marca-blanca.md). -->
+    <title>%BRAND_NAME%</title>
+    <meta name="description" content="%BRAND_DESCRIPTION%" />
     <!-- Aplicación privada con datos de clientes: no se indexa (también lo dicen public/robots.txt y el .htaccess). -->
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <meta name="theme-color" content="#111114" />
-    <meta name="application-name" content="Oblicua CRM" />
-    <meta name="apple-mobile-web-app-title" content="Oblicua CRM" />
-    <!-- Aplicación instalable (PWA): public/manifest.webmanifest y public/sw.js. -->
+    <meta name="theme-color" content="%BRAND_THEME_COLOR%" />
+    <meta name="application-name" content="%BRAND_SHORT_NAME%" />
+    <meta name="apple-mobile-web-app-title" content="%BRAND_SHORT_NAME%" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- Aplicación instalable (PWA): el manifiesto lo genera config/brand.mjs; public/sw.js. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="format-detection" content="telephone=no" />
-    <!-- Isotipo de Oblicua (vectores del PDF oficial de logos); .ico para navegadores sin SVG. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="%BRAND_STATUS_BAR%" />
+    <!-- .ico para navegadores sin SVG. -->
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <!-- Vista previa al compartir un enlace (WhatsApp, Slack, correo). og:url y og:image
-         se completan con la dirección pública al compilar (vite.config.ts, DEPLOY_URL). -->
+         se completan con la dirección pública al compilar (DEPLOY_URL). -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Oblicua CRM" />
-    <meta property="og:locale" content="es_CO" />
-    <meta property="og:title" content="Oblicua CRM" />
-    <meta property="og:description" content="Ingresa para ver contactos, negocios, facturas y tareas." />
+    <meta property="og:site_name" content="%BRAND_NAME%" />
+    <meta property="og:locale" content="%BRAND_LOCALE%" />
+    <meta property="og:title" content="%BRAND_NAME%" />
+    <meta property="og:description" content="%BRAND_SHARE_DESCRIPTION%" />
     <meta name="twitter:card" content="summary_large_image" />
 
+    <!-- La hoja de fuentes de la marca (fonts.stylesheet) la agrega config/brand.mjs. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;1,300&display=swap"
-      rel="stylesheet"
-    />
   </head>
   <body>
-    <noscript>Oblicua CRM necesita JavaScript activado.</noscript>
+    <noscript>%BRAND_NAME% necesita JavaScript activado.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

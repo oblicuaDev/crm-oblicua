@@ -108,24 +108,29 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 
 ### Identidad visual
 
-Paleta **plana** alineada con oblicua.co, definida como tokens en el `@theme` de
-`src/index.css` (no se usan colores sueltos en los componentes):
+**Marca blanca:** la piel (colores, tipografías, logos, íconos, textos) sale de
+`brands/<BRAND>/brand.json` y se aplica al compilar (guía: `docs/marca-blanca.md`).
+Los componentes usan tokens con nombre por función definidos en el `@theme` de
+`src/index.css` (no colores sueltos):
 
-| Token | Uso | Color |
+| Token | Uso | Oblicua (por defecto) |
 | --- | --- | --- |
-| `chrome` / `navy-*` | Barra lateral y superior, textos | `#111114` y grises |
-| `brand-*` | Violeta de marca; `brand-900` es el fondo del inicio de sesión | `#4824e4`, `#1a0b4f` |
+| `sidebar-*` | Menú lateral y barras oscuras; `sidebar-active` es la sección actual | `#333333`, activo `#4824e4` |
+| `header-*` | Barra superior | blanco, texto `#333333` |
+| `surface` / `auth` | Fondo del área de trabajo / de inicio de sesión | `#f4f5f7` |
+| `primary-*` | **Botones principales** (Agregar, Guardar, Crear…) | `#4824e4` |
+| `navy-*` | Textos | `#333333` y grises |
 | `link-*` | Enlaces y focos | `#1e69f8` |
-| `accent-*` | Pestaña activa | `#b41af0` |
-| `success-*` | **Botones principales** (Agregar, Guardar, Crear…) y éxito | `#12b76a` |
+| `accent-*` | Pestaña activa | `#4824e4` |
+| `success-*` | Éxito y estados completados | `#12b76a` |
 | `danger-*` | Errores y acciones de borrar | `#e5484d` |
 | `tan-*` | Avisos | ámbar |
 
-Tipografía Montserrat (títulos serif: Merriweather). Sin sombras salvo paneles
-flotantes. El logo es el isotipo `public/oblicua-isotipo.png`, sin marco, en la
-barra lateral y en las pantallas de acceso; `.brand-mark` (degradado) solo
-queda en la vista de cotización. El enlace «Crear cuenta» está **oculto** en el
-inicio de sesión por ahora (la ruta `/register` sigue disponible).
+Estilo por defecto inspirado en Oblicua RFID: menú gris oscuro, barra superior
+blanca, fondo gris claro con tarjetas blancas y una sola tipografía (Montserrat).
+Sin sombras salvo paneles flotantes. Los logos son `logo-menu.png` (menú) y
+`logo-login.png` (pantallas de acceso) de la marca. El enlace «Crear cuenta» está
+**oculto** en el inicio de sesión por ahora (la ruta `/register` sigue disponible).
 
 ### Registro y acceso (`/register`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
 

@@ -2,3 +2,4 @@
 
 declare const __SUPABASE_URL__: string
 declare const __SUPABASE_PUBLISHABLE_KEY__: string
+declare const __BRAND__: import('../config/brand.mjs').RuntimeBrand

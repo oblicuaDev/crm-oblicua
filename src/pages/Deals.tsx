@@ -153,7 +153,7 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
   const average = count ? Math.round(total / count) : 0
   return <section aria-label={stage.name}
     onDragOver={(event) => event.preventDefault()} onDrop={onDrop}
-    className={`w-72 shrink-0 rounded-lg border p-2 transition-colors ${dragging ? 'border-link-500/40 bg-canvas' : 'border-border-light bg-canvas/60'}`}>
+    className={`w-72 shrink-0 rounded-lg border p-2 transition-colors ${dragging ? 'border-link-500/40 bg-white' : 'border-border-light bg-white'}`}>
     <header className="px-2 pt-1 pb-2">
       <p className="text-sm font-semibold text-navy-700">{stage.name} <span className="font-normal text-navy-500">{count}</span></p>
       {stage.outcome !== 'open' && <p className="text-xs text-navy-500">{stage.outcome === 'won' ? 'Cierre ganado' : 'Cierre perdido'}</p>}

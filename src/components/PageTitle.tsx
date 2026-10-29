@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { brand } from '../lib/brand'
 
-const APP_NAME = 'Oblicua CRM'
+const APP_NAME = brand.name
 
 // Del más específico al más general: gana el primero que coincide.
 const TITLES: [RegExp, string][] = [
@@ -31,7 +32,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/$/, 'Inicio'],
 ]
 
-/** Título de la pestaña según la pantalla: «Facturas · Oblicua CRM». */
+/** Título de la pestaña según la pantalla: «Facturas · Oblicua CRM» (nombre de la marca). */
 export default function PageTitle() {
   const { pathname } = useLocation()
   useEffect(() => {

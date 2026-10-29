@@ -3,6 +3,8 @@ import { useCrm } from '../../context/CrmContext'
 import { Badge, Button, Card, Field, cop, formatDate } from '../../components/ui'
 import { lineTotal, quoteTotals, type QuoteStatus } from '../../types'
 import { useRecordSearch } from '../../hooks/useRecordData'
+import { useAuth } from '../../context/AuthContext'
+import OrganizationLogo from '../../components/OrganizationLogo'
 
 export const statusTone: Record<QuoteStatus, 'neutral' | 'info' | 'success' | 'danger' | 'warning'> =
   {
@@ -26,6 +28,7 @@ function QuoteDetail() {
     addActivity,
     currentUser,
   } = useCrm()
+  const { organization } = useAuth()
   // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
   const contacts = useRecordSearch('contact', '', 200).records
   const companies = useRecordSearch('company', '', 200).records
@@ -132,12 +135,10 @@ function QuoteDetail() {
           <div className="flex flex-wrap items-start justify-between gap-4 mb-6 pb-6 border-b border-border-light">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded brand-mark text-white flex items-center justify-center font-bold text-sm">
-                  O
-                </div>
-                <span className="font-semibold text-navy-700">Oblicua</span>
+                <OrganizationLogo />
+                <span className="font-semibold text-navy-700">{organization?.name}</span>
               </div>
-              <p className="text-xs text-navy-500">nestor@oblicua.co</p>
+              {owner?.email && <p className="text-xs text-navy-500">{owner.email}</p>}
             </div>
             <div className="text-right">
               <p className="font-serif text-2xl text-navy-700">Cotización</p>

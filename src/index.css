@@ -1,36 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Montserrat", "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Merriweather", Georgia, "Times New Roman", serif;
-
   /*
-   * Paleta Oblicua (oblicua.co), plana: colores sólidos, cada uno con un rol.
-   * El degradado de marca solo se usa en el logo (.brand-mark).
+   * Valores de respaldo. Cada marca los reemplaza desde brands/<id>/brand.json
+   * («colors» → --color-*, «fonts» → --font-*): ver docs/marca-blanca.md.
+   * Paleta plana: colores sólidos, cada uno con un rol.
    */
+  --font-sans: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Montserrat", Georgia, "Times New Roman", serif;
 
-  /* Neutros (nombres heredados «navy»: hoy son los grises de la marca). */
-  --color-navy-900: #111114; /* negro de marca: overlays, tooltips */
+  /* Piel de la aplicación */
+  --color-sidebar: #333333; /* menú lateral (y barras oscuras: editor de factura, notas) */
+  --color-sidebar-hover: #424242;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-active: #4824e4; /* sección actual del menú */
+  --color-sidebar-active-text: #ffffff;
+  --color-header: #ffffff; /* barra superior */
+  --color-header-hover: #f4f5f7;
+  --color-header-text: #333333;
+  --color-header-border: #e2e4e8;
+  --color-surface: #f4f5f7; /* fondo del área de trabajo, bajo las tarjetas blancas */
+  --color-auth: #f4f5f7; /* fondo de inicio de sesión y registro */
+  --color-primary: #4824e4; /* botón de acción principal */
+  --color-primary-hover: #3a1bc4;
+  --color-primary-text: #ffffff;
+
+  /* Neutros (nombres heredados «navy»). */
+  --color-navy-900: #111114; /* overlays, tooltips */
   --color-navy-800: #27272e;
-  --color-navy-700: #111114; /* texto principal */
+  --color-navy-700: #333333; /* texto principal */
   --color-navy-500: #585858; /* texto secundario */
   --color-navy-300: #9ca3af; /* texto de ayuda, deshabilitado */
 
-  --color-canvas: #f7f8fa; /* fondo de apoyo: hover, columnas del tablero */
-  --color-chrome: #111114; /* barra lateral y encabezado */
-  --color-chrome-dark: #27272e; /* hover y activo sobre la barra */
-  --color-border: #dee1e7;
+  --color-canvas: #f7f8fa; /* fondo de apoyo dentro de tarjetas: hover, chips */
+  --color-border: #e2e4e8;
   --color-border-light: #eef0f3;
 
-  /* Énfasis de marca */
+  /* Énfasis */
   --color-brand-50: #ece9fd;
-  --color-brand-500: #4824e4; /* índigo: acción principal */
-  --color-brand-600: #3a1bc4; --color-brand-900: #1a0b4f;
+  --color-brand-500: #4824e4;
+  --color-brand-600: #3a1bc4;
   --color-link-50: #e8f1fe;
   --color-link-500: #1e69f8; /* azul: enlaces y acciones de texto */
   --color-link-600: #1042a8;
-  --color-accent-50: #f7e8fe;
-  --color-accent-500: #b41af0; /* magenta: pestaña y sección activas */
+  --color-accent-50: #ece9fd;
+  --color-accent-500: #4824e4; /* pestaña y sección activas */
 
   /* Estados */
   --color-success-50: #e7f8ef;
@@ -45,13 +59,8 @@
   --color-tan-700: #8a5a00;
 }
 
-/* Firma de marca: el degradado de oblicua.co, solo para el logo. */
-.brand-mark {
-  background: linear-gradient(120deg, #b91ef8 0%, #5f1fe5 50%, #1e69f8 100%);
-}
-
 body {
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   color: var(--color-navy-700);
 }
 

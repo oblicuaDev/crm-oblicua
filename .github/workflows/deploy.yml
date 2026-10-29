@@ -32,17 +32,19 @@ jobs:
       - name: Revisar código
         run: npm run lint
 
-      # Solo valores públicos: la URL de Supabase, la clave publicable y la dirección
-      # del sitio (vista previa de enlaces).
+      # Solo valores públicos: la URL de Supabase, la clave publicable, la dirección
+      # del sitio (vista previa de enlaces) y la marca.
       - name: Compilar
         run: npm run build
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          # Marca blanca: carpeta de brands/ (vacío = oblicua). docs/marca-blanca.md
+          BRAND: ${{ vars.BRAND }}
 
       - name: Comprobar el build
-        run: test -f dist/index.html && test -f dist/.htaccess
+        run: test -f dist/index.html && test -f dist/.htaccess && test -f dist/manifest.webmanifest && test -f dist/logo-menu.png
 
       # Sube solo lo que cambió y borra del servidor los archivos de builds anteriores
       # (guarda su estado en .ftp-deploy-sync-state.json, que el .htaccess no sirve).

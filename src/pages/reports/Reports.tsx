@@ -97,7 +97,7 @@ export default function Reports() {
     </div>
 
     {!validRange
-      ? <p className="rounded-lg border border-border-light bg-canvas p-8 text-center text-sm text-navy-500">Elige una fecha inicial y una final para ver los informes.</p>
+      ? <p className="rounded-lg border border-border-light bg-white p-8 text-center text-sm text-navy-500">Elige una fecha inicial y una final para ver los informes.</p>
       : <div className="grid gap-4 lg:grid-cols-2">
         <div className="grid gap-4 sm:grid-cols-3 lg:col-span-2">
           <KpiTile label="Ventas totales" value={cop.format(wonAmount)} loading={deals.loading} error={deals.error}

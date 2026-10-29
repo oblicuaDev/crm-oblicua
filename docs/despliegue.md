@@ -20,6 +20,12 @@ y verifica el sitio. También se puede lanzar a mano desde GitHub → Actions �
 | `.github/workflows/deploy.yml` | `npm ci` → `npm run lint` → `npm run build` → sincroniza `dist/` por FTPS (solo lo que cambió; borra los archivos de builds anteriores) → `scripts/verify-site.mjs`. |
 | `scripts/verify-site.mjs` | Comprueba el sitio publicado. A mano: `npm run verify:site` con `DEPLOY_URL` en `.env.local`. |
 
+## Marca
+
+Las imágenes, textos y colores de cada cliente están en `brands/<BRAND>/` (sin la
+variable `BRAND`, la de Oblicua). Para publicar el CRM con la marca de otro cliente,
+ver `docs/marca-blanca.md`.
+
 ## Buscadores y vista previa de enlaces
 
 El CRM es privado y tiene datos de clientes: el objetivo es que **no aparezca en
@@ -34,13 +40,13 @@ buscadores**, que cada pestaña tenga un título claro y que un enlace compartid
 - **Títulos por pantalla:** `src/components/PageTitle.tsx` («Facturas · Oblicua CRM»).
   Al agregar una ruta nueva, agregarla también ahí.
 - **Vista previa:** etiquetas Open Graph en `index.html` con la imagen
-  `public/og-image.png` (1200×630, isotipo de los logos oficiales sobre el fondo
+  `og-image.png` de la marca (1200×630, isotipo de los logos oficiales sobre el fondo
   oscuro de la marca y Montserrat). `og:url` y `og:image` se completan al compilar con
   `DEPLOY_URL` (`vite.config.ts`), porque deben ser absolutas. WhatsApp guarda la
   vista previa en caché: un cambio de imagen puede tardar en verse en enlaces ya
   compartidos.
-- **Ícono en iPhone:** `public/apple-touch-icon.png` (180×180). Igual que los íconos
-  de la PWA (`public/pwa-*.png`): isotipo en blanco sobre negro `#111114`, para
+- **Ícono en iPhone:** `apple-touch-icon.png` de la marca (180×180). Igual que los
+  íconos de la PWA (`pwa-*.png`): isotipo en blanco sobre negro `#111114`, para
   distinguir el CRM de las otras apps de Oblicua instaladas en el mismo celular.
 - Si Google ya hubiera listado la dirección, en Search Console → Eliminaciones se
   pide quitarla; el `noindex` evita que vuelva.
@@ -50,7 +56,7 @@ buscadores**, que cada pestaña tenga un título claro y que un enlace compartid
 El CRM se puede instalar en el celular o el computador como una aplicación propia
 (ícono en la pantalla de inicio, sin barra del navegador).
 
-- **Piezas:** `public/manifest.webmanifest` (nombre, colores, íconos `pwa-*.png`) y
+- **Piezas:** `manifest.webmanifest`, que `config/brand.mjs` genera con los datos de la marca, y
   `public/sw.js` (service worker), registrado en `src/lib/pwa.ts` solo en producción.
 - **Qué guarda el service worker:** únicamente la aplicación (el `index.html` y los
   archivos de `/assets/`). Nunca datos de clientes: las consultas a Supabase van

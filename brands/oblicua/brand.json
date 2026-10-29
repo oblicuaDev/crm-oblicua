@@ -1,0 +1,43 @@
+{
+  "name": "Oblicua CRM",
+  "shortName": "Oblicua CRM",
+  "company": "Oblicua",
+  "description": "CRM de Oblicua: contactos, negocios, facturas y tareas del equipo comercial. Acceso solo para usuarios registrados.",
+  "shareDescription": "Ingresa para ver contactos, negocios, facturas y tareas.",
+  "lang": "es-CO",
+  "locale": "es_CO",
+  "fonts": {
+    "sans": "Montserrat",
+    "serif": "Montserrat",
+    "stylesheet": "https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap"
+  },
+  "colors": {
+    "sidebar": "#333333",
+    "sidebar-hover": "#424242",
+    "sidebar-text": "#ffffff",
+    "sidebar-active": "#4824e4",
+    "sidebar-active-text": "#ffffff",
+
+    "header": "#ffffff",
+    "header-hover": "#f4f5f7",
+    "header-text": "#333333",
+    "header-border": "#e2e4e8",
+
+    "surface": "#f4f5f7",
+    "auth": "#f4f5f7",
+
+    "primary": "#4824e4",
+    "primary-hover": "#3a1bc4",
+    "primary-text": "#ffffff",
+
+    "accent-500": "#4824e4",
+    "accent-50": "#ece9fd",
+
+    "navy-700": "#333333",
+    "navy-500": "#585858",
+    "border": "#e2e4e8"
+  },
+  "appIcon": {
+    "background": "#111114"
+  }
+}

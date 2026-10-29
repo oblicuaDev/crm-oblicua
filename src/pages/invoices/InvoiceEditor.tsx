@@ -191,14 +191,14 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const blocked = busy || !canEdit || problems.length > 0
 
   return <div className="min-h-full bg-white">
-    <div className="sticky top-0 z-30 flex items-center gap-2 sm:gap-3 bg-chrome px-4 sm:px-6 py-3 text-white">
-      <Button onClick={() => navigate(back)} disabled={busy} className="!bg-transparent !text-white !border-white/40 hover:!bg-chrome-dark">Salir</Button>
+    <div className="sticky top-0 z-30 flex items-center gap-2 sm:gap-3 bg-sidebar px-4 sm:px-6 py-3 text-sidebar-text">
+      <Button onClick={() => navigate(back)} disabled={busy} className="!bg-transparent !text-sidebar-text !border-sidebar-text/40 hover:!bg-sidebar-hover">Salir</Button>
       <Button onClick={() => { void save(false) }} disabled={blocked} title={problems.length ? `Falta: ${problems.join(', ')}.` : undefined}
-        className="!bg-transparent !text-white !border-white/40 hover:!bg-chrome-dark">{busy ? 'Guardando…' : 'Guardar'}</Button>
-      <span className="hidden sm:inline text-sm font-medium text-white/80">{dirty ? 'Cambios sin guardar' : existing ? 'Borrador' : ''}</span>
+        className="!bg-transparent !text-sidebar-text !border-sidebar-text/40 hover:!bg-sidebar-hover">{busy ? 'Guardando…' : 'Guardar'}</Button>
+      <span className="hidden sm:inline text-sm font-medium text-sidebar-text/80">{dirty ? 'Cambios sin guardar' : existing ? 'Borrador' : ''}</span>
       <h1 className="absolute left-1/2 -translate-x-1/2 text-base font-semibold hidden md:block">{existing ? `Editar ${existing.number}` : 'Crear factura'}</h1>
       <Button onClick={() => { void save(true) }} disabled={blocked} title={problems.length ? `Falta: ${problems.join(', ')}.` : undefined}
-        className="ml-auto !bg-white !text-navy-700 !border-white hover:!bg-canvas">Crear</Button>
+        variant="primary" className="ml-auto">Crear</Button>
     </div>
 
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">

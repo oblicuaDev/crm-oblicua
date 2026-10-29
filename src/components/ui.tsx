@@ -72,7 +72,7 @@ export function Button({
   size?: 'sm' | 'md'
 }) {
   const variants = {
-    primary: 'bg-success-500 hover:bg-success-600 text-white border-transparent',
+    primary: 'bg-primary hover:bg-primary-hover text-primary-text border-transparent',
     secondary: 'bg-white hover:bg-canvas text-navy-700 border-border',
     ghost: 'bg-transparent hover:bg-canvas text-link-500 border-transparent',
   }[variant]

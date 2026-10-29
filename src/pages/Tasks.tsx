@@ -107,7 +107,7 @@ export default function Tasks() {
       </Button>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
     </div>
-    {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light p-3">
+    {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-white p-3">
       <label className="text-xs font-medium text-navy-500">Estado
         <Select value={status} onChange={(value) => setStatus(value as '' | TaskStatus)} className="mt-1 block min-w-40"
           options={[{ value: 'todo', label: 'Por hacer' }, { value: 'done', label: 'Terminada' }, { value: '', label: 'Todos' }]} />

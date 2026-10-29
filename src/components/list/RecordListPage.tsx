@@ -158,7 +158,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
       {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
     </div>
-    {showFilters && <div id={filtersId} className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light p-3">
+    {showFilters && <div id={filtersId} className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-white p-3">
       <label className="text-xs font-medium text-navy-500">{ownerLabel}
         <Select value={ownerFilter} onChange={setOwnerFilter} className="mt-1 block min-w-48"
           options={[{ value: '', label: 'Todos' }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />

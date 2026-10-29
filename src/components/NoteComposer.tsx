@@ -183,7 +183,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-white border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
     >
       {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
-      <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-chrome text-white rounded-t-lg cursor-move select-none">
+      <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-sidebar text-sidebar-text rounded-t-lg cursor-move select-none">
         <span className="text-sm font-semibold">{name}</span>
         <button type="button" onClick={onClose} aria-label={`Cerrar ${name.toLowerCase()}`} className="ml-auto text-xl leading-none text-white/80 hover:text-white">×</button>
       </div>

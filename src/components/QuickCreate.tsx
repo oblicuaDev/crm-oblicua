@@ -23,11 +23,11 @@ export default function QuickCreate() {
 
   return (
     <>
-      <div className="relative">
+      <div className="relative shrink-0">
         <button
           onClick={() => setMenuOpen((v) => !v)}
           title="Crear registro"
-          className="w-9 h-9 rounded-full border border-white/50 bg-transparent text-white hover:bg-chrome-dark flex items-center justify-center"
+          className="w-9 h-9 rounded-full border border-header-text/30 bg-transparent text-header-text hover:bg-header-hover flex items-center justify-center"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
             <path d="M12 5v14M5 12h14" strokeLinecap="round" />

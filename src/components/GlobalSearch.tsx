@@ -54,8 +54,8 @@ export default function GlobalSearch() {
 
   return (
     <div className="relative min-w-0 flex-1 max-w-96">
-      <div className="flex items-center gap-2 bg-transparent border border-white/40 rounded-full px-4 py-1.5 hover:border-white/60 focus-within:border-white">
-        <SearchIcon className="w-4 h-4 text-white/70 shrink-0" />
+      <div className="flex items-center gap-2 bg-transparent border border-header-text/25 rounded-full px-4 py-1.5 hover:border-header-text/40 focus-within:border-header-text/60">
+        <SearchIcon className="w-4 h-4 text-header-text/60 shrink-0" />
         <input
           ref={inputRef}
           value={query}
@@ -77,10 +77,10 @@ export default function GlobalSearch() {
             }
           }}
           placeholder="Buscar en todo el CRM"
-          className="flex-1 bg-transparent text-sm text-white placeholder:text-white/60 focus:outline-none"
+          className="flex-1 bg-transparent text-sm text-header-text placeholder:text-header-text/50 focus:outline-none"
         />
         {!query && (
-          <kbd className="hidden sm:inline-block text-[10px] text-white/70 border border-white/30 rounded px-1.5 py-0.5 bg-transparent">
+          <kbd className="hidden sm:inline-block text-[10px] text-header-text/60 border border-header-text/25 rounded px-1.5 py-0.5 bg-transparent">
             /
           </kbd>
         )}
