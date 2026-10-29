@@ -336,6 +336,58 @@ await sendEmail({
 - **Aún no:** que cada usuario elija qué avisos recibe, y la anticipación por
   cuenta (hoy 1 hora para todas).
 
+### Automatización de negocios de Visa Fácil (`visafacil-deal-automation`)
+
+Reemplaza el escenario de Make que usaba la API de HubSpot; ahora todo ocurre
+en Supabase.
+
+- **Disparo:** el trigger por sentencia `deals_stage_automation` (después de
+  `UPDATE` en `deals`) encola una fila en `deal_automation_runs` por cada negocio
+  cuya `stage_id` cambió, solo en cuentas con la automatización activa, y envía
+  una sola petición con pg_net (`x-automation-secret`) con las ejecuciones de la
+  sentencia (`run_id`, `record`, `old_record`). Crear un negocio no dispara nada.
+- **Activación y nombres por cuenta** (`organization_automations`, clave
+  `visafacil_deal_automation`): `enabled` y `config` con `reopen_stage`,
+  `cancelled_stage`, `contact_reason_field`, `contact_date_field` (`field_key`
+  de campos de contacto), `premium_field` (`field_key` de un campo de negocio, o
+  `null`), `follow_up_days` (por defecto 3) y `pipeline_id` opcional. Las
+  etapas se comparan sin tildes, mayúsculas ni espacios de más.
+- **La función:** si la automatización está desactivada o la etapa nueva es la
+  de reapertura, termina (`skipped`). Si no:
+  - **Rama A** (cualquier otra etapa): en cada contacto asociado guarda el motivo
+    (nombre de la etapa; en un campo de lista, la opción con ese nombre) y la
+    fecha de la próxima llamada (hoy + N días en `APP_TIME_ZONE`; `AAAA-MM-DD`
+    en campos fecha, `AAAA-MM-DD HH:MM` en campos de texto). Crea una tarea
+    «Llamada» para el responsable del negocio con vencimiento en N días,
+    asociada al negocio y sus contactos.
+  - **Rama B** (etapa de cancelación): crea «<nombre> - reapertura», o
+    «- garantía» si `premium_field` tiene un valor distinto de vacío, `false`,
+    `no` o `0`, en la etapa de reapertura (del mismo pipeline o la única de la
+    cuenta), con el mismo responsable y los mismos contactos, y la tarea del
+    asesor en ese negocio.
+- **Una sola vez y sin quedar a medias:** cada ejecución se reserva con
+  `SKIP LOCKED` (`claim_deal_automation_runs`) y todas sus escrituras van en una
+  transacción (`apply_deal_automation`) que la marca `done`. La tarea se crea
+  antes que su responsable, en una sola sentencia, igual que la interfaz: se
+  envía una sola vez a Google Calendar, y el responsable recibe el aviso de
+  asignación si no fue quien movió el negocio. Las fallidas se reintentan con
+  espera creciente (máx. 5); `pg_cron` (`visafacil-deal-automation`, cada 5
+  minutos) pide procesar lo pendiente. El motivo queda en `last_error`.
+- **Autor** (`created_by`): quien movió el negocio; si fue la API o un script,
+  el responsable del negocio.
+- **Configuración:**
+  1. `supabase secrets set VISAFACIL_AUTOMATION_SECRET="$(openssl rand -hex 32)"`
+  2. En el editor SQL:
+     `select vault.create_secret('https://<proyecto>.supabase.co/functions/v1/visafacil-deal-automation', 'visafacil_deal_automation_url');`
+     `select vault.create_secret('<VISAFACIL_AUTOMATION_SECRET>', 'visafacil_deal_automation_secret');`
+  3. `supabase functions deploy visafacil-deal-automation --no-verify-jwt --use-api`
+  4. Insertar la fila de `organization_automations` de la cuenta con
+     `enabled = true` después de comprobar que existen las etapas y los campos.
+- Durante una carga masiva (p. ej. reimportar desde HubSpot) conviene
+  desactivarla: cada cambio de etapa crea tareas.
+- **Aún no:** pantalla en Configuración para activarla y editar la
+  configuración.
+
 ### Tareas (`/tasks`, `/tasks?task=:id`)
 
 **Interfaz**
@@ -758,6 +810,8 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 34. `20261108090000_task_notifications.sql` — `pg_cron`, bandeja `task_notifications`, avisos de asignación (trigger) y de vencimiento (cada 5 minutos), y funciones de reserva y cierre para `task-notifications`.
 35. `20261108095000_member_invitations.sql` — invitaciones de miembros (`invite_member`), cambio de rol, desactivación y reactivación de miembros.
 36. `20261108100000_role_permissions.sql` — permisos por rol configurables por cuenta (`role_permissions`, `save_role_permissions`).
+37. `20261109090000_hubspot_archive.sql` — archivo histórico de la migración desde HubSpot (`hubspot_archive.records`, `hubspot_archive.adjustments`, bucket `hubspot-archive`).
+38. `20261110090000_visafacil_deal_automation.sql` — automatizaciones por cuenta (`organization_automations`), ejecuciones por cambio de etapa (`deal_automation_runs`), trigger de `deals`, pg_cron y funciones `claim_deal_automation_runs`, `complete_deal_automation_run` y `apply_deal_automation`.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -777,7 +831,7 @@ for t in account_registration contact_module contact_owner activities company_mo
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module webhooks_api; do
+         product_catalog invoice_module webhooks_api visafacil_deal_automation; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

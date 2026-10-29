@@ -439,3 +439,8 @@ verify_jwt = false
 # (vía pg_net); se autentica con x-notifications-secret (TASK_NOTIFICATIONS_SECRET).
 [functions.task-notifications]
 verify_jwt = false
+
+# Automatización de negocios de Visa Fácil: la llaman el trigger de deals y pg_cron
+# (vía pg_net); se autentica con x-automation-secret (VISAFACIL_AUTOMATION_SECRET).
+[functions.visafacil-deal-automation]
+verify_jwt = false
