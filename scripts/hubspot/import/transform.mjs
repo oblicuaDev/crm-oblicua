@@ -93,6 +93,16 @@ const isoOrNull = (value) => {
 const normalizeName = (value) => clean(value).normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/\s+/g, ' ')
 const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+// Texto enriquecido de HubSpot a texto plano: cada párrafo o salto queda en su propia línea.
+const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const htmlToText = (value) => clean(value)
+  .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr)>/gi, '\n')
+  .replace(/<\/?[a-z][a-z0-9]*(\s[^>]*)?\/?>/gi, '')
+  .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, code) => {
+    if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? entity
+    return String.fromCodePoint(code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1)))
+  })
+  .split('\n').map((line) => line.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n')
 
 // Corta un texto largo en partes que caben en la base, sin partir una etiqueta HTML.
 function splitBody(text) {
@@ -228,7 +238,7 @@ const T = {
   taskLinks: new Table('task_links', ['task_id', 'record_type', 'record_id', 'created_at']),
   products: new Table('products', ['id', 'hubspot_id', 'name', 'code', 'description', 'unit_price', 'tax_rate', 'created_at', 'updated_at']),
   invoices: new Table('invoices', ['id', 'hubspot_id', 'number', 'status', 'issue_date', 'due_date', 'paid_on', 'owner_email',
-    'contact_id', 'company_id', 'notes', 'created_at', 'updated_at']),
+    'contact_id', 'company_id', 'notes', 'client_document', 'client_contact_info', 'seller_name', 'point_of_sale', 'created_at', 'updated_at']),
   invoiceItems: new Table('invoice_items', ['id', 'hubspot_id', 'invoice_id', 'product_id', 'position', 'name', 'description',
     'quantity', 'unit_price', 'discount_pct', 'tax_rate', 'created_at']),
   attachments: new Table('attachments', ['id', 'file_id', 'contact_id', 'company_id', 'deal_id', 'activity_id', 'bucket',
@@ -714,10 +724,10 @@ for await (const record of records('products')) {
 const lineItems = new Map((await readAll('line_items')).map((record) => [record.id, record]))
 const usedLineItems = new Set()
 const INVOICE_STATUS = { paid: 'paid', voided: 'cancelled', open: 'issued', draft: 'draft' }
+// Cédula, correo y teléfono, vendedor y punto de venta tienen columna propia; el resto va a las notas.
 const INVOICE_EXTRA = [
-  ['nombre_cliente', 'Nombre del cliente'], ['cedula_cliente', 'Cédula del cliente'], ['correo_cliente', 'Correo del cliente'],
-  ['telefono_cliente', 'Teléfono del cliente'], ['direccion_cliente', 'Dirección del cliente'], ['metodo_de_pago', 'Método de pago'],
-  ['punto_de_venta', 'Punto de venta'], ['vendedor', 'Vendedor'], ['revisar_comisiones', 'Revisar comisiones'],
+  ['nombre_cliente', 'Nombre del cliente'], ['direccion_cliente', 'Dirección del cliente'], ['metodo_de_pago', 'Método de pago'],
+  ['revisar_comisiones', 'Revisar comisiones'],
 ]
 const invoiceLabels = Object.fromEntries((inventory.customProperties?.invoices ?? []).map((p) => [p.name, p.optionValues ?? {}]))
 for await (const record of records('invoices')) {
@@ -748,7 +758,7 @@ for await (const record of records('invoices')) {
   let paidOn = status === 'paid' ? localDate(p.hs_payment_date) : null
   if (status === 'paid' && !paidOn) { paidOn = issueDate; await adjust('invoices', record.id, 'hs_payment_date', 'pagada sin fecha de pago: fecha de emisión', null) }
   const notes = []
-  if (clean(p.hs_comments)) notes.push(clean(p.hs_comments))
+  if (htmlToText(p.hs_comments)) notes.push(htmlToText(p.hs_comments))
   for (const [key, label] of INVOICE_EXTRA) if (!blank(p[key])) notes.push(`${label}: ${invoiceLabels[key]?.[p[key]] ?? p[key]}`)
   if (clean(p.hs_currency) && p.hs_currency !== 'COP') notes.push(`Moneda en HubSpot: ${p.hs_currency}`)
   notes.push(`Factura de HubSpot ${clean(p.hs_number)} (ID ${record.id}).`)
@@ -756,9 +766,14 @@ for await (const record of records('invoices')) {
   if (notesText.length > 4000) { await adjust('invoices', record.id, 'notes', 'recortado a 4.000 caracteres', notesText); notesText = notesText.slice(0, 4000) }
   let number = clean(p.hs_number) || `HS-${record.id}`
   if (number.length > 40) number = number.slice(0, 40)
+  // «Correo y teléfono del cliente» en HubSpot; el teléfono aparte se agrega si no está ya.
+  const contactInfo = [clean(p.correo_cliente), clean(p.correo_cliente).includes(clean(p.telefono_cliente)) ? '' : clean(p.telefono_cliente)]
+    .filter(Boolean).join(' ')
   await T.invoices.add({
     id, hubspot_id: record.id, number, status, issue_date: issueDate, due_date: dueDate, paid_on: paidOn,
     owner_email: ownerEmail(p.hubspot_owner_id), contact_id: contactId, company_id: companyId, notes: notesText,
+    client_document: clean(p.cedula_cliente).slice(0, 40) || null, client_contact_info: contactInfo.slice(0, 300) || null,
+    seller_name: clean(p.vendedor).slice(0, 120) || null, point_of_sale: (invoiceLabels.punto_de_venta?.[p.punto_de_venta] ?? clean(p.punto_de_venta)).slice(0, 120) || null,
     created_at: isoOrNull(p.hs_createdate) ?? record.createdAt, updated_at: record.updatedAt,
   })
   let position = 0

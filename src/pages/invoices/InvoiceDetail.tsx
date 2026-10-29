@@ -2,14 +2,34 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
-import { archiveInvoice, invoiceErrorMessage, itemAmounts, setInvoiceStatus, updateInvoiceDetails } from '../../lib/invoiceRepository'
-import { useCanEditInvoice, useInvoice } from '../../hooks/useInvoices'
+import { archiveInvoice, invoiceErrorMessage, itemAmounts, setInvoiceStatus, updateInvoiceDetails, type InvoiceDetailsPatch } from '../../lib/invoiceRepository'
+import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
 import { formatDay } from '../../lib/invoiceDisplay'
 import { InvoiceStatusBadge, RecordLink, RecordSearchSelect } from '../../components/invoices/InvoiceParts'
 import UserPicker from '../../components/UserPicker'
 import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Textarea, cop, formatDateTime } from '../../components/ui'
-import { InvoiceTotalsCard } from './InvoiceEditor'
+import { InvoiceSummaryCard } from './InvoiceEditor'
 import type { Invoice, InvoiceStatus } from '../../types'
+
+type TextDetail = 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale'
+
+const TEXT_DETAILS: { key: TextDetail; label: string; maxLength: number }[] = [
+  { key: 'clientDocument', label: 'Cédula Cliente', maxLength: 40 },
+  { key: 'clientContactInfo', label: 'Correo y teléfono del cliente', maxLength: 300 },
+  { key: 'sellerName', label: 'Vendedor', maxLength: 120 },
+  { key: 'pointOfSale', label: 'Punto de Venta', maxLength: 120 },
+]
+
+/** Texto que se guarda al salir del campo, si cambió. */
+function DetailInput({ value, maxLength, label, disabled, list, onSave }: {
+  value: string; maxLength: number; label: string; disabled: boolean; list?: string; onSave: (value: string) => void
+}) {
+  const [draft, setDraft] = useState(value)
+  const [lastValue, setLastValue] = useState(value)
+  if (value !== lastValue) { setLastValue(value); setDraft(value) }
+  return <Input value={draft} maxLength={maxLength} aria-label={label} disabled={disabled} list={list}
+    onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft.trim() !== value) onSave(draft) }} />
+}
 
 /** Ficha de una factura: líneas, totales, cliente, negocio y cambios de estado. */
 export default function InvoiceDetail() {
@@ -44,8 +64,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     } finally { setBusy(false) }
   }
   const changeStatus = (status: InvoiceStatus, success: string, day?: string) => run(() => setInvoiceStatus(invoice.id, status, day), success)
+  const saveDetail = (patch: InvoiceDetailsPatch, success: string) => run(() => updateInvoiceDetails(invoice.id, patch), success)
   const owners = users.filter((user) => user.active || user.id === invoice.ownerId)
   const open = invoice.status === 'draft' || invoice.status === 'issued'
+  const editable = canEdit && invoice.status !== 'cancelled'
+  const pointsOfSale = usePointsOfSale()
 
   return <div className="p-6 max-w-6xl">
     <Link to="/invoices" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">← Facturas</Link>
@@ -58,7 +81,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         {invoice.status === 'draft' && <>
           <Button onClick={() => setConfirm('delete')} disabled={busy}>Eliminar</Button>
           <Button onClick={() => navigate(`/invoices/${invoice.id}/edit`)} disabled={busy}>Editar</Button>
-          <Button variant="primary" onClick={() => { void changeStatus('issued', 'Factura emitida') }} disabled={busy}>Emitir</Button>
+          <Button variant="primary" onClick={() => { void changeStatus('issued', 'Factura creada') }} disabled={busy}>Crear factura</Button>
         </>}
         {invoice.status === 'issued' && <Button variant="primary" onClick={() => setPaying(true)} disabled={busy}>Registrar pago</Button>}
         {invoice.status === 'paid' && <Button onClick={() => { void changeStatus('issued', 'Pago revertido') }} disabled={busy}>Revertir pago</Button>}
@@ -70,15 +93,15 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
       <div className="space-y-4">
         <Card className="p-5 grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Field label="Contacto de facturación" value={invoice.contactId && <RecordLink type="contact" id={invoice.contactId} />} />
           <Field label="Empresa" value={invoice.companyId && <RecordLink type="company" id={invoice.companyId} />} />
-          <Field label="Contacto" value={invoice.contactId && <RecordLink type="contact" id={invoice.contactId} />} />
-          <Field label="Fecha de emisión" value={formatDay(invoice.issueDate)} />
-          <Field label="Pagada el" value={invoice.paidOn && formatDay(invoice.paidOn)} />
+          <Field label="Fecha de la factura" value={formatDay(invoice.issueDate)} />
+          <Field label="Pagado el" value={invoice.paidOn && formatDay(invoice.paidOn)} />
         </Card>
 
         <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
           <thead><tr className="border-b border-border-light text-left text-navy-500">
-            <th className="py-2.5 px-4 font-medium">Concepto</th>
+            <th className="py-2.5 px-4 font-medium">Elemento de pedido</th>
             <th className="py-2.5 px-4 font-medium text-right">Cantidad</th>
             <th className="py-2.5 px-4 font-medium text-right">Precio unitario</th>
             <th className="py-2.5 px-4 font-medium text-right">Desc.</th>
@@ -99,19 +122,30 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           </tr>)}</tbody>
         </table></Card>
 
+        <InvoiceSummaryCard totals={invoice} />
+
         <Card className="p-4">
-          <Label>Notas internas</Label>
-          {canEdit && invoice.status !== 'cancelled'
-            ? <Textarea rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)}
-                onBlur={() => { if (notes.trim() !== (invoice.notes ?? '')) void run(() => updateInvoiceDetails(invoice.id, { notes }), 'Notas guardadas') }} />
+          <Label>Comentarios</Label>
+          {editable
+            ? <Textarea rows={4} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)}
+                onBlur={() => { if (notes.trim() !== (invoice.notes ?? '')) void saveDetail({ notes }, 'Comentarios guardados') }} />
             : <p className="text-sm text-navy-700 whitespace-pre-wrap">{invoice.notes || '—'}</p>}
         </Card>
       </div>
 
       <div className="space-y-4">
-        <InvoiceTotalsCard totals={invoice} />
         <Card className="p-4 space-y-4">
-          <p className="text-xs text-navy-500">El asesor, el negocio y el vencimiento se pueden corregir aun después de emitir.</p>
+          {TEXT_DETAILS.map((detail) => <div key={detail.key}><Label>{detail.label}</Label>
+            {editable
+              ? <DetailInput value={invoice[detail.key] ?? ''} maxLength={detail.maxLength} label={detail.label} disabled={busy}
+                  list={detail.key === 'pointOfSale' ? 'invoice-detail-points-of-sale' : undefined}
+                  onSave={(value) => { void saveDetail({ [detail.key]: value }, `${detail.label} actualizado`) }} />
+              : <p className="text-sm text-navy-700 break-words">{invoice[detail.key] || '—'}</p>}
+          </div>)}
+          <datalist id="invoice-detail-points-of-sale">{pointsOfSale.map((point) => <option key={point} value={point} />)}</datalist>
+        </Card>
+        <Card className="p-4 space-y-4">
+          <p className="text-xs text-navy-500">Estos datos se pueden corregir aun después de crear la factura.</p>
           <div><Label>Asesor</Label>
             {canEdit && invoice.status !== 'cancelled'
               ? <UserPicker users={owners} value={invoice.ownerId} disabled={busy} className="w-full"

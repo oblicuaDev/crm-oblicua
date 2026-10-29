@@ -1,32 +1,84 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { Pagination } from '../../components/list/RecordListPage'
-import { InvoiceClient, InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
-import { formatDay } from '../../lib/invoiceDisplay'
-import { Button, Card, Input, Select, SortableHeader, cop, type SortState } from '../../components/ui'
-import { useInvoiceList, useSalesByOwner } from '../../hooks/useInvoices'
+import { InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
+import { balanceDue, formatDay } from '../../lib/invoiceDisplay'
+import { Button, Card, Input, SortableHeader, cop, type SortState } from '../../components/ui'
+import { useInvoiceList, usePointsOfSale, useSalesByOwner } from '../../hooks/useInvoices'
 import type { InvoiceQuery } from '../../lib/invoiceRepository'
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from '../../types'
 
 const PAGE_SIZE = 50
 type SortKey = NonNullable<InvoiceQuery['sort']>
+type View = 'all' | 'overdue' | 'upcoming' | 'paid'
+type Range = { from: string; to: string }
+
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'all', label: 'Todos los registros' },
+  { value: 'overdue', label: 'Atrasado' },
+  { value: 'upcoming', label: 'Próximamente' },
+  { value: 'paid', label: 'Pagado' },
+]
 
 /** Primer y último día del mes en curso (AAAA-MM-DD). */
-function currentMonth() {
+function currentMonth(): Range {
   const now = new Date()
   const first = new Date(now.getFullYear(), now.getMonth(), 1)
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   return { from: first.toLocaleDateString('en-CA'), to: last.toLocaleDateString('en-CA') }
 }
 
+const rangeLabel = ({ from, to }: Range) => (from || to ? `${formatDay(from || undefined)} – ${formatDay(to || undefined)}` : '')
+
+/** Filtro en forma de chip («Estado de la factura ▾») con su panel desplegable. */
+function FilterChip({ label, value, onClear, children }: { label: string; value?: string; onClear: () => void; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <div className="relative">
+    <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open}
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold hover:bg-canvas ${value ? 'text-link-600' : 'text-navy-700'}`}>
+      {value ? `${label}: ${value}` : label}<span aria-hidden="true" className="text-[10px]">▼</span>
+    </button>
+    {open && <>
+      <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+      <div role="dialog" aria-label={label} className="absolute left-0 top-10 z-20 min-w-60 rounded-lg border border-border-light bg-white p-3 shadow-lg">
+        {children(() => setOpen(false))}
+        {value && <button type="button" onClick={() => { onClear(); setOpen(false) }} className="mt-3 text-sm text-link-500 hover:text-link-600">Quitar filtro</button>}
+      </div>
+    </>}
+  </div>
+}
+
+function RangeFields({ range, onChange }: { range: Range; onChange: (range: Range) => void }) {
+  return <div className="space-y-2">
+    <label className="block text-xs font-medium text-navy-500">Desde
+      <Input type="date" value={range.from} max={range.to || undefined} onChange={(e) => onChange({ ...range, from: e.target.value })} className="mt-1" />
+    </label>
+    <label className="block text-xs font-medium text-navy-500">Hasta
+      <Input type="date" value={range.to} min={range.from || undefined} onChange={(e) => onChange({ ...range, to: e.target.value })} className="mt-1" />
+    </label>
+    <button type="button" onClick={() => onChange(currentMonth())} className="text-sm text-link-500 hover:text-link-600">Este mes</button>
+  </div>
+}
+
+/** Opciones de selección única dentro de un chip de filtro. */
+function OptionList({ options, value, onPick }: { options: { value: string; label: string }[]; value: string; onPick: (value: string) => void }) {
+  return <ul className="max-h-64 overflow-y-auto -mx-1">{options.map((option) => <li key={option.value}>
+    <button type="button" onClick={() => onPick(option.value)}
+      className={`w-full rounded px-2 py-1.5 text-left text-sm hover:bg-canvas ${option.value === value ? 'font-medium text-link-600' : 'text-navy-700'}`}>{option.label}</button>
+  </li>)}</ul>
+}
+
 /**
- * Facturas registradas, paginadas en la base, con búsqueda por número, filtros
- * (estado, asesor y fechas de emisión) e informe de ventas por asesor.
+ * Facturas como en HubSpot: vistas (todas, atrasadas, próximas y pagadas),
+ * filtros en chips, búsqueda por número o cédula e informe de ventas por asesor.
+ * Todo se resuelve en la base; solo se consulta la página visible.
  */
 export default function Invoices() {
   const { users, userById } = useCrm()
   const navigate = useNavigate()
+  const pointsOfSale = usePointsOfSale()
+  const [view, setView] = useState<View>('all')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   useEffect(() => {
@@ -35,13 +87,20 @@ export default function Invoices() {
   }, [search])
   const [status, setStatus] = useState<'' | InvoiceStatus>('')
   const [ownerId, setOwnerId] = useState('')
-  const [{ from, to }, setRange] = useState(currentMonth)
+  const [pointOfSale, setPointOfSale] = useState('')
+  const [issued, setIssued] = useState<Range>({ from: '', to: '' })
+  const [due, setDue] = useState<Range>({ from: '', to: '' })
+  const [showReport, setShowReport] = useState(false)
   const [sort, setSort] = useState<SortState<SortKey>>({ key: 'issueDate', direction: 'desc' })
   const [page, setPage] = useState(1)
 
   const query: InvoiceQuery = {
-    search: debouncedSearch || undefined, status: status || undefined, ownerId: ownerId || undefined,
-    from: from || undefined, to: to || undefined, sort: sort.key, desc: sort.direction === 'desc',
+    search: debouncedSearch || undefined,
+    status: view === 'paid' ? 'paid' : view === 'all' ? status || undefined : undefined,
+    due: view === 'overdue' || view === 'upcoming' ? view : undefined,
+    ownerId: ownerId || undefined, pointOfSale: pointOfSale || undefined,
+    from: issued.from || undefined, to: issued.to || undefined, dueFrom: due.from || undefined, dueTo: due.to || undefined,
+    sort: sort.key, desc: sort.direction === 'desc',
   }
   const signature = JSON.stringify(query)
   const [lastSignature, setLastSignature] = useState(signature)
@@ -49,44 +108,64 @@ export default function Invoices() {
 
   const list = useInvoiceList(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
   const loading = list.loading && list.signature !== signature
-  const report = useSalesByOwner(from, to)
+  const report = useSalesByOwner(issued.from, issued.to)
   const reportTotals = report.rows.reduce((acc, row) => ({ count: acc.count + row.invoiceCount, total: acc.total + row.total, paid: acc.paid + row.paidTotal }), { count: 0, total: 0, paid: 0 })
-  const filtered = Boolean(debouncedSearch || status || ownerId)
+  const activeFilters = [status && view === 'all', ownerId, pointOfSale, issued.from || issued.to, due.from || due.to].filter(Boolean).length
+  const filtered = Boolean(debouncedSearch) || activeFilters > 0 || view !== 'all'
+
+  function clearFilters() {
+    setSearch('')
+    setStatus('')
+    setOwnerId('')
+    setPointOfSale('')
+    setIssued({ from: '', to: '' })
+    setDue({ from: '', to: '' })
+  }
 
   const header = (key: SortKey, label: string, className = '') => <SortableHeader label={label} column={key} sort={sort} onSort={setSort} className={className} />
+  const plain = (label: string, className = '') => <th scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>{label}</th>
 
   return <div className="p-6 max-w-[1500px] mx-auto">
-    <div className="flex items-center gap-3 mb-5"><div>
-      <h1 className="text-xl font-semibold text-navy-700">Facturas</h1>
-      <p className="text-sm text-navy-500 mt-0.5">Facturas registradas para el seguimiento de ventas y comisiones por asesor.</p>
-    </div>
-      <Button variant="primary" className="ml-auto" onClick={() => navigate('/invoices/new')}>Registrar factura</Button>
-    </div>
-
-    <div className="flex flex-wrap items-end gap-3 mb-4">
-      <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número" aria-label="Buscar facturas" className="w-64" />
-      <label className="text-xs font-medium text-navy-500">Estado
-        <Select value={status} onChange={(value) => setStatus(value as '' | InvoiceStatus)} className="mt-1 block min-w-36"
-          options={[{ value: '', label: 'Todos' }, ...(Object.keys(INVOICE_STATUS_LABELS) as InvoiceStatus[]).map((value) => ({ value, label: INVOICE_STATUS_LABELS[value] }))]} />
-      </label>
-      <label className="text-xs font-medium text-navy-500">Asesor
-        <Select value={ownerId} onChange={setOwnerId} className="mt-1 block min-w-48"
-          options={[{ value: '', label: 'Todos' }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />
-      </label>
-      <label className="text-xs font-medium text-navy-500">Emitida desde
-        <Input type="date" value={from} max={to || undefined} onChange={(e) => setRange((prev) => ({ ...prev, from: e.target.value }))} className="mt-1 block w-40" />
-      </label>
-      <label className="text-xs font-medium text-navy-500">hasta
-        <Input type="date" value={to} min={from || undefined} onChange={(e) => setRange((prev) => ({ ...prev, to: e.target.value }))} className="mt-1 block w-40" />
-      </label>
-      <button type="button" onClick={() => setRange(currentMonth())} className="text-sm text-link-500 hover:text-link-600 pb-2">Este mes</button>
-      <button type="button" onClick={() => setRange({ from: '', to: '' })} className="text-sm text-link-500 hover:text-link-600 pb-2">Todas las fechas</button>
+    <div className="flex items-center gap-3 mb-4">
+      <h1 className="text-2xl font-semibold text-navy-700">Facturas</h1>
+      <div className="ml-auto flex items-center gap-2">
+        <Button onClick={() => setShowReport((v) => !v)} aria-expanded={showReport}>Ventas por asesor</Button>
+        <Button variant="primary" onClick={() => navigate('/invoices/new')}>Crear factura</Button>
+      </div>
     </div>
 
-    <Card className="p-4 mb-4">
+    <div role="tablist" aria-label="Vistas de facturas" className="flex flex-wrap border-b border-border mb-4">
+      {VIEWS.map((item) => <button key={item.value} type="button" role="tab" aria-selected={view === item.value} onClick={() => setView(item.value)}
+        className={`px-4 py-2 text-sm -mb-px border-b-2 ${view === item.value ? 'border-accent-500 text-navy-700 font-medium' : 'border-transparent text-navy-500 hover:text-navy-700'}`}>{item.label}</button>)}
+    </div>
+
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-2 mb-4">
+      <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número o cédula" aria-label="Buscar facturas" className="w-64 mr-2" />
+      {view === 'all' && <FilterChip label="Estado de la factura" value={status ? INVOICE_STATUS_LABELS[status] : undefined} onClear={() => setStatus('')}>
+        {(close) => <OptionList value={status} onPick={(value) => { setStatus(value as InvoiceStatus); close() }}
+          options={(Object.keys(INVOICE_STATUS_LABELS) as InvoiceStatus[]).map((value) => ({ value, label: INVOICE_STATUS_LABELS[value] }))} />}
+      </FilterChip>}
+      <FilterChip label="Fecha de la factura" value={rangeLabel(issued) || undefined} onClear={() => setIssued({ from: '', to: '' })}>
+        {() => <RangeFields range={issued} onChange={setIssued} />}
+      </FilterChip>
+      <FilterChip label="Fecha de vencimiento" value={rangeLabel(due) || undefined} onClear={() => setDue({ from: '', to: '' })}>
+        {() => <RangeFields range={due} onChange={setDue} />}
+      </FilterChip>
+      <FilterChip label="Asesor" value={ownerId ? userById(ownerId)?.name ?? 'Usuario' : undefined} onClear={() => setOwnerId('')}>
+        {(close) => <OptionList value={ownerId} onPick={(value) => { setOwnerId(value); close() }}
+          options={users.map((user) => ({ value: user.id, label: user.name }))} />}
+      </FilterChip>
+      {pointsOfSale.length > 0 && <FilterChip label="Punto de venta" value={pointOfSale || undefined} onClear={() => setPointOfSale('')}>
+        {(close) => <OptionList value={pointOfSale} onPick={(value) => { setPointOfSale(value); close() }}
+          options={pointsOfSale.map((value) => ({ value, label: value }))} />}
+      </FilterChip>}
+      {(activeFilters > 0 || search) && <button type="button" onClick={clearFilters} className="ml-2 text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
+    </div>
+
+    {showReport && <Card className="p-4 mb-4">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-3">
         <h2 className="font-semibold text-navy-700">Ventas por asesor</h2>
-        <span className="text-sm text-navy-500">{from || to ? `${formatDay(from || undefined)} – ${formatDay(to || undefined)}` : 'Todas las fechas'} · emitidas y pagadas (sin borradores ni anuladas)</span>
+        <span className="text-sm text-navy-500">{rangeLabel(issued) || 'Todas las fechas'} · abiertas y pagadas (sin borradores ni anuladas) · usa «Fecha de la factura» para el periodo</span>
         <span className="ml-auto text-sm text-navy-700">{reportTotals.count} facturas · <strong>{cop.format(reportTotals.total)}</strong> · pagado {cop.format(reportTotals.paid)}</span>
       </div>
       {report.error && <p role="alert" className="text-sm text-danger-500">{report.error}</p>}
@@ -109,33 +188,39 @@ export default function Invoices() {
           <td className="py-2 pl-4 text-right text-navy-700">{cop.format(row.paidTotal)}</td>
         </tr>)}</tbody>
       </table></div>}
-    </Card>
+    </Card>}
 
     {list.error && <p role="alert" className="mb-4 rounded-md bg-danger-500/10 px-4 py-3 text-sm text-danger-500">{list.error}</p>}
-    <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[1000px]">
-      <thead><tr className="border-b border-border-light text-left text-navy-500">
+    <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[1300px]">
+      <thead><tr className="border-b border-border text-left text-navy-500">
         {header('number', 'Número')}
-        <th scope="col" className="py-3 px-4 font-medium">Cliente</th>
-        <th scope="col" className="py-3 px-4 font-medium">Negocio</th>
-        <th scope="col" className="py-3 px-4 font-medium">Asesor</th>
-        {header('issueDate', 'Emisión')}
-        <th scope="col" className="py-3 px-4 font-medium">Vencimiento</th>
-        <th scope="col" className="py-3 px-4 font-medium">Estado</th>
-        {header('total', 'Total', 'text-right')}
+        {plain('Estado de la factura')}
+        {header('total', 'Cantidad facturada', 'text-right')}
+        {plain('Saldo a pagar', 'text-right')}
+        {plain('Empresa')}
+        {plain('Contacto')}
+        {header('issueDate', 'Fecha de la factura')}
+        {header('dueDate', 'Fecha de vencimiento')}
+        {plain('Vendedor')}
+        {plain('Punto de venta')}
+        {plain('Asesor')}
       </tr></thead>
       <tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>{list.invoices.map((invoice) => <tr key={invoice.id} className="border-b border-border-light last:border-0 hover:bg-canvas">
-        <td className="py-3 px-4"><Link to={`/invoices/${invoice.id}`} className="font-medium text-link-500 hover:text-link-600 hover:underline">{invoice.number}</Link></td>
-        <td className="py-3 px-4"><InvoiceClient invoice={invoice} /></td>
-        <td className="py-3 px-4"><RecordLink type="deal" id={invoice.dealId} /></td>
-        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{userById(invoice.ownerId)?.name ?? '—'}</td>
-        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{formatDay(invoice.issueDate)}</td>
-        <td className="py-3 px-4 whitespace-nowrap text-navy-500">{formatDay(invoice.dueDate)}</td>
+        <td className="py-3 px-4 whitespace-nowrap"><Link to={`/invoices/${invoice.id}`} className="font-semibold text-link-500 hover:text-link-600 hover:underline">{invoice.number}</Link></td>
         <td className="py-3 px-4"><InvoiceStatusBadge invoice={invoice} /></td>
-        <td className={`py-3 px-4 text-right whitespace-nowrap font-medium ${invoice.status === 'cancelled' ? 'text-navy-300 line-through' : 'text-navy-700'}`}>{cop.format(invoice.total)}</td>
+        <td className={`py-3 px-4 text-right whitespace-nowrap ${invoice.status === 'cancelled' ? 'text-navy-300 line-through' : 'text-navy-700'}`}>{cop.format(invoice.total)}</td>
+        <td className="py-3 px-4 text-right whitespace-nowrap text-navy-700">{cop.format(balanceDue(invoice))}</td>
+        <td className="py-3 px-4 whitespace-nowrap"><RecordLink type="company" id={invoice.companyId} /></td>
+        <td className="py-3 px-4 whitespace-nowrap"><RecordLink type="contact" id={invoice.contactId} /></td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{formatDay(invoice.issueDate)}</td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{formatDay(invoice.dueDate)}</td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{invoice.sellerName || '—'}</td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{invoice.pointOfSale || '—'}</td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{userById(invoice.ownerId)?.name ?? '—'}</td>
       </tr>)}</tbody>
     </table>
       {!loading && list.total === 0 && !list.error && <p className="p-8 text-center text-sm text-navy-500">
-        {filtered || from || to ? 'No hay facturas que coincidan con los filtros.' : 'Aún no hay facturas registradas.'}
+        {filtered ? 'No hay facturas que coincidan con los filtros.' : 'Aún no hay facturas registradas.'}
       </p>}
       {loading && list.invoices.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando facturas…</p>}
     </Card>

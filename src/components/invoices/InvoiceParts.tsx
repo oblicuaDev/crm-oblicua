@@ -3,16 +3,18 @@ import { Link } from 'react-router-dom'
 import { recordHit, useRecord, useRecordSearch } from '../../hooks/useRecordData'
 import { isOverdue } from '../../lib/invoiceDisplay'
 import { INVOICE_STATUS_LABELS, type Invoice, type InvoiceStatus } from '../../types'
-import { Badge, Input } from '../ui'
+import { Input } from '../ui'
 
-const STATUS_TONES: Record<InvoiceStatus, 'neutral' | 'info' | 'success' | 'danger'> = {
-  draft: 'neutral', issued: 'info', paid: 'success', cancelled: 'danger',
+const STATUS_DOTS: Record<InvoiceStatus, string> = {
+  draft: 'bg-navy-300', issued: 'bg-tan-300', paid: 'bg-success-500', cancelled: 'bg-danger-500',
 }
 
+/** Estado con un punto de color, como en HubSpot; una abierta vencida lo indica aparte. */
 export function InvoiceStatusBadge({ invoice }: { invoice: Pick<Invoice, 'status' | 'dueDate'> }) {
-  return <span className="inline-flex items-center gap-1">
-    <Badge tone={STATUS_TONES[invoice.status]}>{INVOICE_STATUS_LABELS[invoice.status]}</Badge>
-    {isOverdue(invoice) && <Badge tone="danger">Vencida</Badge>}
+  return <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm text-navy-700">
+    <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[invoice.status]}`} />
+    {INVOICE_STATUS_LABELS[invoice.status]}
+    {isOverdue(invoice) && <span className="text-xs font-medium text-danger-600">· Atrasado</span>}
   </span>
 }
 

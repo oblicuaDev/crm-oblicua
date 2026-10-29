@@ -189,10 +189,37 @@ begin
 end;
 $$;
 
+-- Datos como en HubSpot: número sugerido, cédula, vendedor y punto de venta (editables tras emitir).
+do $$
+declare
+  contact uuid := (select id from public.contacts where email = 'ana.factura@example.invalid');
+  own uuid;
+begin
+  if public.next_invoice_number() is distinct from 'FV-301' then
+    raise exception 'Número sugerido inesperado: %', public.next_invoice_number();
+  end if;
+  own := public.save_invoice(null, jsonb_build_object('number', public.next_invoice_number(), 'contact_id', contact,
+      'client_document', ' 1010 ', 'client_contact_info', 'ana@example.invalid 3001234567', 'seller_name', 'ANA', 'point_of_sale', 'Principal'),
+    jsonb_build_array(jsonb_build_object('name', 'Asesoría', 'quantity', 1, 'unit_price', 1)));
+  if (select row(number, client_document, client_contact_info, seller_name, point_of_sale) from public.invoices where id = own)
+      is distinct from row('FV-301', '1010', 'ana@example.invalid 3001234567', 'ANA', 'Principal')::record then
+    raise exception 'No se guardaron los datos de la venta';
+  end if;
+  if public.next_invoice_number() is distinct from 'FV-302' then raise exception 'El número sugerido no avanzó'; end if;
+  if (select array_agg(p) from public.invoice_points_of_sale() p) is distinct from array['Principal'] then
+    raise exception 'Puntos de venta inesperados';
+  end if;
+  update public.invoices set status = 'issued' where id = own;
+  update public.invoices set seller_name = 'OTRO', point_of_sale = null where id = own;
+  if (select seller_name from public.invoices where id = own) <> 'OTRO' then raise exception 'No se corrigió el vendedor tras emitir'; end if;
+end;
+$$;
+
 -- Otra cuenta no ve ni toca las facturas de A.
 select set_config('request.jwt.claims', json_build_object('sub', current_setting('qa.i_b'), 'role', 'authenticated')::text, true);
 do $$
 begin
+  if public.next_invoice_number() is not null then raise exception 'B recibió un número de A'; end if;
   if exists (select 1 from public.invoices) or exists (select 1 from public.invoice_items) then raise exception 'B ve facturas de A'; end if;
   if exists (select 1 from public.invoice_sales_by_owner()) then raise exception 'B ve el informe de A'; end if;
   update public.invoices set notes = 'B';
@@ -211,5 +238,5 @@ begin
   if exists (select 1 from public.invoices where notes = 'B') then raise exception 'B editó una factura de A'; end if;
 end;
 $$;
-select 'PASS: facturas, líneas, totales calculados, estados, permisos por asesor, informe por asesor y aislamiento por organization_id' as result;
+select 'PASS: facturas, líneas, totales calculados, estados, permisos por asesor, informe por asesor, datos de HubSpot y número sugerido, y aislamiento por organization_id' as result;
 rollback;

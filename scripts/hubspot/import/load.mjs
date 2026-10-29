@@ -29,7 +29,7 @@ const STAGE = {
   tasks: 'id uuid, hubspot_id text, title text, description text, type_key text, status text, due_at timestamptz, completed_at timestamptz, owner_email text, created_at timestamptz, updated_at timestamptz',
   task_links: 'task_id uuid, record_type text, record_id uuid, created_at timestamptz',
   products: 'id uuid, hubspot_id text, name text, code text, description text, unit_price numeric, tax_rate numeric, created_at timestamptz, updated_at timestamptz',
-  invoices: 'id uuid, hubspot_id text, number text, status text, issue_date date, due_date date, paid_on date, owner_email text, contact_id uuid, company_id uuid, notes text, created_at timestamptz, updated_at timestamptz',
+  invoices: 'id uuid, hubspot_id text, number text, status text, issue_date date, due_date date, paid_on date, owner_email text, contact_id uuid, company_id uuid, notes text, client_document text, client_contact_info text, seller_name text, point_of_sale text, created_at timestamptz, updated_at timestamptz',
   invoice_items: 'id uuid, hubspot_id text, invoice_id uuid, product_id uuid, position integer, name text, description text, quantity numeric, unit_price numeric, discount_pct numeric, tax_rate numeric, created_at timestamptz',
   attachments: 'id uuid, file_id text, contact_id uuid, company_id uuid, deal_id uuid, activity_id uuid, bucket text, object_path text, file_name text, mime_type text, size_bytes bigint, upload_mode text, source_file text, owner_email text, created_at timestamptz',
   archive: 'object_type text, hubspot_id text, properties jsonb, associations jsonb, crm_table text, crm_id uuid, status text, reason text',

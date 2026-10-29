@@ -266,9 +266,9 @@ select id, :'org', name, code, description, unit_price, tax_rate, created_at, up
 on conflict (id) do nothing;
 
 insert into public.invoices(id, organization_id, number, status, issue_date, due_date, paid_on, owner_id, contact_id, company_id,
-  notes, created_at, updated_at, created_by)
+  notes, client_document, client_contact_info, seller_name, point_of_sale, created_at, updated_at, created_by)
 select s.id, :'org', s.number, s.status, s.issue_date, s.due_date, s.paid_on, o.id, s.contact_id, s.company_id,
-  s.notes, s.created_at, s.updated_at, :'owner'
+  s.notes, s.client_document, s.client_contact_info, s.seller_name, s.point_of_sale, s.created_at, s.updated_at, :'owner'
 from hubspot_stage.invoices s join owners o on o.email is not distinct from s.owner_email
 on conflict (id) do nothing;
 insert into public.invoice_items(id, organization_id, invoice_id, product_id, position, name, description, quantity,

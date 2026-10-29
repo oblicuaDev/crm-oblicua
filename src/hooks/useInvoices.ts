@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useCrm } from '../context/CrmContext'
-import { listInvoiceIds, loadInvoicesByIds, salesByOwner, type InvoiceQuery, type OwnerSales } from '../lib/invoiceRepository'
+import { invoicePointsOfSale, listInvoiceIds, loadInvoicesByIds, salesByOwner, type InvoiceQuery, type OwnerSales } from '../lib/invoiceRepository'
 import type { Invoice } from '../types'
 
 /**
@@ -61,6 +61,18 @@ export function useSalesByOwner(from: string, to: string) {
     return () => { cancelled = true }
   }, [from, to, invoiceVersion])
   return state
+}
+
+/** Puntos de venta ya usados en la cuenta (filtros y sugerencias al facturar). */
+export function usePointsOfSale() {
+  const { invoiceVersion } = useCrm()
+  const [points, setPoints] = useState<string[]>([])
+  useEffect(() => {
+    let cancelled = false
+    invoicePointsOfSale().then((rows) => { if (!cancelled) setPoints(rows) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [invoiceVersion])
+  return points
 }
 
 /**

@@ -148,11 +148,12 @@ export type Product = {
 /** Estados fijos para todas las cuentas. */
 export type InvoiceStatus = 'draft' | 'issued' | 'paid' | 'cancelled'
 
+/** Con los nombres de HubSpot: una emitida pendiente de pago está «Abierto». */
 export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   draft: 'Borrador',
-  issued: 'Emitida',
-  paid: 'Pagada',
-  cancelled: 'Anulada',
+  issued: 'Abierto',
+  paid: 'Pagado',
+  cancelled: 'Anulado',
 }
 
 export type InvoiceItem = {
@@ -180,7 +181,13 @@ export type Invoice = {
   contactId?: string
   companyId?: string
   dealId?: string
+  /** Comentarios de la factura. */
   notes?: string
+  /** Datos tal como se capturaron al facturar (como en HubSpot). */
+  clientDocument?: string
+  clientContactInfo?: string
+  sellerName?: string
+  pointOfSale?: string
   /** Los calcula la base a partir de las líneas. */
   subtotal: number
   discountTotal: number

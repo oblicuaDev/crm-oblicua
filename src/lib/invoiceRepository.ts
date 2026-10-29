@@ -8,13 +8,14 @@ type ItemRow = {
 type InvoiceRow = {
   id: string; number: string; status: InvoiceStatus; issue_date: string; due_date: string | null; paid_on: string | null
   owner_id: string; contact_id: string | null; company_id: string | null; deal_id: string | null; notes: string | null
+  client_document: string | null; client_contact_info: string | null; seller_name: string | null; point_of_sale: string | null
   subtotal: number | string; discount_total: number | string; tax_total: number | string; total: number | string
   created_by: string; created_at: string; invoice_items: ItemRow[]
 }
 
 // Las líneas vienen con la factura; las archivadas (versiones anteriores) se descartan al leer.
 const INVOICE_COLUMNS = 'id,number,status,issue_date,due_date,paid_on,owner_id,contact_id,company_id,deal_id,notes,'
-  + 'subtotal,discount_total,tax_total,total,created_by,created_at,'
+  + 'client_document,client_contact_info,seller_name,point_of_sale,subtotal,discount_total,tax_total,total,created_by,created_at,'
   + 'invoice_items(product_id,position,name,description,unit,quantity,unit_price,discount_pct,tax_rate,deleted_at)'
 
 function invoiceFromRow(row: InvoiceRow): Invoice {
@@ -22,6 +23,8 @@ function invoiceFromRow(row: InvoiceRow): Invoice {
     id: row.id, number: row.number, status: row.status, issueDate: row.issue_date, dueDate: row.due_date ?? undefined,
     paidOn: row.paid_on ?? undefined, ownerId: row.owner_id, contactId: row.contact_id ?? undefined,
     companyId: row.company_id ?? undefined, dealId: row.deal_id ?? undefined, notes: row.notes ?? undefined,
+    clientDocument: row.client_document ?? undefined, clientContactInfo: row.client_contact_info ?? undefined,
+    sellerName: row.seller_name ?? undefined, pointOfSale: row.point_of_sale ?? undefined,
     subtotal: Number(row.subtotal), discountTotal: Number(row.discount_total), taxTotal: Number(row.tax_total), total: Number(row.total),
     createdBy: row.created_by, createdAt: row.created_at,
     items: (row.invoice_items ?? []).filter((item) => !item.deleted_at).sort((a, b) => a.position - b.position).map((item) => ({
@@ -72,31 +75,52 @@ export function invoiceErrorMessage(cause: unknown): string {
 export type InvoiceQuery = {
   search?: string
   status?: InvoiceStatus
+  /** Abiertas con vencimiento pasado («Atrasado») o desde hoy («Próximamente»). */
+  due?: 'overdue' | 'upcoming'
   ownerId?: string
+  pointOfSale?: string
   /** Fecha de emisión, AAAA-MM-DD (incluidas). */
   from?: string
   to?: string
+  /** Fecha de vencimiento, AAAA-MM-DD (incluidas). */
+  dueFrom?: string
+  dueTo?: string
   /** Facturas de un registro. */
   record?: { type: 'contact' | 'company' | 'deal'; id: string }
-  sort?: 'issueDate' | 'number' | 'total' | 'createdAt'
+  sort?: 'issueDate' | 'dueDate' | 'number' | 'total' | 'createdAt'
   desc?: boolean
 }
 
-const SORT_COLUMNS = { issueDate: 'issue_date', number: 'number', total: 'total', createdAt: 'created_at' } as const
+const SORT_COLUMNS = { issueDate: 'issue_date', dueDate: 'due_date', number: 'number', total: 'total', createdAt: 'created_at' } as const
 const RECORD_COLUMNS = { contact: 'contact_id', company: 'company_id', deal: 'deal_id' } as const
 
 /** Ids de una página y el total de facturas que cumplen la consulta. */
 export async function listInvoiceIds(query: InvoiceQuery, offset: number, limit: number) {
   let request = supabase.from('invoices').select('id', { count: 'exact' }).is('deleted_at', null)
   const search = query.search?.trim()
-  if (search) request = request.ilike('number', `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+  // Por número o cédula del cliente. Dentro del filtro «or» el valor va entre comillas
+  // (admite comas y paréntesis), escapando comillas y barras.
+  if (search) {
+    const like = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+    const quoted = `"${like.replace(/["\\]/g, (c) => `\\${c}`)}"`
+    request = request.or(`number.ilike.${quoted},client_document.ilike.${quoted}`)
+  }
   if (query.status) request = request.eq('status', query.status)
+  if (query.due) {
+    const today = new Date().toLocaleDateString('en-CA')
+    request = request.eq('status', 'issued')
+    request = query.due === 'overdue' ? request.lt('due_date', today) : request.gte('due_date', today)
+  }
   if (query.ownerId) request = request.eq('owner_id', query.ownerId)
+  if (query.pointOfSale) request = request.eq('point_of_sale', query.pointOfSale)
   if (query.from) request = request.gte('issue_date', query.from)
   if (query.to) request = request.lte('issue_date', query.to)
+  if (query.dueFrom) request = request.gte('due_date', query.dueFrom)
+  if (query.dueTo) request = request.lte('due_date', query.dueTo)
   if (query.record) request = request.eq(RECORD_COLUMNS[query.record.type], query.record.id)
   const { data, error, count } = await request
-    .order(SORT_COLUMNS[query.sort ?? 'issueDate'], { ascending: !(query.desc ?? true) }).order('created_at', { ascending: false })
+    // Sin vencimiento siempre al final, en cualquier sentido.
+    .order(SORT_COLUMNS[query.sort ?? 'issueDate'], { ascending: !(query.desc ?? true), nullsFirst: false }).order('created_at', { ascending: false })
     .range(offset, offset + limit - 1)
   if (error) throw error
   return { ids: (data as { id: string }[]).map((row) => row.id), total: count ?? 0 }
@@ -113,7 +137,8 @@ export async function loadInvoicesByIds(ids: string[]) {
   return invoices
 }
 
-export type InvoiceInput = Pick<Invoice, 'number' | 'issueDate' | 'dueDate' | 'ownerId' | 'contactId' | 'companyId' | 'dealId' | 'notes' | 'items'>
+export type InvoiceInput = Pick<Invoice, 'number' | 'issueDate' | 'dueDate' | 'ownerId' | 'contactId' | 'companyId' | 'dealId' | 'notes'
+  | 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale' | 'items'>
 
 /** Guarda el borrador y reemplaza sus líneas en una sola transacción (función save_invoice). */
 export async function saveInvoice(id: string | null, input: InvoiceInput) {
@@ -122,6 +147,8 @@ export async function saveInvoice(id: string | null, input: InvoiceInput) {
     p_invoice: {
       number: input.number.trim(), issue_date: input.issueDate, due_date: input.dueDate || null, owner_id: input.ownerId,
       contact_id: input.contactId || null, company_id: input.companyId || null, deal_id: input.dealId || null, notes: input.notes?.trim() || null,
+      client_document: input.clientDocument?.trim() || null, client_contact_info: input.clientContactInfo?.trim() || null,
+      seller_name: input.sellerName?.trim() || null, point_of_sale: input.pointOfSale?.trim() || null,
     },
     p_items: input.items.map((item) => ({
       product_id: item.productId || null, name: item.name.trim(), description: item.description?.trim() || null, unit: item.unit?.trim() || null,
@@ -140,13 +167,20 @@ export async function setInvoiceStatus(id: string, status: InvoiceStatus, paidOn
   if (error || !data) throw error ?? new Error('No se pudo cambiar el estado')
 }
 
-/** Cambios que siguen permitidos tras emitir: asesor, negocio, vencimiento y notas. */
-export async function updateInvoiceDetails(id: string, patch: Partial<Pick<Invoice, 'ownerId' | 'dealId' | 'dueDate' | 'notes'>>) {
+export type InvoiceDetailsPatch = Partial<Pick<Invoice, 'ownerId' | 'dealId' | 'dueDate' | 'notes'
+  | 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale'>>
+
+/** Cambios que siguen permitidos tras emitir: asesor, negocio, vencimiento, comentarios y datos de la venta. */
+export async function updateInvoiceDetails(id: string, patch: InvoiceDetailsPatch) {
   const row: Record<string, unknown> = {}
   if (patch.ownerId !== undefined) row.owner_id = patch.ownerId
   if (patch.dealId !== undefined) row.deal_id = patch.dealId || null
   if (patch.dueDate !== undefined) row.due_date = patch.dueDate || null
   if (patch.notes !== undefined) row.notes = patch.notes.trim() || null
+  if (patch.clientDocument !== undefined) row.client_document = patch.clientDocument.trim() || null
+  if (patch.clientContactInfo !== undefined) row.client_contact_info = patch.clientContactInfo.trim() || null
+  if (patch.sellerName !== undefined) row.seller_name = patch.sellerName.trim() || null
+  if (patch.pointOfSale !== undefined) row.point_of_sale = patch.pointOfSale.trim() || null
   const { data, error } = await supabase.from('invoices').update(row).eq('id', id).select('id').single()
   if (error || !data) throw error ?? new Error('No se pudo actualizar la factura')
 }
@@ -159,7 +193,21 @@ export async function archiveInvoice(id: string, userId: string) {
   if (!count) throw Object.assign(new Error('No se pudo eliminar la factura'), { code: '42501' })
 }
 
-export type OwnerSales = { ownerId: string; invoiceCount: number; subtotal: number; taxTotal: number; total: number; paidTotal: number }
+/** Siguiente número tras la última factura (mismo prefijo, p. ej. CDCVFP-6553); vacío si no hay base. */
+export async function nextInvoiceNumber() {
+  const { data, error } = await supabase.rpc('next_invoice_number')
+  if (error) throw error
+  return (data as string | null) ?? ''
+}
+
+/** Puntos de venta ya usados en la cuenta. */
+export async function invoicePointsOfSale() {
+  const { data, error } = await supabase.rpc('invoice_points_of_sale')
+  if (error) throw error
+  return (data as string[] | null) ?? []
+}
+
+export type OwnerSales ={ ownerId: string; invoiceCount: number; subtotal: number; taxTotal: number; total: number; paidTotal: number }
 
 /** Ventas por asesor (emitidas y pagadas) entre dos fechas de emisión. */
 export async function salesByOwner(from?: string, to?: string) {

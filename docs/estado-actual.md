@@ -524,23 +524,36 @@ El CRM **registra** las facturas emitidas en el sistema de facturación para el
 seguimiento de ventas y las comisiones. **No** genera, emite ni valida la
 factura electrónica ante la DIAN (pendiente de confirmar en requerimientos).
 
-- **Campos:** número (único activo por cuenta), fecha de emisión, vencimiento,
-  **asesor** (`owner_id`, base del informe y las comisiones; por defecto quien
-  registra), cliente (**empresa y/o contacto, al menos uno**), negocio
-  opcional, notas internas y líneas.
+La lista, el editor y los nombres siguen a HubSpot, de donde vienen los datos
+del cliente: vistas «Todos los registros», «Atrasado», «Próximamente» y
+«Pagado»; filtros en chips; columnas «Cantidad facturada» y «Saldo a pagar»
+(el total mientras está abierta, cero si se pagó o anuló: no hay pagos
+parciales); editor con «Facturar a», términos de pago (calculan el
+vencimiento), elementos de pedido, «Resumen» y «Comentarios».
+
+- **Campos:** número (único activo por cuenta; al crear se sugiere el siguiente
+  con `next_invoice_number`, mismo prefijo que la última, p. ej. CDCVFP-6542),
+  fecha de la factura, vencimiento, **asesor** (`owner_id`, base del informe y
+  las comisiones; por defecto quien registra), cliente (**empresa y/o
+  contacto, al menos uno**), negocio opcional, comentarios (`notes`), líneas y
+  los datos de HubSpot tal como se capturaron al facturar: cédula del cliente,
+  correo y teléfono del cliente, vendedor (texto, distinto del asesor) y punto
+  de venta (sugiere los ya usados, `invoice_points_of_sale`).
 - **Líneas** (`invoice_items`): producto del catálogo (opcional), concepto,
   descripción, unidad, cantidad, precio unitario, descuento % e IVA %. Los
   valores de la línea son columnas calculadas y los **totales de la factura**
   (subtotal, descuentos, IVA, total) los calcula la base
   (`sync_invoice_totals`); el cliente no los escribe. `lib/invoiceRepository.ts`
   replica el cálculo para mostrarlo mientras se edita.
-- **Estados fijos:** `draft` (Borrador) → `issued` (Emitida) → `paid` (Pagada,
-  con fecha de pago); Borrador o Emitida → `cancelled` (Anulada, definitivo).
-  «Revertir pago» vuelve de Pagada a Emitida. Una emitida con vencimiento
-  pasado se muestra **Vencida** (se deriva, no es un estado).
+- **Estados fijos** (con las etiquetas de HubSpot): `draft` (Borrador) →
+  `issued` (Abierto) → `paid` (Pagado, con fecha de pago); Borrador o Abierto →
+  `cancelled` (Anulado, definitivo). «Revertir pago» vuelve de Pagado a
+  Abierto. Una abierta con vencimiento pasado se muestra **Atrasado** (se
+  deriva, no es un estado).
 - **Bloqueos:** solo los borradores cambian líneas y se eliminan (borrado
   lógico); tras emitir no cambian número, fecha ni cliente. Asesor, negocio,
-  vencimiento y notas se pueden corregir mientras no esté anulada.
+  vencimiento, comentarios y los datos de HubSpot se pueden corregir mientras
+  no esté anulada.
 - **Permisos:** todos los miembros ven las facturas de la cuenta y registran
   nuevas; editan el **asesor**, **quien la registró** y `superadmin`, `admin` o
   `manager` (`oblicua_private.can_edit_invoice`).
@@ -549,9 +562,8 @@ factura electrónica ante la DIAN (pendiente de confirmar en requerimientos).
   invocador, aplica la RLS). Las líneas anteriores quedan archivadas.
 - **Informe:** `public.invoice_sales_by_owner(p_from, p_to)` suma por asesor las
   facturas emitidas y pagadas (cantidad, subtotal, IVA, total y pagado) por
-  fecha de emisión. La lista de facturas lo muestra arriba («Ventas por
-  asesor», por defecto el mes en curso) y filtra por número, estado, asesor y
-  fechas.
+  fecha de emisión. La lista lo muestra con el botón «Ventas por asesor», para
+  el periodo del filtro «Fecha de la factura», y busca por número o cédula.
 - Fichas de contacto, empresa y negocio: caja **«Facturas»** con las 20 más
   recientes y «+ Agregar», que abre el registro ya relacionado
   (`/invoices/new?deal=…`; con un negocio completa contacto y empresa
@@ -686,7 +698,7 @@ erDiagram
 | `task_assignees` | `task_id`, `user_id`, `is_completed`, `completed_at` | Usuario activo de la cuenta, par activo único; solo el responsable cambia `is_completed`; recalcula el progreso de la tarea |
 | `task_contacts`, `task_companies`, `task_deals` | `task_id` + `contact_id` / `company_id` / `deal_id` | Par activo único; tarea y registro activos de la misma cuenta |
 | `products` | `name`, `code`, `description`, `unit`, `unit_price`, `tax_rate`, `is_active` | Nombre y código activos únicos por cuenta; solo `superadmin`/`admin` escriben |
-| `invoices` | `number`, `status` (`draft`/`issued`/`paid`/`cancelled`), `issue_date`, `due_date`, `paid_on`, `owner_id`, `contact_id`, `company_id`, `deal_id`, `notes`, `subtotal`, `discount_total`, `tax_total`, `total` | Número activo único; contacto o empresa obligatorio; se registra como borrador; transiciones y bloqueos por trigger; totales calculados; solo borradores se archivan; editan asesor, creador y `superadmin`/`admin`/`manager` |
+| `invoices` | `number`, `status` (`draft`/`issued`/`paid`/`cancelled`), `issue_date`, `due_date`, `paid_on`, `owner_id`, `contact_id`, `company_id`, `deal_id`, `notes`, `client_document`, `client_contact_info`, `seller_name`, `point_of_sale`, `subtotal`, `discount_total`, `tax_total`, `total` | Número activo único; contacto o empresa obligatorio; se registra como borrador; transiciones y bloqueos por trigger; totales calculados; solo borradores se archivan; editan asesor, creador y `superadmin`/`admin`/`manager` |
 | `invoice_items` | `invoice_id`, `product_id`, `position`, `name`, `description`, `unit`, `quantity`, `unit_price`, `discount_pct`, `tax_rate`, `gross_amount`, `net_amount`, `tax_amount` (calculadas) | Solo en borradores; producto activo al insertar; recalcula los totales de la factura |
 | `webhook_endpoints` | `name`, `url`, `events` (text[]), `is_active`, `secret` | URL https; eventos del catálogo; el secreto no se lee con SELECT (`webhook_endpoint_secret`, `rotate_webhook_secret`); solo administradores |
 | `webhook_deliveries` | `endpoint_id`, `event_id`, `event`, `object_type`, `object_id`, `previous`, `payload`, `status` (`pending`/`success`/`failed`), `attempts`, `next_attempt_at`, `response_status`, `response_body`, `error`, `duration_ms` | La escriben los triggers y `webhook-dispatch` (`claim_webhook_deliveries`, `complete_webhook_delivery`); el cliente solo lee (administradores) |
@@ -758,6 +770,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 34. `20261108090000_task_notifications.sql` — `pg_cron`, bandeja `task_notifications`, avisos de asignación (trigger) y de vencimiento (cada 5 minutos), y funciones de reserva y cierre para `task-notifications`.
 35. `20261108095000_member_invitations.sql` — invitaciones de miembros (`invite_member`), cambio de rol, desactivación y reactivación de miembros.
 36. `20261108100000_role_permissions.sql` — permisos por rol configurables por cuenta (`role_permissions`, `save_role_permissions`).
+37. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
