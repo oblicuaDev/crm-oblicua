@@ -43,6 +43,24 @@ buscadores**, que cada pestaña tenga un título claro y que un enlace compartid
 - Si Google ya hubiera listado la dirección, en Search Console → Eliminaciones se
   pide quitarla; el `noindex` evita que vuelva.
 
+## Aplicación instalable (PWA)
+
+El CRM se puede instalar en el celular o el computador como una aplicación propia
+(ícono en la pantalla de inicio, sin barra del navegador).
+
+- **Piezas:** `public/manifest.webmanifest` (nombre, colores, íconos `pwa-*.png`) y
+  `public/sw.js` (service worker), registrado en `src/lib/pwa.ts` solo en producción.
+- **Qué guarda el service worker:** únicamente la aplicación (el `index.html` y los
+  archivos de `/assets/`). Nunca datos de clientes: las consultas a Supabase van
+  directo a la red. Sin conexión abre la última versión guardada, pero los datos no
+  cargan hasta recuperar la conexión.
+- **Actualizaciones:** cada despliegue se ve al recargar, porque las páginas se piden
+  primero a la red. Si se cambia la estrategia de caché de `sw.js`, subir `VERSION`
+  para descartar las cachés anteriores.
+- **Instalar:** en Chrome, Edge y Android aparece «Instalar aplicación» en el menú del
+  usuario (arriba a la derecha). En iPhone: Safari → Compartir → «Agregar a inicio».
+- Requiere HTTPS (el `.htaccess` ya lo fuerza).
+
 ## Configuración inicial (una sola vez)
 
 ### 1. cPanel

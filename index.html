@@ -2,7 +2,8 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: instalada en iPhone ocupa toda la pantalla; los márgenes seguros van en AppLayout. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Oblicua CRM</title>
     <meta name="description" content="CRM de Oblicua: contactos, negocios, facturas y tareas del equipo comercial. Acceso solo para usuarios registrados." />
     <!-- Aplicación privada con datos de clientes: no se indexa (también lo dicen public/robots.txt y el .htaccess). -->
@@ -11,6 +12,11 @@
     <meta name="theme-color" content="#111114" />
     <meta name="application-name" content="Oblicua CRM" />
     <meta name="apple-mobile-web-app-title" content="Oblicua CRM" />
+    <!-- Aplicación instalable (PWA): public/manifest.webmanifest y public/sw.js. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="format-detection" content="telephone=no" />
     <!-- Isotipo de Oblicua (vectores del PDF oficial de logos); .ico para navegadores sin SVG. -->
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />

@@ -29,6 +29,9 @@ DirectoryIndex index.html
   RewriteRule ^ index.html [L]
 </IfModule>
 
+# Manifiesto de la PWA con su tipo correcto.
+AddType application/manifest+json .webmanifest
+
 <IfModule mod_headers.c>
   # Los archivos de /assets/ llevan un hash en el nombre: se guardan un año.
   # Todo lo demás (index.html) se revalida para ver cada despliegue al instante.
@@ -46,5 +49,5 @@ DirectoryIndex index.html
 </IfModule>
 
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
 </IfModule>
