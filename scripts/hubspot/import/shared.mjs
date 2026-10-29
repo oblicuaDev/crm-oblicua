@@ -30,7 +30,7 @@ export async function withRetry(operation, attempts = 8) {
     try {
       return await operation()
     } catch (error) {
-      const transient = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|socket hang up|too many connections|timed? ?out|bad gateway|service unavailable/i
+      const transient = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|socket hang up|too many connections|connection to server was lost|SSL error|could not translate host name|timed? ?out|bad gateway|service unavailable/i
         .test(`${error.message} ${error.cause?.code ?? ''} ${error.originalError?.cause?.code ?? ''}`)
       if (!transient || attempt >= attempts) throw error
       await sleep(1500 * attempt)

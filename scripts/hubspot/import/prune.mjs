@@ -26,7 +26,9 @@ if (!/^[0-9a-f-]{36}$/i.test(org ?? '') || !db || !env.HUBSPOT_IMPORT_SUPABASE_U
 }
 
 const dbEnv = await psqlEnv(db)
-function json(sql) {
+// Solo lecturas: se reintentan si la conexión se cae.
+const json = (sql) => withRetry(() => query(sql))
+function query(sql) {
   return new Promise((done, fail) => {
     const child = spawn('psql', [db, '-X', '-q', '-tA', '-v', 'ON_ERROR_STOP=1', '-v', `org=${org}`], { env: dbEnv })
     let out = ''
