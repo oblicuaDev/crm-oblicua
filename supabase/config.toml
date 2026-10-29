@@ -444,3 +444,7 @@ verify_jwt = false
 # (vía pg_net); se autentica con x-automation-secret (VISAFACIL_AUTOMATION_SECRET).
 [functions.visafacil-deal-automation]
 verify_jwt = false
+
+# Exportación de informes en segundo plano: la llama el navegador con la sesión del usuario.
+[functions.export-reports]
+verify_jwt = true

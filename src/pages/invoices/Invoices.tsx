@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { Pagination } from '../../components/list/RecordListPage'
 import { InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
+import { currentMonth } from '../../lib/dateRange'
 import { balanceDue, formatDay } from '../../lib/invoiceDisplay'
 import { Button, Card, Input, SortableHeader, cop, type SortState } from '../../components/ui'
 import { useInvoiceList, usePointsOfSale, useSalesByOwner } from '../../hooks/useInvoices'
@@ -20,14 +21,6 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'upcoming', label: 'Próximamente' },
   { value: 'paid', label: 'Pagado' },
 ]
-
-/** Primer y último día del mes en curso (AAAA-MM-DD). */
-function currentMonth(): Range {
-  const now = new Date()
-  const first = new Date(now.getFullYear(), now.getMonth(), 1)
-  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-  return { from: first.toLocaleDateString('en-CA'), to: last.toLocaleDateString('en-CA') }
-}
 
 const rangeLabel = ({ from, to }: Range) => (from || to ? `${formatDay(from || undefined)} – ${formatDay(to || undefined)}` : '')
 

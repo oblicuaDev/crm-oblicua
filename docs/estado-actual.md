@@ -388,6 +388,86 @@ en Supabase.
 - **Aún no:** pantalla en Configuración para activarla y editar la
   configuración.
 
+### Informes (`/reports`) y motor de ventas y comisiones (`get_sales_reports`, `get_invoice_reports`)
+
+- **Panel de informes** (`src/pages/reports/Reports.tsx`, menú «Informes»,
+  cargado bajo demanda porque trae `recharts`):
+  - Una barra de filtros controla todo el panel: desde / hasta (por defecto
+    el mes en curso) y asesor (todos o uno; incluye a los desactivados con
+    datos en el periodo).
+  - **Métricas clave:** Ventas totales (valor de los negocios creados en el
+    periodo que están en una etapa ganada), Total facturado y Total pagado
+    (facturas emitidas y pagadas por fecha de emisión).
+  - **Rendimiento de negocios:** tasa de conversión (ganados sobre ganados +
+    perdidos), barra de ganados / en proceso / perdidos y negocios por etapa en
+    el orden del pipeline.
+  - **Ventas por producto o servicio:** subtotal de las líneas de factura
+    (`get_sales_by_product`), los 8 mayores y el resto en «Otros».
+  - **Ventas por asesor:** tabla compacta (Asesor, Cantidad de facturas,
+    Subtotal, Total, Pagado y Totales); clic en un asesor filtra el panel.
+  - Cada gráfica tiene vista de tabla, información emergente y etiquetas
+    visibles. Colores validados para daltonismo en
+    `components/reports/chartTheme.ts` (el verde y el rojo de estado no se
+    distinguen con deuteranopía).
+  - Componentes en `src/components/reports/`; datos en `hooks/useSalesReports.ts`
+    (`useDealReport`, `useInvoiceReport`, `useProductSales`).
+  - **Límites:** el resultado de un negocio es el de su etapa actual (no hay
+    fecha de cierre ganado); aún sin porcentaje de comisión.
+  - **Exportar** (ícono de descarga, con los filtros actuales):
+    - «Exportar informe» (encabezado): hojas Resumen, Negocios por etapa,
+      Productos, Ventas por asesor, Facturas y Negocios (con una columna por
+      campo personalizado).
+    - «Exportar» en Ventas por asesor: el resumen por asesor y el detalle de
+      facturas.
+    - Lo ven el superadministrador y los roles con «Exportar» activo en
+      Configuración → Permisos; `export-reports` lo vuelve a comprobar.
+    - **Hasta 5.000 filas:** el `.xlsx` se arma en el navegador con los datos
+      ya cargados.
+    - **Más de 5.000 filas:** la Edge Function `export-reports` registra la
+      exportación en `report_exports` (máximo 5 por usuario por hora) y
+      responde de inmediato. En segundo plano consulta las RPC con la sesión
+      del usuario, guarda el `.xlsx` en el bucket privado `report-exports`
+      (`<cuenta>/<usuario>/<id>.xlsx`) y envía por SMTP un enlace firmado
+      que vence en 24 horas. Si falla, también avisa por correo. Cada
+      exportación nueva borra las del usuario con más de 24 horas.
+    - El contenido es el mismo en los dos caminos
+      (`supabase/functions/_shared/reportExport.ts`). El `.xlsx` lo escribe
+      `_shared/xlsx.ts` (sin dependencias, comprimido con `fflate`), y los
+      tipos y resúmenes viven en `_shared/salesReport.ts`, que importan el
+      navegador y la función.
+    - Despliegue: `supabase functions deploy export-reports --use-api`. Usa
+      los secretos SMTP de `send-email` y `APP_URL` o `APP_ORIGINS`.
+- **Aislamiento solo por cuenta:** cualquier miembro ve todos los asesores de
+  su cuenta (también los desactivados). Las funciones son `security definer` y
+  filtran por `p_organization_id`. Con sesión, pedir otra cuenta da error
+  `42501`. `service_role` puede consultar cualquier cuenta indicándola. Los
+  permisos por rol se aplicarán desde la configuración del CRM.
+- **Rango:** días `p_start_date`–`p_end_date` (ambos inclusive). Las fechas
+  con hora se pasan a días en `p_time_zone`; el cliente envía la zona del
+  navegador.
+- **`get_sales_reports`:** negocios con pipeline, etapa y su resultado,
+  asesor, `closed_on`, `invoiced_total`, `paid_total` y `custom_properties`.
+  - `p_date_field`: `created` (creación) o `closed` (cierre = emisión de la
+    primera factura emitida o pagada del negocio).
+- **`get_invoice_reports`** (base de las comisiones): facturas con asesor,
+  cliente, negocio y pipeline de origen, subtotal, descuento, IVA, total,
+  `paid_total` (el total si está pagada; no hay pagos parciales) y
+  `deal_custom_properties`.
+  - `p_date_field`: `paid` (por defecto), `issue` o `created`.
+  - `p_statuses`: por defecto `issued` y `paid`.
+- **`custom_properties`:** objeto `{field_key: valor}` armado con
+  `jsonb_object_agg` (en `oblicua_private.deal_custom_properties`). Números como
+  `number`, casillas como `boolean` y el resto como texto («Solo dígitos»
+  conserva los ceros). Sin vacíos ni valores o campos archivados.
+- Ningún campo ni pipeline de una cuenta se nombra en la base: cada cuenta
+  filtra, suma y agrupa por sus propios `field_key` y pipelines en el cliente.
+- Paginado de a 1000 (el `max_rows` de la API) con `total_rows` en cada fila.
+- **Cliente:** `src/lib/salesReportRepository.ts`. `fetchSalesReport` y
+  `fetchInvoiceReport` piden todas las páginas. Ayudas: `matchesProperties`,
+  `sumProperty`, `summarizeByOwner` y `summarizeInvoicesByOwner` (subtotal y
+  total pagados por asesor). Las tasas de comisión deben venir de la
+  configuración de cada cuenta.
+
 ### Tareas (`/tasks`, `/tasks?task=:id`)
 
 **Interfaz**
@@ -824,10 +904,11 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 36. `20261108100000_role_permissions.sql` — permisos por rol configurables por cuenta (`role_permissions`, `save_role_permissions`).
 37. `20261109090000_hubspot_archive.sql` — archivo histórico de la migración desde HubSpot (`hubspot_archive.records`, `hubspot_archive.adjustments`, bucket `hubspot-archive`).
 38. `20261110090000_visafacil_deal_automation.sql` — automatizaciones por cuenta (`organization_automations`), ejecuciones por cambio de etapa (`deal_automation_runs`), trigger de `deals`, pg_cron y funciones `claim_deal_automation_runs`, `complete_deal_automation_run` y `apply_deal_automation`.
-39. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
-
-Las migraciones `20261111090000_sales_reports` y `20261111100000_sales_reports_invoices`
-están aplicadas en producción pero aún no están en el repositorio.
+39. `20261111090000_sales_reports.sql` — `get_sales_reports`: negocios de un rango con sus campos personalizados en `custom_properties`, para informes y comisiones.
+40. `20261111100000_sales_reports_invoices.sql` — reemplaza `get_sales_reports` (aislamiento solo por cuenta, base de fecha creación/cierre, zona horaria, totales facturados) y agrega `get_invoice_reports` (facturas por emisión, pago o registro) para comisiones.
+41. `20261111110000_sales_by_product.sql` — `get_sales_by_product`: líneas de factura agrupadas por producto del catálogo o por nombre.
+42. `20261111120000_report_exports.sql` — bucket privado `report-exports` y `report_exports` (exportaciones en segundo plano, límite de 5 por hora).
+43. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -847,7 +928,7 @@ for t in account_registration contact_module contact_owner activities company_mo
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module webhooks_api visafacil_deal_automation; do
+         product_catalog invoice_module webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

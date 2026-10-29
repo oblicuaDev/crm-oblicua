@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { CrmProvider } from './context/CrmContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -35,6 +36,9 @@ import Integrations from './pages/settings/Integrations'
 import Join from './pages/Join'
 import PermissionGate from './components/PermissionGate'
 
+// Informes trae la librería de gráficas: se descarga solo al abrirlos.
+const Reports = lazy(() => import('./pages/reports/Reports'))
+
 function ProtectedRoutes() {
   const { profile } = useAuth()
   // Usuarios invitados que aún no completaron su perfil van a /join.
@@ -71,6 +75,7 @@ function App() {
           <Route path="/invoices/:id" element={<InvoiceDetail />} />
           <Route path="/invoices/:id/edit" element={<InvoiceEditor />} />
           <Route path="/tasks" element={<Tasks />} />
+          <Route path="/reports" element={<Suspense fallback={<p className="p-6 text-sm text-navy-500">Cargando informes…</p>}><Reports /></Suspense>} />
           <Route path="/settings" element={<SettingsLayout />}>
             <Route index element={<Navigate to="/settings/profile" replace />} />
             <Route path="profile" element={<Profile />} />

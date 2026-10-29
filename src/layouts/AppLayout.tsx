@@ -14,6 +14,7 @@ const allNavItems = [
   { to: '/quotes', label: 'Cotizaciones', icon: QuotesIcon, permission: null },
   { to: '/invoices', label: 'Facturas', icon: InvoicesIcon, permission: null },
   { to: '/tasks', label: 'Tareas', icon: TasksIcon, permission: null },
+  { to: '/reports', label: 'Informes', icon: ReportsIcon, permission: null },
 ]
 
 function AppLayout() {
@@ -208,6 +209,15 @@ function InvoicesIcon(props: React.SVGProps<SVGSVGElement>) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
       <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" strokeLinejoin="round" />
       <path d="M9 8h6M9 12h6M9 16h3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ReportsIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+      <path d="M4 20h16" strokeLinecap="round" />
+      <path d="M7 16v-5M12 16V6M17 16v-8" strokeLinecap="round" />
     </svg>
   )
 }
