@@ -1,18 +1,23 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, Navigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 
-const tabs = [
-  { to: '/settings/profile', label: 'Perfil personal' },
-  { to: '/settings/team', label: 'Equipo' },
-  { to: '/settings/permissions', label: 'Permisos' },
-  { to: '/settings/fields', label: 'Campos' },
-  { to: '/settings/pipelines', label: 'Pipelines' },
-  { to: '/settings/products', label: 'Productos' },
-  { to: '/settings/integrations', label: 'Integraciones' },
-  { to: '/settings/webhooks', label: 'Webhooks y API' },
+const allTabs = [
+  { to: '/settings/profile',      label: 'Perfil personal', adminOnly: false },
+  { to: '/settings/team',         label: 'Equipo',          adminOnly: true  },
+  { to: '/settings/permissions',  label: 'Permisos',        adminOnly: true  },
+  { to: '/settings/fields',       label: 'Campos',          adminOnly: true  },
+  { to: '/settings/pipelines',    label: 'Pipelines',       adminOnly: true  },
+  { to: '/settings/products',     label: 'Productos',       adminOnly: true  },
+  { to: '/settings/integrations', label: 'Integraciones',   adminOnly: false },
+  { to: '/settings/webhooks',     label: 'Webhooks y API',  adminOnly: true  },
 ]
 
 function SettingsLayout() {
+  const { profile } = useAuth()
+  const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
+  const tabs = allTabs.filter((t) => !t.adminOnly || isAdmin)
+
   return (
     <div className="p-6">
       <Link to="/" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">
@@ -44,6 +49,14 @@ function SettingsLayout() {
       </div>
     </div>
   )
+}
+
+/** Protege rutas de configuración que solo pueden ver admins. */
+export function AdminOnlyRoute({ children }: { children: React.ReactNode }) {
+  const { profile } = useAuth()
+  const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
+  if (!isAdmin) return <Navigate to="/settings/profile" replace />
+  return <>{children}</>
 }
 
 export default SettingsLayout
