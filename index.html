@@ -1,10 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>oblicua-crm</title>
+    <title>Oblicua CRM</title>
+    <meta name="description" content="CRM de Oblicua: contactos, negocios, facturas y tareas del equipo comercial. Acceso solo para usuarios registrados." />
+    <!-- Aplicación privada con datos de clientes: no se indexa (también lo dicen public/robots.txt y el .htaccess). -->
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#111114" />
+    <meta name="application-name" content="Oblicua CRM" />
+    <meta name="apple-mobile-web-app-title" content="Oblicua CRM" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="128x128" href="/oblicua-isotipo.png" />
+    <link rel="apple-touch-icon" href="/oblicua-isotipo.png" />
+
+    <!-- Vista previa al compartir un enlace (WhatsApp, Slack, correo). og:url y og:image
+         se completan con la dirección pública al compilar (vite.config.ts, DEPLOY_URL). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Oblicua CRM" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content="Oblicua CRM" />
+    <meta property="og:description" content="Ingresa para ver contactos, negocios, facturas y tareas." />
+    <meta name="twitter:card" content="summary" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -13,6 +33,7 @@
     />
   </head>
   <body>
+    <noscript>Oblicua CRM necesita JavaScript activado.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

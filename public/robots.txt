@@ -1,0 +1,6 @@
+# Oblicua CRM es una aplicación privada y no debe aparecer en buscadores.
+# No se bloquea el rastreo a propósito: así los buscadores leen el «noindex»
+# (meta robots y cabecera X-Robots-Tag) y no listan la dirección aunque alguien
+# la enlace. Un «Disallow: /» lo impediría.
+User-agent: *
+Disallow:

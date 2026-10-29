@@ -1,6 +1,6 @@
 // Verifica el frontend publicado en cPanel: la app carga, las rutas de React Router
 // y los 404 funcionan, los archivos ocultos no se sirven, index.html no queda en
-// caché y HTTP redirige a HTTPS. Lo ejecuta el workflow de despliegue al final.
+// caché, el sitio no se indexa y HTTP redirige a HTTPS. Lo ejecuta el workflow de despliegue al final.
 // Guía: docs/despliegue.md
 //
 // Uso: DEPLOY_URL=https://crm.midominio.com npm run verify:site
@@ -24,6 +24,8 @@ const checks = [
   ['Archivo de build inexistente da 404', '/assets/no-existe.js', (r) => r.status === 404],
   ['Archivos ocultos bloqueados', '/.ftp-deploy-sync-state.json', (r) => r.status === 403],
   ['index.html sin caché', '/', (r) => /no-cache/.test(r.headers.get('cache-control') ?? '')],
+  ['No se indexa en buscadores (X-Robots-Tag)', '/', (r) => /noindex/.test(r.headers.get('x-robots-tag') ?? '')],
+  ['robots.txt publicado', '/robots.txt', async (r) => r.status === 200 && (await r.text()).includes('User-agent')],
 ]
 
 console.log(`Verificando ${siteUrl}…`)

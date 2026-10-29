@@ -4,6 +4,7 @@ import { CrmProvider } from './context/CrmContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
 import AccountGate from './components/AccountGate'
+import PageTitle from './components/PageTitle'
 import Register from './pages/Register'
 import Welcome from './pages/Welcome'
 import ResetPassword from './pages/ResetPassword'
@@ -50,6 +51,7 @@ function App() {
   return (
     <AuthProvider>
       <ToastProvider>
+      <PageTitle />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />

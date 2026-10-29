@@ -6,9 +6,21 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const { url, publishableKey } = readSupabaseConfig(loadEnv(mode, process.cwd(), 'SUPABASE_'))
+  // Dirección pública (GitHub Actions la pasa al compilar): las vistas previas de
+  // enlaces (WhatsApp, Slack) exigen og:url y og:image absolutos.
+  const siteUrl = loadEnv(mode, process.cwd(), 'DEPLOY_').DEPLOY_URL?.trim().replace(/\/+$/, '')
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), {
+      name: 'oblicua-share-preview',
+      transformIndexHtml: () => (siteUrl
+        ? [
+            { tag: 'meta', attrs: { property: 'og:url', content: `${siteUrl}/` }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/oblicua-isotipo.png` }, injectTo: 'head' },
+            { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Oblicua' }, injectTo: 'head' },
+          ]
+        : []),
+    }],
     // Lista explícita: no ampliar envPrefix ni publicar process.env completo.
     define: {
       __SUPABASE_URL__: JSON.stringify(url),

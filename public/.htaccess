@@ -38,6 +38,8 @@ DirectoryIndex index.html
   <Else>
     Header set Cache-Control "no-cache"
   </Else>
+  # Aplicación privada: ningún archivo se indexa (cubre también JS, imágenes y PDF).
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"

@@ -32,12 +32,14 @@ jobs:
       - name: Revisar código
         run: npm run lint
 
-      # Solo valores públicos: la URL de Supabase y la clave publicable.
+      # Solo valores públicos: la URL de Supabase, la clave publicable y la dirección
+      # del sitio (vista previa de enlaces).
       - name: Compilar
         run: npm run build
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
 
       - name: Comprobar el build
         run: test -f dist/index.html && test -f dist/.htaccess

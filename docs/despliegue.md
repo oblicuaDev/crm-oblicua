@@ -20,6 +20,24 @@ y verifica el sitio. También se puede lanzar a mano desde GitHub → Actions �
 | `.github/workflows/deploy.yml` | `npm ci` → `npm run lint` → `npm run build` → sincroniza `dist/` por FTPS (solo lo que cambió; borra los archivos de builds anteriores) → `scripts/verify-site.mjs`. |
 | `scripts/verify-site.mjs` | Comprueba el sitio publicado. A mano: `npm run verify:site` con `DEPLOY_URL` en `.env.local`. |
 
+## Buscadores y vista previa de enlaces
+
+El CRM es privado y tiene datos de clientes: el objetivo es que **no aparezca en
+buscadores**, que cada pestaña tenga un título claro y que un enlace compartido
+(WhatsApp, Slack, correo) se vea bien.
+
+- **No indexar:** `<meta name="robots" content="noindex, nofollow, noarchive">` en
+  `index.html` y la cabecera `X-Robots-Tag` en el `.htaccess` (cubre también JS,
+  imágenes y adjuntos). `public/robots.txt` **no** bloquea el rastreo a propósito: si
+  lo hiciera, Google no leería el `noindex` y podría listar la dirección si alguien la
+  enlaza.
+- **Títulos por pantalla:** `src/components/PageTitle.tsx` («Facturas · Oblicua CRM»).
+  Al agregar una ruta nueva, agregarla también ahí.
+- **Vista previa:** etiquetas Open Graph en `index.html`; `og:url` y `og:image` se
+  completan al compilar con `DEPLOY_URL` (`vite.config.ts`), porque deben ser absolutas.
+- Si Google ya hubiera listado la dirección, en Search Console → Eliminaciones se
+  pide quitarla; el `noindex` evita que vuelva.
+
 ## Configuración inicial (una sola vez)
 
 ### 1. cPanel
@@ -52,7 +70,7 @@ presentaciones, hay que crearlos aquí.
 
 | Nombre | Valor |
 |---|---|
-| `DEPLOY_URL` | `https://crm.midominio.com` |
+| `DEPLOY_URL` | `https://crm.midominio.com` (se usa al compilar, para la vista previa de enlaces, y al verificar) |
 
 ### 3. Supabase (producción)
 
