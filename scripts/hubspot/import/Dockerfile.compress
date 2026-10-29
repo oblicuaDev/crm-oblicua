@@ -1,0 +1,5 @@
+# Herramientas para comprimir los archivos de HubSpot sin instalarlas en el equipo (compress.mjs).
+FROM debian:bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ghostscript imagemagick \
+  && rm -rf /var/lib/apt/lists/*

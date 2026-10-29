@@ -105,6 +105,7 @@ for (const object of PROPERTY_OBJECTS) {
       fieldType: property.fieldType,
       groupName: property.groupName,
       options: property.options?.map((option) => option.label) ?? [],
+      optionValues: Object.fromEntries(property.options?.map((option) => [option.value, option.label]) ?? []),
     }))
     console.log(`  ${object.padEnd(16)} ${custom.length}`)
   } catch (error) {

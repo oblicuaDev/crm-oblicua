@@ -301,7 +301,7 @@ md.push('',
 md.push('## Revisión de integridad', '',
   '| Objeto | Líneas ilegibles | IDs duplicados | Asociaciones truncadas | Propietario inexistente | Asociaciones a registros no exportados |',
   '|---|---:|---:|---:|---:|---|')
-for (const [object, entry] of objects) {
+for (const [, entry] of objects) {
   const orphanLinks = Object.entries(entry.associations)
     .filter(([, value]) => value.targetsNotExported)
     .map(([type, value]) => `${type}: ${fmt(value.targetsNotExported)}`)

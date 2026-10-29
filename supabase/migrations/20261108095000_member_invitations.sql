@@ -33,8 +33,10 @@ grant select on public.member_invitations to authenticated;
 create policy member_invitations_read on public.member_invitations for select to authenticated
   using (organization_id = oblicua_private.current_organization_id());
 
--- organization_members: agrega is_pending al resultado.
-create or replace function public.organization_members()
+-- organization_members: agrega is_pending al resultado. Cambiar las columnas
+-- devueltas exige recrear la función; replace solo no lo permite.
+drop function public.organization_members();
+create function public.organization_members()
 returns table (id uuid, first_name text, last_name text, job_title text, role text, email text, is_pending boolean)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.first_name, p.last_name, p.job_title, p.role, u.email::text, p.is_pending
