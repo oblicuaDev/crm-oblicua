@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "verify:site": "node scripts/verify-site.mjs",
     "supabase:check": "node scripts/check-supabase.mjs",
     "hubspot:inventory": "node scripts/hubspot/inventory.mjs",
     "hubspot:extract": "node scripts/hubspot/extract.mjs",
