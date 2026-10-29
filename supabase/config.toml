@@ -439,3 +439,7 @@ verify_jwt = false
 # (vía pg_net); se autentica con x-notifications-secret (TASK_NOTIFICATIONS_SECRET).
 [functions.task-notifications]
 verify_jwt = false
+
+# Exportación de informes en segundo plano: la llama el navegador con la sesión del usuario.
+[functions.export-reports]
+verify_jwt = true

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { Pagination } from '../../components/list/RecordListPage'
 import { InvoiceClient, InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
+import { currentMonth } from '../../lib/dateRange'
 import { formatDay } from '../../lib/invoiceDisplay'
 import { Button, Card, Input, Select, SortableHeader, cop, type SortState } from '../../components/ui'
 import { useInvoiceList, useSalesByOwner } from '../../hooks/useInvoices'
@@ -11,14 +12,6 @@ import { INVOICE_STATUS_LABELS, type InvoiceStatus } from '../../types'
 
 const PAGE_SIZE = 50
 type SortKey = NonNullable<InvoiceQuery['sort']>
-
-/** Primer y último día del mes en curso (AAAA-MM-DD). */
-function currentMonth() {
-  const now = new Date()
-  const first = new Date(now.getFullYear(), now.getMonth(), 1)
-  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-  return { from: first.toLocaleDateString('en-CA'), to: last.toLocaleDateString('en-CA') }
-}
 
 /**
  * Facturas registradas, paginadas en la base, con búsqueda por número, filtros
