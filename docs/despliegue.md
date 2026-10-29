@@ -39,7 +39,9 @@ buscadores**, que cada pestaña tenga un título claro y que un enlace compartid
   `DEPLOY_URL` (`vite.config.ts`), porque deben ser absolutas. WhatsApp guarda la
   vista previa en caché: un cambio de imagen puede tardar en verse en enlaces ya
   compartidos.
-- **Ícono en iPhone:** `public/apple-touch-icon.png` (180×180).
+- **Ícono en iPhone:** `public/apple-touch-icon.png` (180×180). Igual que los íconos
+  de la PWA (`public/pwa-*.png`): isotipo en blanco sobre negro `#111114`, para
+  distinguir el CRM de las otras apps de Oblicua instaladas en el mismo celular.
 - Si Google ya hubiera listado la dirección, en Search Console → Eliminaciones se
   pide quitarla; el `noindex` evita que vuelva.
 
