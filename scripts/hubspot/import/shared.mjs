@@ -25,12 +25,13 @@ export async function psqlEnv(url) {
 }
 
 // Reintenta una operación de red (Storage, Auth) ante fallas transitorias de DNS o conexión.
+// psql informa en el idioma del sistema, por eso se aceptan también los mensajes en español.
 export async function withRetry(operation, attempts = 8) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await operation()
     } catch (error) {
-      const transient = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|socket hang up|too many connections|connection to server was lost|SSL error|could not translate host name|timed? ?out|bad gateway|service unavailable/i
+      const transient = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|socket hang up|too many connections|connection to server was lost|server closed the connection|SSL error|could not translate host name|timed? ?out|bad gateway|service unavailable|cerrado la conexi|perdido la conexi|no se pudo traducir el nombre/i
         .test(`${error.message} ${error.cause?.code ?? ''} ${error.originalError?.cause?.code ?? ''}`)
       if (!transient || attempt >= attempts) throw error
       await sleep(1500 * attempt)
