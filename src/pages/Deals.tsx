@@ -77,7 +77,7 @@ export default function Deals() {
   </>
 
   return <RecordListPage
-    objectType="deal" title="Negocios" subtitle="Oportunidades de venta y la etapa en la que avanzan." plural="negocios"
+    objectType="deal" title="Negocios" subtitle="Oportunidades de venta y la etapa en la que avanzan." plural="negocios" allLabel="Todos los negocios" mineLabel="Mis negocios"
     addLabel="Agregar negocios" ownerLabel="Propietario del negocio"
     baseQuery={{ pipelineId: activePipeline || undefined }} error={configError}
     searchPlaceholder="Buscar por nombre del negocio"

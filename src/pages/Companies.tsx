@@ -39,7 +39,7 @@ export default function Companies() {
   ]
 
   return <RecordListPage
-    objectType="company" title="Empresas" subtitle="Clientes y prospectos con los que trabaja tu equipo." plural="empresas"
+    objectType="company" title="Empresas" subtitle="Clientes y prospectos con los que trabaja tu equipo." plural="empresas" allLabel="Todas las empresas" mineLabel="Mis empresas"
     addLabel="Agregar empresas" ownerLabel="Propietario de la empresa"
     searchPlaceholder="Buscar por nombre o dominio"
     columns={columns}

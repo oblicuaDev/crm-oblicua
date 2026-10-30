@@ -17,6 +17,12 @@ export type ListColumn<T> = {
 }
 
 const PAGE_SIZE = 50
+
+type ListTab = 'all' | 'mine'
+function readTab(objectType: string): ListTab {
+  try { return localStorage.getItem(`crm-${objectType}-tab`) === 'mine' ? 'mine' : 'all' } catch { return 'all' }
+}
+
 /** La primera columna (el nombre) queda fija al desplazar la tabla en pantallas angostas. */
 const stickyFirst = 'sticky left-0 z-[1] bg-card'
 /** Campos cerrados que caben en la fila de filtros; el resto va a «Más filtros». */
@@ -43,7 +49,7 @@ function pageWindow(current: number, total: number): (number | null)[] {
  * resuelve en la base: solo se consulta la página visible.
  */
 export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>({
-  objectType, title, subtitle, plural, addLabel, ownerLabel, baseQuery, error: extraError,
+  objectType, title, subtitle, plural, allLabel, mineLabel, addLabel, ownerLabel, baseQuery, error: extraError,
   searchPlaceholder, columns, emptyMessage, renderCreate, renderImport, renderPreview,
   toolbarExtra, alternateView,
 }: {
@@ -52,6 +58,9 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   subtitle: string
   /** «contactos», «empresas»: para contadores y mensajes. */
   plural: string
+  /** Pestañas de la vista: «Todos los contactos» y «Mis contactos». */
+  allLabel: string
+  mineLabel: string
   addLabel: string
   ownerLabel: string
   /** Condiciones fijas de la vista (p. ej. el pipeline elegido). */
@@ -68,7 +77,17 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   /** Vista alternativa (p. ej. tablero) con la misma consulta; reemplaza la tabla. */
   alternateView?: (query: ListQuery, openPreview: (id: string) => void) => ReactNode
 }) {
-  const { users, fieldsFor, recordOf } = useCrm()
+  const { users, fieldsFor, recordOf, currentUser, effectivePermissions } = useCrm()
+  const [tab, setTab] = useState<ListTab>(() => readTab(objectType))
+  function changeTab(next: ListTab) {
+    setTab(next)
+    // En «Mis…» el propietario ya es fijo: el filtro no debe quedar activo a escondidas.
+    if (next === 'mine') setOwnerFilter('')
+    try { localStorage.setItem(`crm-${objectType}-tab`, next) } catch { /* sin almacenamiento */ }
+  }
+  // Quien solo puede ver lo suyo tampoco ve más en «Todos». currentUser.role agrupa superadmin en admin.
+  const onlyOwn = currentUser.role !== 'admin' && effectivePermissions[objectType].viewScope === 'own'
+  const fixedOwner = tab === 'mine' || onlyOwn
   // Por defecto: más recientes primero.
   const [sort, setSort] = useState<SortState<string>>({ key: 'createdAt', direction: 'desc' })
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -96,7 +115,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const activeCount = Object.values(filters).filter(Boolean).length + [ownerFilter, dateFrom, dateTo].filter(Boolean).length
   const [page, setPage] = useState(1)
   // Cualquier cambio de búsqueda, filtros u orden vuelve a la primera página.
-  const filterSignature = JSON.stringify([debouncedSearch, filters, groups, sort, ownerFilter, dateFrom, dateTo, baseQuery])
+  const filterSignature = JSON.stringify([tab, debouncedSearch, filters, groups, sort, ownerFilter, dateFrom, dateTo, baseQuery])
   const [lastSignature, setLastSignature] = useState(filterSignature)
   if (filterSignature !== lastSignature) { setLastSignature(filterSignature); setPage(1) }
   function setFilter(key: string, value: string) { setFilters((previous) => ({ ...previous, [key]: value })) }
@@ -113,7 +132,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     }
     return {
       ...baseQuery,
-      search: debouncedSearch, ownerId: ownerFilter || undefined,
+      search: debouncedSearch, ownerId: fixedOwner ? currentUser.id : ownerFilter || undefined,
       // Rango inclusivo en la hora local del usuario.
       from: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : undefined,
       to: dateTo ? new Date(`${dateTo}T23:59:59.999`).toISOString() : undefined,
@@ -146,6 +165,10 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
         <MenuItem onClick={() => { setAddMenu(false); setImporting(true) }}>Importar</MenuItem>
       </Menu>
     </div>} />
+    <div role="tablist" aria-label={`Vistas de ${plural}`} className="flex overflow-x-auto border-b border-border mb-4">
+      {([['all', allLabel], ['mine', mineLabel]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)}
+        className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm -mb-px border-b-2 ${tab === value ? 'border-accent-500 text-navy-700 font-medium' : 'border-transparent text-navy-500 hover:text-navy-700'}`}>{label}</button>)}
+    </div>
     <div className="flex flex-wrap items-center gap-2 mb-3">
       <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder={searchPlaceholder} aria-label={`Buscar ${plural}`} className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls={filtersId}
@@ -156,10 +179,10 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
     </div>
     {showFilters && <div id={filtersId} className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-card p-3">
-      <label className="text-xs font-medium text-navy-500">{ownerLabel}
+      {!fixedOwner && <label className="text-xs font-medium text-navy-500">{ownerLabel}
         <Select value={ownerFilter} onChange={setOwnerFilter} className="mt-1 block min-w-48"
           options={[{ value: '', label: 'Todos' }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />
-      </label>
+      </label>}
       <fieldset className="text-xs font-medium text-navy-500">
         <legend>Fecha de creación</legend>
         <div className="mt-1 flex items-center gap-1.5">
