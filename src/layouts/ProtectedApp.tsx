@@ -43,6 +43,7 @@ const Pipelines = page(() => import('../pages/settings/Pipelines'))
 const Products = page(() => import('../pages/settings/Products'))
 const Webhooks = page(() => import('../pages/settings/Webhooks'))
 const Integrations = page(() => import('../pages/settings/Integrations'))
+const Locations = page(() => import('../pages/settings/Locations'))
 const Branding = page(() => import('../pages/settings/Branding'))
 const Audit = page(() => import('../pages/settings/Audit'))
 
@@ -82,6 +83,7 @@ export default function ProtectedApp() {
         <Route path="profile" element={<Profile />} />
         <Route path="team" element={<ManageTeamRoute><Team /></ManageTeamRoute>} />
         <Route path="permissions" element={<ManageTeamRoute><Permissions /></ManageTeamRoute>} />
+        <Route path="locations" element={<AdminOnlyRoute><Locations /></AdminOnlyRoute>} />
         <Route path="fields" element={<AdminOnlyRoute><Fields /></AdminOnlyRoute>} />
         <Route path="pipelines" element={<AdminOnlyRoute><Pipelines /></AdminOnlyRoute>} />
         <Route path="products" element={<AdminOnlyRoute><Products /></AdminOnlyRoute>} />

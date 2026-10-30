@@ -15,10 +15,10 @@
   --color-sidebar-text: #ffffff;
   --color-sidebar-active: #4824e4; /* sección actual del menú */
   --color-sidebar-active-text: #ffffff;
-  --color-header: #ffffff; /* barra superior */
-  --color-header-hover: #f4f5f7;
-  --color-header-text: #333333;
-  --color-header-border: #e2e4e8;
+  --color-header: #333333; /* barra superior — mismo color que sidebar */
+  --color-header-hover: #424242;
+  --color-header-text: #ffffff;
+  --color-header-border: #424242;
   --color-surface: #f4f5f7; /* fondo del área de trabajo, bajo las tarjetas blancas */
   --color-auth: #f4f5f7; /* fondo de inicio de sesión y registro */
   --color-primary: #4824e4; /* botón de acción principal */
@@ -80,10 +80,10 @@ body {
   --color-canvas: #25262b;
   --color-border: #34353c;
   --color-border-light: #2a2b30;
-  --color-header: #1b1c20;
+  --color-header: #17181b; /* mismo que sidebar en modo oscuro */
   --color-header-hover: #25262b;
   --color-header-text: #e4e4e7;
-  --color-header-border: #2a2b30;
+  --color-header-border: #25262b;
   --color-sidebar: #17181b;
   --color-sidebar-hover: #25262b;
   --color-sidebar-text: #e4e4e7;

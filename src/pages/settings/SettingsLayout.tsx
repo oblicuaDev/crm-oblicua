@@ -10,6 +10,7 @@ const allTabs = [
   { to: '/settings/profile',      label: 'Perfil personal', adminOnly: false, teamOnly: false },
   { to: '/settings/team',         label: 'Equipo',          adminOnly: false, teamOnly: true  },
   { to: '/settings/permissions',  label: 'Permisos',        adminOnly: false, teamOnly: true  },
+  { to: '/settings/locations',    label: 'Sedes',           adminOnly: true,  teamOnly: false },
   { to: '/settings/fields',       label: 'Campos',          adminOnly: true,  teamOnly: false },
   { to: '/settings/pipelines',    label: 'Pipelines',       adminOnly: true,  teamOnly: false },
   { to: '/settings/products',     label: 'Productos',       adminOnly: true,  teamOnly: false },

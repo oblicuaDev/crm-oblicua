@@ -122,6 +122,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [userId, initialized, revision])
 
+  // Aplica el color de marca de la organización a las variables CSS del tema.
+  useEffect(() => {
+    const color = organization?.brand_color
+    if (!color || !/^#[0-9a-fA-F]{6}$/.test(color)) return
+    const r = parseInt(color.slice(1, 3), 16)
+    const g = parseInt(color.slice(3, 5), 16)
+    const b = parseInt(color.slice(5, 7), 16)
+    const darken = (c: number) => Math.max(0, Math.round(c * 0.82)).toString(16).padStart(2, '0')
+    const hover = `#${darken(r)}${darken(g)}${darken(b)}`
+    const tint = `#${Math.round(r + (255 - r) * 0.88).toString(16).padStart(2, '0')}${Math.round(g + (255 - g) * 0.88).toString(16).padStart(2, '0')}${Math.round(b + (255 - b) * 0.88).toString(16).padStart(2, '0')}`
+    const root = document.documentElement
+    root.style.setProperty('--color-primary', color)
+    root.style.setProperty('--color-primary-hover', hover)
+    root.style.setProperty('--color-sidebar-active', color)
+    root.style.setProperty('--color-link-500', color)
+    root.style.setProperty('--color-link-600', hover)
+    root.style.setProperty('--color-brand-500', color)
+    root.style.setProperty('--color-brand-600', hover)
+    root.style.setProperty('--color-accent-500', color)
+    root.style.setProperty('--color-brand-50', tint)
+    root.style.setProperty('--color-link-50', tint)
+    root.style.setProperty('--color-accent-50', tint)
+  }, [organization?.brand_color])
+
   async function logout() {
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
     if (signOutError) throw new Error('No se pudo cerrar la sesión. Inténtalo de nuevo.')
