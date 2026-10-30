@@ -209,16 +209,14 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setTaskTypes(types)
       setProducts(catalog)
       setRolePermissions(perms)
-      const role = profile?.role
-      const roleDefault = role && role !== 'superadmin' ? perms[role as Role] : perms.admin
-      setEffectivePermissions(myOverride ?? roleDefault)
+      setEffectivePermissions(myOverride ?? perms[currentUser.role])
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')
     }).finally(() => { if (!cancelled) setConfigLoading(false) })
     void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [organization])
+  }, [organization, currentUser.role])
 
   const fieldKeys = useMemo(() => new Map(customFields.map((field) => [field.id, field.key])), [customFields])
 
