@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { ActivityType } from '../types'
+import { SortIcon } from './icons'
 
 export const cop = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -360,6 +361,51 @@ export function SortableHeader<K extends string>({
       </button>
     </th>
   )
+}
+
+export type SortOption<K extends string> = { value: K; label: string; kind: 'date' | 'number' | 'text' }
+
+/** Textos y orden de los dos sentidos: el primero es el que se aplica al elegir ese campo. */
+const SORT_DIRECTIONS: Record<SortOption<string>['kind'], [SortDirection, string][]> = {
+  date: [['desc', 'Más reciente'], ['asc', 'Más antiguo']],
+  number: [['desc', 'Mayor'], ['asc', 'Menor']],
+  text: [['asc', 'A → Z'], ['desc', 'Z → A']],
+}
+
+/** «Ordenar por»: campo y sentido. Complementa a las cabeceras: comparte su mismo orden. */
+export function SortMenu<K extends string>({ options, sort, onSort }: {
+  options: SortOption<K>[]
+  sort: SortState<K>
+  onSort: (next: SortState<K>) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const fieldId = useId()
+  const kind = options.find((option) => option.value === sort.key)?.kind ?? 'text'
+  return <div className="relative">
+    <Button onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open}
+      className={`inline-flex items-center gap-1.5 ${open ? '!border-link-500 !text-link-600' : ''}`}>
+      <SortIcon /> Ordenar por
+    </Button>
+    {open && <>
+      <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+      <div role="dialog" aria-label="Ordenar por" onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false) }}
+        className="absolute left-0 top-11 z-20 w-[calc(100vw-2rem)] max-w-96 rounded-lg border border-border-light bg-card p-4 shadow-lg animate-[fade-in_0.12s_ease-out]">
+        <label htmlFor={fieldId} className="block text-xs font-medium text-navy-500 mb-1.5">Ordenar por</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select id={fieldId} autoFocus value={sort.key} className="min-w-0 flex-1 basis-40" options={options}
+            onChange={(value) => {
+              const next = options.find((option) => option.value === value)
+              if (next) onSort({ key: next.value, direction: SORT_DIRECTIONS[next.kind][0][0] })
+            }} />
+          <div role="group" aria-label="Sentido" className="flex shrink-0 rounded-full border border-border overflow-hidden">
+            {SORT_DIRECTIONS[kind].map(([direction, label]) => <button key={direction} type="button" aria-pressed={sort.direction === direction}
+              onClick={() => onSort({ ...sort, direction })}
+              className={`whitespace-nowrap px-3 py-1.5 text-sm ${sort.direction === direction ? 'bg-selected text-selected-text' : 'bg-card text-navy-700 hover:bg-canvas'}`}>{label}</button>)}
+          </div>
+        </div>
+      </div>
+    </>}
+  </div>
 }
 
 /**

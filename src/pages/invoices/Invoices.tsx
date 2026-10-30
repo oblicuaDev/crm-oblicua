@@ -5,13 +5,19 @@ import { Pagination } from '../../components/list/RecordListPage'
 import { InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
 import { currentMonth } from '../../lib/dateRange'
 import { balanceDue, formatDay } from '../../lib/invoiceDisplay'
-import { Button, Card, Input, PageHeader, SortableHeader, cop, type SortState } from '../../components/ui'
+import { Button, Card, Input, PageHeader, SortMenu, SortableHeader, cop, type SortOption, type SortState } from '../../components/ui'
 import { useInvoiceList, usePointsOfSale, useSalesByOwner } from '../../hooks/useInvoices'
 import type { InvoiceQuery } from '../../lib/invoiceRepository'
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from '../../types'
 
 const PAGE_SIZE = 50
 type SortKey = NonNullable<InvoiceQuery['sort']>
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { value: 'number', label: 'Número', kind: 'text' },
+  { value: 'total', label: 'Cantidad facturada', kind: 'number' },
+  { value: 'issueDate', label: 'Fecha de la factura', kind: 'date' },
+  { value: 'dueDate', label: 'Fecha de vencimiento', kind: 'date' },
+]
 type View = 'all' | 'overdue' | 'upcoming' | 'paid'
 type Range = { from: string; to: string }
 
@@ -132,6 +138,7 @@ export default function Invoices() {
 
     <div className="flex flex-wrap items-center gap-x-1 gap-y-2 mb-4">
       <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número o cédula" aria-label="Buscar facturas" className="w-full sm:w-64 sm:mr-2" />
+      <SortMenu options={SORT_OPTIONS} sort={sort} onSort={setSort} />
       {view === 'all' && <FilterChip label="Estado de la factura" value={status ? INVOICE_STATUS_LABELS[status] : undefined} onClear={() => setStatus('')}>
         {(close) => <OptionList value={status} onPick={(value) => { setStatus(value as InvoiceStatus); close() }}
           options={(Object.keys(INVOICE_STATUS_LABELS) as InvoiceStatus[]).map((value) => ({ value, label: INVOICE_STATUS_LABELS[value] }))} />}

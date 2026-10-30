@@ -5,7 +5,7 @@ import { Pagination } from '../components/list/RecordListPage'
 import TaskDrawer from '../components/tasks/TaskDrawer'
 import TaskFormDrawer from '../components/tasks/TaskFormDrawer'
 import { AssigneeStack, DueLabel, MyPartToggle, ProgressBar } from '../components/tasks/TaskParts'
-import { Badge, Button, Card, Input, PageHeader, Select, SortableHeader, TableSkeleton, formatDateTime, type SortState } from '../components/ui'
+import { Badge, Button, Card, Input, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, formatDateTime, type SortOption, type SortState } from '../components/ui'
 import { FilterIcon } from '../components/icons'
 import { recordHit, useRecordsById } from '../hooks/useRecordData'
 import { useTaskList } from '../hooks/useTasks'
@@ -14,6 +14,12 @@ import type { Task, TaskStatus } from '../types'
 
 const PAGE_SIZE = 50
 type SortKey = NonNullable<TaskQuery['sort']>
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { value: 'title', label: 'Tarea', kind: 'text' },
+  { value: 'dueAt', label: 'Vencimiento', kind: 'date' },
+  { value: 'progress', label: 'Progreso', kind: 'number' },
+  { value: 'createdAt', label: 'Fecha de creación', kind: 'date' },
+]
 type Scope = 'mine' | 'all'
 
 function readScope(): Scope {
@@ -102,6 +108,7 @@ export default function Tasks() {
         className={`inline-flex items-center gap-1.5 ${showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}`}>
         <FilterIcon /> Filtros{activeCount ? ` (${activeCount})` : ''}
       </Button>
+      <SortMenu options={SORT_OPTIONS} sort={sort} onSort={setSort} />
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
     </div>
     {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-card p-3">

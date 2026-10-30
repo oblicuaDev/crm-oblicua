@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useRecordList } from '../../hooks/useRecordData'
 import type { ListQuery, RecordOf } from '../../lib/recordQueries'
-import { Button, Card, Drawer, Input, Menu, MenuItem, PageHeader, Select, SortableHeader, TableSkeleton, type SortState } from '../ui'
+import { Button, Card, Drawer, Input, Menu, MenuItem, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, type SortOption, type SortState } from '../ui'
 import { FilterIcon } from '../icons'
 import type { CustomField } from '../../types'
 
@@ -156,6 +156,10 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const pageRows = list.ids.map((id) => recordOf(objectType, id)).filter((record): record is RecordOf<O> => Boolean(record))
   const hasQuery = Boolean(debouncedSearch) || activeCount > 0
   const filtersId = `${objectType}-filters`
+  const sortOptions = columns.filter((column) => column.sortable || column.key === 'createdAt').map((column): SortOption<string> => ({
+    value: column.key, label: column.label,
+    kind: column.key.endsWith('At') ? 'date' : column.key === 'amount' ? 'number' : 'text',
+  }))
 
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
     <PageHeader title={title} subtitle={subtitle} actions={<div className="relative">
@@ -175,6 +179,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
         className={`inline-flex items-center gap-1.5 ${showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}`}>
         <FilterIcon /> Filtros{activeCount ? ` (${activeCount})` : ''}
       </Button>
+      <SortMenu options={sortOptions} sort={sort} onSort={setSort} />
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
       {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
     </div>
