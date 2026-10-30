@@ -69,6 +69,19 @@ El CRM se puede instalar en el celular o el computador como una aplicación prop
   usuario (arriba a la derecha). En iPhone: Safari → Compartir → «Agregar a inicio».
 - Requiere HTTPS (el `.htaccess` ya lo fuerza).
 
+## Rendimiento
+
+- **Código por pantalla:** el inicio de sesión va en el paquete principal; el CRM
+  (`src/layouts/ProtectedApp.tsx`) y cada pantalla se descargan aparte. Tras entrar,
+  las pantallas se precargan en segundo plano (menos Informes, que trae las gráficas).
+  Una pantalla nueva se agrega en `ProtectedApp.tsx` con `page(() => import(...))`.
+- **Caché** (`.htaccess`): `/assets/` un año (nombres con hash, incluidos los logos);
+  íconos de la raíz una semana; `index.html`, `sw.js` y el manifiesto siempre se
+  revalidan.
+- **Fuentes:** la hoja de Google Fonts se carga sin bloquear el primer dibujo.
+- Medición de referencia (Lighthouse, móvil, inicio de sesión, build local): 98,
+  con el primer contenido a 1,8 s.
+
 ## Configuración inicial (una sola vez)
 
 ### 1. cPanel

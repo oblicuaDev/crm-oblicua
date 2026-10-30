@@ -20,6 +20,7 @@ export type RuntimeBrand = { id: string; name: string; company: string }
 
 export const DEFAULT_BRAND: string
 export const BRAND_FILES: Record<string, string>
+export const BRAND_LOGOS: string[]
 export function loadBrand(root: string, id?: string): Brand
 export function runtimeBrand(brand: Brand): RuntimeBrand
 export function brandCss(brand: Brand): string

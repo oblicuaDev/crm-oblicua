@@ -8,7 +8,7 @@ cuál se compila. Sin `BRAND` se usa `brands/oblicua/`, la marca por defecto.
 brands/
   oblicua/            ← marca por defecto
     brand.json        ← textos, colores y tipografías
-    logo-menu.png     ← imágenes (lista completa abajo)
+    logo-menu.webp    ← imágenes (lista completa abajo)
     …
   cliente-nuevo/
     brand.json
@@ -105,12 +105,13 @@ text-selected-text`, para que ambos cambien con el tema.
 
 ## Imágenes
 
-Todas son obligatorias. El nombre es fijo y se publican en la raíz del sitio.
+Todas son obligatorias y el nombre es fijo. Los logos los publica Vite en `/assets/` con
+hash (caché de un año); el resto va en la raíz del sitio (caché de una semana).
 
 | Archivo | Tamaño | Uso |
 | --- | --- | --- |
-| `logo-menu.png` | 128×128, fondo transparente | Logo en el menú lateral: debe verse sobre `sidebar`. |
-| `logo-login.png` | 128×128, fondo transparente | Logo en inicio de sesión: debe verse sobre `auth`. |
+| `logo-menu.webp` | 96×96 WebP, fondo transparente | Logo en el menú lateral (32px en pantalla): debe verse sobre `sidebar`. |
+| `logo-login.webp` | 96×96 WebP, fondo transparente | Logo en inicio de sesión (48px en pantalla): debe verse sobre `auth`. |
 | `favicon.svg` | vectorial | Ícono de la pestaña. |
 | `favicon.ico` | 16, 32 y 48 px | Ícono de la pestaña en navegadores sin SVG. |
 | `apple-touch-icon.png` | 180×180, sin transparencia | Ícono en la pantalla de inicio del iPhone. |

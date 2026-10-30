@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { Avatar } from '../components/ui'
@@ -87,7 +87,7 @@ function AppLayout() {
           to="/"
           className={`flex items-center gap-2.5 mb-4 h-8 ${compact ? 'justify-center' : 'px-4'}`}
         >
-          <img src={LOGO_MENU} alt={brand.company} className="w-8 h-8 shrink-0 object-contain" />
+          <img src={LOGO_MENU} alt={brand.company} width={32} height={32} className="w-8 h-8 shrink-0 object-contain" />
         </Link>
         <nav className={`flex-1 flex flex-col gap-1 ${compact ? 'items-center' : 'px-3'}`}>
           {navItems.map((item) => (
@@ -214,11 +214,19 @@ function AppLayout() {
         {logoutError && <p role="alert" className="px-5 py-2 text-sm text-danger-500">{logoutError}</p>}
 
         <main className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-          <Outlet />
+          {/* Cada pantalla se descarga aparte (ProtectedApp): menú y barra quedan fijos mientras llega. */}
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
   )
+}
+
+/** Aviso mientras se descarga una pantalla; aparece con retraso para no parpadear en cargas rápidas. */
+export function PageLoading() {
+  return <p role="status" className="p-6 text-sm text-navy-500 animate-[fade-in_0.2s_ease-out_0.3s_both]">Cargando…</p>
 }
 
 function HomeIcon(props: React.SVGProps<SVGSVGElement>) {

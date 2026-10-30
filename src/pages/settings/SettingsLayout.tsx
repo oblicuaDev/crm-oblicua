@@ -1,4 +1,6 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet, Navigate } from 'react-router-dom'
+import { PageLoading } from '../../layouts/AppLayout'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
@@ -45,7 +47,9 @@ function SettingsLayout() {
           ))}
         </nav>
         <div className="min-w-0">
-          <Outlet />
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>

@@ -44,7 +44,7 @@ jobs:
           BRAND: ${{ vars.BRAND }}
 
       - name: Comprobar el build
-        run: test -f dist/index.html && test -f dist/.htaccess && test -f dist/manifest.webmanifest && test -f dist/logo-menu.png
+        run: test -f dist/index.html && test -f dist/.htaccess && test -f dist/manifest.webmanifest
 
       # Sube solo lo que cambió y borra del servidor los archivos de builds anteriores
       # (guarda su estado en .ftp-deploy-sync-state.json, que el .htaccess no sirve).

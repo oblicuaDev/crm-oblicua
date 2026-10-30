@@ -11,8 +11,6 @@ export const DEFAULT_BRAND = 'oblicua'
 
 /** Imágenes que toda marca debe traer; se publican en la raíz del sitio con este nombre. */
 export const BRAND_FILES = {
-  'logo-menu.png': 'image/png', // sobre el color del menú lateral
-  'logo-login.png': 'image/png', // sobre el fondo de inicio de sesión
   'favicon.svg': 'image/svg+xml',
   'favicon.ico': 'image/x-icon',
   'apple-touch-icon.png': 'image/png',
@@ -21,6 +19,16 @@ export const BRAND_FILES = {
   'pwa-maskable-512.png': 'image/png',
   'og-image.png': 'image/png',
 }
+
+/**
+ * Logos que usa la interfaz. No van en la raíz: src/lib/brand.ts los importa
+ * desde «@brand/…» y Vite los publica en /assets/ con hash (caché de un año) o
+ * los incrusta si son pequeños.
+ */
+export const BRAND_LOGOS = [
+  'logo-menu.webp', // sobre el color del menú lateral
+  'logo-login.webp', // sobre el fondo de inicio de sesión
+]
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 const TOKEN = /^[a-z][a-z0-9-]*$/
@@ -57,7 +65,7 @@ export function loadBrand(root, id = DEFAULT_BRAND) {
   if (brand.fonts?.stylesheet && !brand.fonts.stylesheet.startsWith('https://fonts.googleapis.com/')) {
     fail(id, '«fonts.stylesheet» debe ser una dirección de Google Fonts')
   }
-  for (const name of Object.keys(BRAND_FILES)) {
+  for (const name of [...Object.keys(BRAND_FILES), ...BRAND_LOGOS]) {
     if (!existsSync(path.join(dir, name))) fail(id, `falta la imagen ${name}`)
   }
   return { ...brand, id, dir }
@@ -145,6 +153,9 @@ export function brandPlugin(brand, { siteUrl } = {}) {
 
   return {
     name: 'crm-brand',
+    config() {
+      return { resolve: { alias: { '@brand': brand.dir } } }
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const file = (req.url ?? '').split('?')[0].slice(1)
@@ -171,7 +182,12 @@ export function brandPlugin(brand, { siteUrl } = {}) {
         for (const [key, value] of Object.entries(placeholders)) html = html.replaceAll(key, escapeHtml(value))
         const tags = [{ tag: 'style', attrs: { id: 'brand' }, children: brandCss(brand), injectTo: 'head' }]
         if (brand.fonts?.stylesheet) {
-          tags.push({ tag: 'link', attrs: { rel: 'stylesheet', href: brand.fonts.stylesheet }, injectTo: 'head' })
+          // Sin bloquear el primer dibujo: se pide ya (preload) y se aplica al llegar;
+          // mientras tanto se ve la fuente de respaldo (display=swap).
+          tags.push(
+            { tag: 'link', attrs: { rel: 'preload', as: 'style', href: brand.fonts.stylesheet }, injectTo: 'head' },
+            { tag: 'link', attrs: { rel: 'stylesheet', href: brand.fonts.stylesheet, media: 'print', onload: "this.media='all'" }, injectTo: 'head' },
+          )
         }
         // Las vistas previas de enlaces (WhatsApp, Slack) exigen og:url y og:image absolutos.
         if (siteUrl) {
