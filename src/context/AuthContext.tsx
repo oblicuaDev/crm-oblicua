@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { browserSessionDeadline, clearBrowserSessionWindow } from '../lib/sessionWindow'
+import { applyBrandColor } from '../lib/theme'
 import type { User } from '../types'
 
 export type AccountProfile = {
@@ -121,6 +122,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void loadAccount()
     return () => { cancelled = true }
   }, [userId, initialized, revision])
+
+  // Color de marca de la cuenta en toda la app; sin sesión, el de fábrica (brand.json).
+  useEffect(() => {
+    if (organization) applyBrandColor(organization.brand_color)
+    else if (initialized && !userId) applyBrandColor(null)
+  }, [organization, initialized, userId])
 
   async function logout() {
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })

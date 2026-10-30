@@ -46,6 +46,8 @@ const Webhooks = page(() => import('../pages/settings/Webhooks'))
 const Integrations = page(() => import('../pages/settings/Integrations'))
 const Branding = page(() => import('../pages/settings/Branding'))
 const Objects = page(() => import('../pages/settings/Objects'))
+const Locations = page(() => import('../pages/settings/Locations'))
+const GeneralInfo = page(() => import('../pages/settings/GeneralInfo'))
 const Audit = page(() => import('../pages/settings/Audit'))
 
 export default function ProtectedApp() {
@@ -93,6 +95,8 @@ export default function ProtectedApp() {
         <Route path="integrations" element={<Integrations />} />
         <Route path="branding" element={<AdminOnlyRoute><Branding /></AdminOnlyRoute>} />
         <Route path="objects" element={<AdminOnlyRoute><Objects /></AdminOnlyRoute>} />
+        <Route path="locations" element={<AdminOnlyRoute><Locations /></AdminOnlyRoute>} />
+        <Route path="general" element={<AdminOnlyRoute><GeneralInfo /></AdminOnlyRoute>} />
         <Route path="audit" element={<AdminOnlyRoute><Audit /></AdminOnlyRoute>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

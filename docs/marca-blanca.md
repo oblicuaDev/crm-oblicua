@@ -74,6 +74,14 @@ obligatorias.
 | `border`, `border-light`, `canvas` | Bordes y fondos de apoyo dentro de tarjetas. |
 | `link-500`, `link-600` | Enlaces. |
 
+Como en HubSpot, la barra superior usa el mismo fondo que el menú lateral
+(`header` = `sidebar`, `header-hover` = `sidebar-hover`).
+
+El **color de marca de la cuenta** (Configuración → Marca, `organizations.brand_color`)
+reemplaza en tiempo de ejecución `primary`, `brand-*`, `link-*`, `accent-*` y
+`sidebar-active` (`applyBrandColor` en `src/lib/theme.ts`), en claro y en oscuro;
+sin color propio se usan los de `brand.json`.
+
 Si la barra superior es oscura, `header-text` debe ser claro (y al revés). El estilo
 de la barra de estado del iPhone se elige solo según lo claro u oscuro de `header`.
 Revisar que el texto tenga buen contraste (4.5:1) sobre su fondo.

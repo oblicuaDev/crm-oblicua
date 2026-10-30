@@ -448,3 +448,7 @@ verify_jwt = false
 # Exportación de informes en segundo plano: la llama el navegador con la sesión del usuario.
 [functions.export-reports]
 verify_jwt = true
+
+# PDF de una factura y su envío por correo: la llama el navegador con la sesión del usuario.
+[functions.invoice-document]
+verify_jwt = true

@@ -200,6 +200,12 @@ export type Invoice = {
   clientContactInfo?: string
   sellerName?: string
   pointOfSale?: string
+  /** Sede (punto de venta); `pointOfSale` guarda su nombre tal como se facturó. */
+  locationId?: string
+  /** Método de pago acordado al crear la factura. */
+  paymentMethodId?: string
+  /** Método con que se pagó (al registrar el pago). */
+  paidMethodId?: string
   /** Ajuste preestablecido con que se presenta; sin valor, el predeterminado. */
   presetId?: string
   /** Datos propios de su documento; sin valor usa los del ajuste. */

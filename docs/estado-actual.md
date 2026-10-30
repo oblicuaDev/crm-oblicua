@@ -730,6 +730,28 @@ vencimiento), elementos de pedido, «Resumen» y «Comentarios».
   eliminado o de otra cuenta y cambiar los campos si el ajuste no lo permite. No se trasladaron de HubSpot el botón «Pagar ahora»
   ni el periodo de las facturas de suscripción: el CRM no cobra ni tiene
   suscripciones.
+- **Sedes** (Configuración → Sedes, solo administradores; `locations`): son
+  los puntos de venta. Cada una tiene sus datos de empresa (si los tiene,
+  reemplazan los del ajuste en el documento y el PDF), un ajuste
+  preestablecido opcional, activa/inactiva y sus usuarios
+  (`member_locations`, una sede por usuario: sus facturas nuevas se abren con
+  ella y con su ajuste). `invoices.location_id` y `point_of_sale` siempre
+  coinciden (trigger `sync_invoice_location`): elegir sede guarda su nombre;
+  escribir un punto de venta (API, importaciones) busca la sede por nombre.
+  Renombrar una sede no cambia el punto de venta de las facturas ya
+  registradas. La migración creó las sedes a partir de los puntos de venta
+  existentes.
+- **Métodos de pago** (Configuración → Información general; `payment_methods`):
+  `invoices.payment_method_id` (acordado al crear; sale en el documento) y
+  `paid_method_id` (al registrar el pago; solo con estado Pagado). La migración
+  sembró Efectivo, Transferencia bancaria, Tarjeta débito y Tarjeta de
+  crédito en las cuentas existentes.
+- **PDF y envío** (función `invoice-document`, `_shared/invoicePdf.ts` con
+  `pdf-lib`): «Descargar PDF» lo genera en el servidor con el mismo diseño del
+  documento. «Enviar factura» (solo abiertas o pagadas, quien puede editarla)
+  lo manda adjunto al correo del **contacto de facturación**; queda en
+  `invoice_sends` (estado y quién envió) y cuenta en el límite de
+  `email_messages`. El envío es manual: crear la factura no la envía.
 
 ### Webhooks y API (Configuración → Webhooks y API)
 
@@ -939,6 +961,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 41. `20261111110000_sales_by_product.sql` — `get_sales_by_product`: líneas de factura agrupadas por producto del catálogo o por nombre.
 42. `20261111120000_report_exports.sql` — bucket privado `report-exports` y `report_exports` (exportaciones en segundo plano, límite de 5 por hora).
 43. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
+- `20261115090000_locations_payment_methods.sql` — sedes (`locations`, `member_locations`), métodos de pago, `invoices.location_id`, `payment_method_id`, `paid_method_id`, `invoice_sends`, `sync_invoice_location` y `save_invoice` con sede y método. Siembra sedes desde los puntos de venta y métodos de partida.
 - `20261114090000_invoice_presets.sql` — `invoice_presets` (ajustes preestablecidos de facturas, varios por cuenta y uno predeterminado; los cambian los administradores), `set_default_invoice_preset`, `invoices.preset_id` e `invoices.document_fields`, y `save_invoice` con el ajuste.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
@@ -959,7 +982,7 @@ for t in account_registration contact_module contact_owner activities company_mo
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module invoice_presets webhooks_api visafacil_deal_automation sales_reports report_exports; do
+         product_catalog invoice_module invoice_presets locations_payment_methods webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

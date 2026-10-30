@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
-import { archiveInvoice, invoiceErrorMessage, itemAmounts, setInvoiceStatus, updateInvoiceDetails, type InvoiceDetailsPatch } from '../../lib/invoiceRepository'
+import {
+  archiveInvoice, downloadInvoicePdf, invoiceErrorMessage, itemAmounts, loadInvoiceSends, sendInvoiceEmail, setInvoiceStatus, updateInvoiceDetails,
+  type InvoiceDetailsPatch, type InvoiceSend,
+} from '../../lib/invoiceRepository'
 import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
 import { formatDay } from '../../lib/invoiceDisplay'
 import { DOCUMENT_FIELDS, MAX_DOCUMENT_FIELDS, documentFieldsFor, presetFor, useInvoicePresets } from '../../lib/invoiceSettings'
+import { useLocations } from '../../lib/locations'
+import { paymentMethodOptions, usePaymentMethods } from '../../lib/paymentMethods'
+import { useRecord } from '../../hooks/useRecordData'
 import { InvoiceStatusBadge, RecordLink, RecordSearchSelect } from '../../components/invoices/InvoiceParts'
 import UserPicker from '../../components/UserPicker'
 import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Select, Textarea, cop, formatDateTime } from '../../components/ui'
@@ -50,6 +56,10 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | null>(null)
   const [paying, setPaying] = useState(false)
   const [paidOn, setPaidOn] = useState(new Date().toLocaleDateString('en-CA'))
+  const [paidMethodId, setPaidMethodId] = useState(invoice.paymentMethodId ?? '')
+  const [sending, setSending] = useState(false)
+  const [sends, setSends] = useState<InvoiceSend[]>([])
+  const [sendsVersion, setSendsVersion] = useState(0)
   const [notes, setNotes] = useState(invoice.notes ?? '')
 
   async function run(action: () => Promise<void>, success: string) {
@@ -64,7 +74,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       return false
     } finally { setBusy(false) }
   }
-  const changeStatus = (status: InvoiceStatus, success: string, day?: string) => run(() => setInvoiceStatus(invoice.id, status, day), success)
+  const changeStatus = (status: InvoiceStatus, success: string, day?: string, method?: string) => run(() => setInvoiceStatus(invoice.id, status, day, method), success)
   const saveDetail = (patch: InvoiceDetailsPatch, success: string) => run(() => updateInvoiceDetails(invoice.id, patch), success)
   const owners = users.filter((user) => user.active || user.id === invoice.ownerId)
   const open = invoice.status === 'draft' || invoice.status === 'issued'
@@ -73,6 +83,40 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const { presets } = useInvoicePresets()
   const preset = presetFor(presets, invoice.presetId)
   const documentFields = documentFieldsFor(invoice, preset)
+  const { locations } = useLocations()
+  const { methods } = usePaymentMethods()
+  const methodName = (id?: string) => methods.find((method) => method.id === id)?.name
+  const { record: contact } = useRecord('contact', invoice.contactId)
+  const recipient = contact?.email
+  const sendable = canEdit && (invoice.status === 'issued' || invoice.status === 'paid')
+  useEffect(() => {
+    let cancelled = false
+    loadInvoiceSends(invoice.id).then((rows) => { if (!cancelled) setSends(rows) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [invoice.id, sendsVersion])
+
+  async function download() {
+    setBusy(true)
+    try {
+      await downloadInvoicePdf(invoice.id, invoice.number)
+    } catch (cause) {
+      toast.error('No se pudo generar el PDF', { description: cause instanceof Error ? cause.message : undefined })
+    } finally { setBusy(false) }
+  }
+  async function send() {
+    setBusy(true)
+    try {
+      const result = await sendInvoiceEmail(invoice.id)
+      toast.success('Factura enviada', { description: result.recipient })
+      setSending(false)
+    } catch (cause) {
+      toast.error('No se pudo enviar la factura', { description: cause instanceof Error ? cause.message : undefined })
+    } finally {
+      setBusy(false)
+      setSendsVersion((v) => v + 1)
+    }
+  }
+
   function toggleDocumentField(key: DocumentField) {
     const next = documentFields.includes(key) ? documentFields.filter((field) => field !== key) : [...documentFields, key]
     void saveDetail({ documentFields: next }, 'Campos de la factura actualizados')
@@ -87,13 +131,15 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       </div>
       <div className="ml-auto flex flex-wrap gap-2">
         <Button onClick={() => navigate(`/invoices/${invoice.id}/document`)}>Ver documento</Button>
+        <Button onClick={() => { void download() }} disabled={busy}>Descargar PDF</Button>
+        {sendable && <Button onClick={() => setSending(true)} disabled={busy}>Enviar factura</Button>}
       {canEdit && <>
         {invoice.status === 'draft' && <>
           <Button onClick={() => setConfirm('delete')} disabled={busy}>Eliminar</Button>
           <Button onClick={() => navigate(`/invoices/${invoice.id}/edit`)} disabled={busy}>Editar</Button>
           <Button variant="primary" onClick={() => { void changeStatus('issued', 'Factura creada') }} disabled={busy}>Crear factura</Button>
         </>}
-        {invoice.status === 'issued' && <Button variant="primary" onClick={() => setPaying(true)} disabled={busy}>Registrar pago</Button>}
+        {invoice.status === 'issued' && <Button variant="primary" onClick={() => { setPaidMethodId(invoice.paymentMethodId ?? ''); setPaying(true) }} disabled={busy}>Registrar pago</Button>}
         {invoice.status === 'paid' && <Button onClick={() => { void changeStatus('issued', 'Pago revertido') }} disabled={busy}>Revertir pago</Button>}
         {open && <Button onClick={() => setConfirm('cancel')} disabled={busy}>Anular</Button>}
       </>}
@@ -107,7 +153,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <Field label="Contacto de facturación" value={invoice.contactId && <RecordLink type="contact" id={invoice.contactId} />} />
           <Field label="Empresa" value={invoice.companyId && <RecordLink type="company" id={invoice.companyId} />} />
           <Field label="Fecha de la factura" value={formatDay(invoice.issueDate)} />
-          <Field label="Pagado el" value={invoice.paidOn && formatDay(invoice.paidOn)} />
+          <Field label="Pagado el" value={invoice.paidOn && <>{formatDay(invoice.paidOn)}{methodName(invoice.paidMethodId) && <span className="text-navy-500"> · {methodName(invoice.paidMethodId)}</span>}</>} />
         </Card>
 
         <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
@@ -146,7 +192,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
 
       <div className="space-y-4">
         <Card className="p-4 space-y-4">
-          {TEXT_DETAILS.map((detail) => <div key={detail.key}><Label>{detail.label}</Label>
+          {TEXT_DETAILS.filter((detail) => !(locations.length && detail.key === 'pointOfSale')).map((detail) => <div key={detail.key}><Label>{detail.label}</Label>
             {editable
               ? <DetailInput value={invoice[detail.key] ?? ''} maxLength={detail.maxLength} label={detail.label} disabled={busy}
                   list={detail.key === 'pointOfSale' ? 'invoice-detail-points-of-sale' : undefined}
@@ -154,7 +200,31 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
               : <p className="text-sm text-navy-700 break-words">{invoice[detail.key] || '—'}</p>}
           </div>)}
           <datalist id="invoice-detail-points-of-sale">{pointsOfSale.map((point) => <option key={point} value={point} />)}</datalist>
+          {locations.length > 0 && <div><Label>Sede (punto de venta)</Label>
+            {editable
+              ? <Select value={invoice.locationId ?? ''} disabled={busy} className="w-full" aria-label="Sede"
+                  options={[{ value: '', label: invoice.locationId || !invoice.pointOfSale ? 'Sin sede' : `${invoice.pointOfSale} (sin sede)` },
+                    ...locations.filter((item) => item.isActive || item.id === invoice.locationId).map((item) => ({ value: item.id, label: item.isActive ? item.name : `${item.name} (inactiva)` }))]}
+                  onChange={(locationId) => { void saveDetail(locationId ? { locationId } : { locationId: null, pointOfSale: '' }, 'Sede actualizada') }} />
+              : <p className="text-sm text-navy-700">{invoice.pointOfSale || '—'}</p>}
+          </div>}
+          {methods.length > 0 && <div><Label>Método de pago</Label>
+            {editable
+              ? <Select value={invoice.paymentMethodId ?? ''} disabled={busy} className="w-full" aria-label="Método de pago"
+                  options={[{ value: '', label: 'Sin definir' }, ...paymentMethodOptions(methods, invoice.paymentMethodId)]}
+                  onChange={(paymentMethodId) => { void saveDetail({ paymentMethodId: paymentMethodId || null }, 'Método de pago actualizado') }} />
+              : <p className="text-sm text-navy-700">{methodName(invoice.paymentMethodId) ?? '—'}</p>}
+          </div>}
         </Card>
+        {sends.length > 0 && <Card className="p-4">
+          <Label>Envíos por correo</Label>
+          <ul className="space-y-1.5">{sends.map((item) => <li key={item.id} className="text-sm text-navy-700">
+            <span className="break-all">{item.recipient}</span>
+            <span className="block text-xs text-navy-500">
+              {formatDateTime(item.createdAt)} · {userById(item.createdBy)?.name ?? '—'} · {item.status === 'sent' ? 'Enviada' : item.status === 'failed' ? 'Falló' : 'En cola'}
+            </span>
+          </li>)}</ul>
+        </Card>}
         {presets.length > 1 && <Card className="p-4">
           <Label>Ajuste preestablecido</Label>
           {editable
@@ -204,15 +274,29 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     <Modal open={paying} title="Registrar pago" onClose={() => setPaying(false)}>
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault()
-        void changeStatus('paid', 'Pago registrado', paidOn).then((ok) => { if (ok) setPaying(false) })
+        void changeStatus('paid', 'Pago registrado', paidOn, paidMethodId).then((ok) => { if (ok) setPaying(false) })
       }}>
         <div><Label>Fecha de pago</Label><Input type="date" required value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
+        {methods.length > 0 && <div><Label>Método de pago</Label>
+          <Select value={paidMethodId} onChange={setPaidMethodId} className="w-full"
+            options={[{ value: '', label: 'Sin definir' }, ...paymentMethodOptions(methods, paidMethodId)]} /></div>}
         <p className="text-sm text-navy-500">Total pagado: <strong className="text-navy-700">{cop.format(invoice.total)}</strong></p>
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={() => setPaying(false)} disabled={busy}>Cancelar</Button>
           <Button type="submit" variant="primary" disabled={busy || !paidOn}>{busy ? 'Guardando…' : 'Registrar pago'}</Button>
         </div>
       </form>
+    </Modal>
+    <Modal open={sending} title="Enviar factura" onClose={() => setSending(false)}>
+      <div className="space-y-4">
+        {recipient
+          ? <p className="text-sm text-navy-700">Se enviará la factura <strong>{invoice.number}</strong> en PDF al contacto de facturación: <strong className="break-all">{recipient}</strong>.</p>
+          : <p className="text-sm text-danger-500">El contacto de facturación no tiene correo. Agrégalo en su ficha para poder enviar la factura.</p>}
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => setSending(false)} disabled={busy}>Cancelar</Button>
+          <Button variant="primary" onClick={() => { void send() }} disabled={busy || !recipient}>{busy ? 'Enviando…' : 'Enviar'}</Button>
+        </div>
+      </div>
     </Modal>
     <ConfirmDialog open={confirm === 'cancel'} busy={busy} title="Anular factura" confirmLabel="Anular"
       message={<>¿Anular la factura <strong>{invoice.number}</strong>? Deja de contar en los informes de ventas y no se puede revertir.</>}

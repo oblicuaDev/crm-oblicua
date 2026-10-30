@@ -8,6 +8,8 @@ import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useI
 import { RecordSearchSelect } from '../../components/invoices/InvoiceParts'
 import { balanceDue } from '../../lib/invoiceDisplay'
 import { paymentTermLabel, presetFor, useInvoicePresets, type InvoicePreset } from '../../lib/invoiceSettings'
+import { useLocations } from '../../lib/locations'
+import { paymentMethodOptions, usePaymentMethods } from '../../lib/paymentMethods'
 import UserPicker from '../../components/UserPicker'
 import { Button, Card, Input, MoneyInput, Select, Textarea, cop } from '../../components/ui'
 import type { Invoice, InvoiceItem } from '../../types'
@@ -69,6 +71,10 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const pointsOfSale = usePointsOfSale()
   const { presets, loading: presetsLoading } = useInvoicePresets()
   const [presetId, setPresetId] = useState(existing?.presetId ?? '')
+  const { locations, memberLocations, loading: locationsLoading } = useLocations()
+  const { methods } = usePaymentMethods()
+  const [locationId, setLocationId] = useState(existing?.locationId ?? '')
+  const [paymentMethodId, setPaymentMethodId] = useState(existing?.paymentMethodId ?? '')
   const preset = presetFor(presets, presetId)
   const termOptions = paymentTermOptions(preset.paymentTerms)
 
@@ -107,18 +113,30 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Una factura nueva se abre con el ajuste predeterminado: su término y sus comentarios, sin pisar lo ya escrito.
+  // Una factura nueva se abre con la sede de quien factura y su ajuste (o el predeterminado):
+  // su término y sus comentarios, sin pisar lo ya escrito.
   const defaultsApplied = useRef(Boolean(existing))
   useEffect(() => {
-    if (presetsLoading || defaultsApplied.current) return
+    if (presetsLoading || locationsLoading || defaultsApplied.current) return
     defaultsApplied.current = true
-    const initial = presetFor(presets)
+    const place = locations.find((item) => item.isActive && item.id === memberLocations.get(currentUser.id))
+    if (place) { setLocationId(place.id); setPointOfSale(place.name) }
+    const initial = presetFor(presets, place?.presetId ?? undefined)
     setPresetId(initial.id ?? '')
     const days = initial.defaultPaymentTerm
     setTerms((current) => (current === '0' ? String(days) : current))
     setDueDate((current) => (current === issueDate && issueDate ? addDays(issueDate, days) : current))
     setNotes((current) => current || initial.defaultComments)
-  }, [presetsLoading, presets, issueDate])
+  }, [presetsLoading, locationsLoading, presets, locations, memberLocations, currentUser.id, issueDate])
+
+  // La sede fija el punto de venta y, si tiene uno, el ajuste preestablecido.
+  function changeLocation(id: string) {
+    const place = locations.find((item) => item.id === id)
+    setLocationId(id)
+    setPointOfSale(place?.name ?? '')
+    if (place?.presetId && place.presetId !== preset.id) changePreset(place.presetId)
+    setDirty(true)
+  }
 
   // Otro ajuste trae su término de pago y sus comentarios (si no se habían cambiado).
   function changePreset(id: string) {
@@ -191,7 +209,7 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
     try {
       const savedId = await saveInvoice(existing?.id ?? null, {
         number, issueDate, dueDate, ownerId, contactId, companyId, dealId, notes,
-        clientDocument, clientContactInfo, sellerName, pointOfSale, presetId: preset.id ?? undefined,
+        clientDocument, clientContactInfo, sellerName, pointOfSale, presetId: preset.id ?? undefined, locationId, paymentMethodId,
         items: filled.map(({ key: _key, ...item }) => item),
       })
       bumpInvoices()
@@ -265,11 +283,18 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
             <Input value={clientContactInfo} maxLength={300} onChange={(e) => edit(setClientContactInfo)(e.target.value)} /></label>
           <label className="block"><FieldLabel>Vendedor</FieldLabel>
             <Input value={sellerName} maxLength={120} onChange={(e) => edit(setSellerName)(e.target.value)} /></label>
-          <label className="block"><FieldLabel>Punto de Venta</FieldLabel>
+          {locations.length > 0 ? <label className="block"><FieldLabel>Sede (punto de venta)</FieldLabel>
+            <Select value={locationId} onChange={changeLocation} className="w-full !py-2"
+              options={[{ value: '', label: locationId || !pointOfSale ? 'Sin sede' : `${pointOfSale} (sin sede)` },
+                ...locations.filter((item) => item.isActive || item.id === locationId).map((item) => ({ value: item.id, label: item.isActive ? item.name : `${item.name} (inactiva)` }))]} />
+          </label> : <label className="block"><FieldLabel>Punto de Venta</FieldLabel>
             <Input value={pointOfSale} maxLength={120} list="invoice-points-of-sale" onChange={(e) => edit(setPointOfSale)(e.target.value)} placeholder={pointsOfSale.length ? 'Elige o escribe uno' : undefined} />
-            <datalist id="invoice-points-of-sale">{pointsOfSale.map((point) => <option key={point} value={point} />)}</datalist></label>
+            <datalist id="invoice-points-of-sale">{pointsOfSale.map((point) => <option key={point} value={point} />)}</datalist></label>}
           <div><FieldLabel required>Asesor</FieldLabel>
             <UserPicker users={owners} value={ownerId} onChange={edit(setOwnerId)} className="w-full" /></div>
+          {methods.length > 0 && <label className="block"><FieldLabel>Método de pago</FieldLabel>
+            <Select value={paymentMethodId} onChange={edit(setPaymentMethodId)} className="w-full !py-2"
+              options={[{ value: '', label: 'Sin definir' }, ...paymentMethodOptions(methods, paymentMethodId)]} /></label>}
         </section>
       </div>
 

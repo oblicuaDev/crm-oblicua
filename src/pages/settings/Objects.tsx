@@ -6,6 +6,7 @@ import {
   DOCUMENT_FIELDS, MAX_DOCUMENT_FIELDS, archiveInvoicePreset, paymentTermLabel, presetErrorMessage, presetFor, saveInvoicePreset,
   setDefaultInvoicePreset, useInvoicePresets, type InvoicePreset, type InvoiceSettings,
 } from '../../lib/invoiceSettings'
+import { COMPANY_FIELDS } from '../../lib/locations'
 import InvoiceDocument from '../../components/invoices/InvoiceDocument'
 import { Button, Card, ConfirmDialog, Drawer, Input, Menu, MenuItem, Modal, Select, Textarea } from '../../components/ui'
 import { ChevronDownIcon, ExternalLinkIcon, PlusIcon, TrashIcon } from '../../components/icons'
@@ -79,16 +80,6 @@ function Accordion({ title, children }: { title: string; children: ReactNode }) 
     {open && <div className="px-4 sm:px-11 pb-6 pt-2">{children}</div>}
   </section>
 }
-
-const COMPANY_FIELDS: { key: 'companyName' | 'addressLine1' | 'addressLine2' | 'city' | 'state' | 'postalCode' | 'country'; label: string; maxLength: number }[] = [
-  { key: 'companyName', label: 'Nombre de la empresa', maxLength: 200 },
-  { key: 'addressLine1', label: 'Dirección de facturación de la empresa', maxLength: 200 },
-  { key: 'addressLine2', label: 'Dirección de facturación de la empresa 2', maxLength: 200 },
-  { key: 'city', label: 'Ciudad', maxLength: 100 },
-  { key: 'state', label: 'Departamento', maxLength: 100 },
-  { key: 'postalCode', label: 'Código postal', maxLength: 20 },
-  { key: 'country', label: 'País', maxLength: 100 },
-]
 
 const validTerm = (days: number) => Number.isInteger(days) && days >= 1 && days <= 365
 

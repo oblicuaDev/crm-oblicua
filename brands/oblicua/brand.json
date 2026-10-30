@@ -18,10 +18,10 @@
     "sidebar-active": "#4824e4",
     "sidebar-active-text": "#ffffff",
 
-    "header": "#ffffff",
-    "header-hover": "#f4f5f7",
-    "header-text": "#333333",
-    "header-border": "#e2e4e8",
+    "header": "#333333",
+    "header-hover": "#424242",
+    "header-text": "#ffffff",
+    "header-border": "#424242",
 
     "surface": "#f4f5f7",
     "auth": "#f4f5f7",
