@@ -15,13 +15,13 @@ export default function PermissionGate({
   object: ObjectType
   children: React.ReactNode
 }) {
-  const { rolePermissions } = useCrm()
+  const { effectivePermissions } = useCrm()
   const { profile } = useAuth()
 
   const role = profile?.role
   if (!role || role === 'superadmin' || role === 'admin') return <>{children}</>
 
-  const perm = rolePermissions[role as 'manager' | 'sales']?.[object]
+  const perm = effectivePermissions[object]
   if (!perm || perm.viewScope === 'none') return <Navigate to="/" replace />
 
   return <>{children}</>

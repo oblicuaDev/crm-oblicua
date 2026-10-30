@@ -34,15 +34,14 @@ const allNavItems = [
 ]
 
 function AppLayout() {
-  const { currentUser, logout, rolePermissions } = useCrm()
+  const { currentUser, logout, effectivePermissions } = useCrm()
   const { organization, profile } = useAuth()
 
-  // Superadmin y admin ven todo. Los demás solo ven lo que su rol permite.
   const role = profile?.role
   const navItems = allNavItems.filter((item) => {
     if (!item.permission) return true
     if (!role || role === 'superadmin' || role === 'admin') return true
-    const perm = rolePermissions[role as 'manager' | 'sales']?.[item.permission]
+    const perm = effectivePermissions[item.permission]
     return perm && perm.viewScope !== 'none'
   })
   const navigate = useNavigate()

@@ -9,6 +9,7 @@ import {
   reactivateMember,
 } from '../../lib/teamRepository'
 import { Avatar, Badge, Button, Card, Input, Select } from '../../components/ui'
+import UserPermissionsDrawer from '../../components/UserPermissionsDrawer'
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: 'Superadministrador',
@@ -50,6 +51,8 @@ export default function Team() {
 
   const [actionBusy,  setActionBusy]  = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
+
+  const [permTarget, setPermTarget] = useState<TeamMember | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -167,6 +170,13 @@ export default function Team() {
                     />
                     <button
                       type="button"
+                      onClick={() => setPermTarget(m)}
+                      className="text-xs text-link-500 hover:text-link-700 whitespace-nowrap"
+                    >
+                      Editar permisos
+                    </button>
+                    <button
+                      type="button"
                       disabled={actionBusy === m.id}
                       onClick={() => { void handleDeactivate(m.id) }}
                       className="text-xs text-danger-500 hover:text-danger-700 disabled:opacity-40 whitespace-nowrap"
@@ -263,6 +273,13 @@ export default function Team() {
           Solo los administradores pueden invitar nuevos miembros.
         </p>
       )}
+
+      <UserPermissionsDrawer
+        member={permTarget}
+        open={permTarget !== null}
+        onClose={() => setPermTarget(null)}
+        onSaved={() => { setPermTarget(null); void load() }}
+      />
     </div>
   )
 }
