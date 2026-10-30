@@ -125,6 +125,7 @@ function Permissions() {
                 {(Object.keys(objectLabels) as ObjectType[]).map((obj) => (
                   <td key={obj} className="py-2.5 px-3">
                     <Select
+                      aria-label={`${roleLabels[role]}: ${objectLabels[obj]}`}
                       value={perms[role][obj as ObjectType]}
                       onChange={(v) => set(role, obj as keyof PermissionSet, v as never)}
                       options={permissionOptions}

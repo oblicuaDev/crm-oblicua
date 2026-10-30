@@ -64,8 +64,9 @@ function Dashboard() {
       </h1>
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
-        <Select value={range} onChange={setRange} options={rangeOptions} />
+        <Select value={range} onChange={setRange} options={rangeOptions} aria-label="Periodo" />
         <Select
+          aria-label="Usuario"
           value={ownerFilter}
           onChange={setOwnerFilter}
           options={[

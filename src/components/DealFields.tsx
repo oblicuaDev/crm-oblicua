@@ -33,7 +33,7 @@ export default function DealFields({ deal }: { deal: Deal }) {
         onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { setAmount(deal.amount); event.currentTarget.blur() } }} />
     </div>
     <div><p className="text-xs text-navy-500 mb-0.5">Pipeline</p>
-      <Select value={deal.pipelineId} className={`w-full appearance-none hover:appearance-auto focus:appearance-auto ${INLINE_FIELD}`}
+      <Select value={deal.pipelineId} aria-label="Pipeline" className={`w-full appearance-none hover:appearance-auto focus:appearance-auto ${INLINE_FIELD}`}
         options={pipelines.map((p) => ({ value: p.id, label: p.name }))}
         onChange={(pipelineId) => {
           // Al cambiar de pipeline, el negocio entra a su primera etapa abierta.
@@ -44,7 +44,7 @@ export default function DealFields({ deal }: { deal: Deal }) {
         }} />
     </div>
     <div><p className="text-xs text-navy-500 mb-0.5">Etapa del negocio</p>
-      <Select value={deal.stageId} className={`w-full appearance-none hover:appearance-auto focus:appearance-auto ${INLINE_FIELD}`}
+      <Select value={deal.stageId} aria-label="Etapa del negocio" className={`w-full appearance-none hover:appearance-auto focus:appearance-auto ${INLINE_FIELD}`}
         options={stages.map((s) => ({ value: s.id, label: s.name }))}
         onChange={(stageId) => { void save({ stageId }, 'Etapa') }} />
     </div>

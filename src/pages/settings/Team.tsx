@@ -158,6 +158,7 @@ export default function Team() {
                 {isSuperadmin && m.id !== currentUser?.id && !m.isPending && (
                   <div className="flex items-center gap-2 shrink-0">
                     <Select
+                      aria-label={`Rol de ${m.firstName} ${m.lastName}`}
                       value={m.role}
                       disabled={actionBusy === m.id}
                       options={EDITABLE_ROLES}

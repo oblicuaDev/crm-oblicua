@@ -25,6 +25,11 @@ DirectoryIndex index.html
   # Un archivo de build que ya no existe es un 404, no la aplicación.
   RewriteRule ^assets/ - [R=404,L]
 
+  # Igual cualquier archivo que no existe (llms.txt, ai-catalog.json, .well-known/…):
+  # devolver la aplicación lo haría pasar por un archivo mal formado. Las rutas del
+  # CRM no llevan extensión.
+  RewriteRule \.[A-Za-z0-9]+$ - [R=404,L]
+
   # Rutas del CRM (/invoices/123, /reset-password…): las resuelve React Router.
   RewriteRule ^ index.html [L]
 </IfModule>

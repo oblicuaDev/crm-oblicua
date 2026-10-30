@@ -66,10 +66,12 @@ function Quotes() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           type="search"
+          aria-label="Buscar cotizaciones"
           placeholder="Buscar por título o número"
           className="w-full sm:w-60"
         />
         <Select
+          aria-label="Estado"
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -78,6 +80,7 @@ function Quotes() {
           ]}
         />
         <Select
+          aria-label="Propietario"
           value={ownerFilter}
           onChange={setOwnerFilter}
           options={[
@@ -86,6 +89,7 @@ function Quotes() {
           ]}
         />
         <Select
+          aria-label="Empresa"
           value={companyFilter}
           onChange={setCompanyFilter}
           options={[
@@ -94,6 +98,7 @@ function Quotes() {
           ]}
         />
         <Select
+          aria-label="Negocio"
           value={dealFilter}
           onChange={setDealFilter}
           options={[
