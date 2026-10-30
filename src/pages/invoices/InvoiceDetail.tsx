@@ -5,11 +5,12 @@ import { useToast } from '../../context/ToastContext'
 import { archiveInvoice, invoiceErrorMessage, itemAmounts, setInvoiceStatus, updateInvoiceDetails, type InvoiceDetailsPatch } from '../../lib/invoiceRepository'
 import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
 import { formatDay } from '../../lib/invoiceDisplay'
+import { DOCUMENT_FIELDS, MAX_DOCUMENT_FIELDS, documentFieldsFor, presetFor, useInvoicePresets } from '../../lib/invoiceSettings'
 import { InvoiceStatusBadge, RecordLink, RecordSearchSelect } from '../../components/invoices/InvoiceParts'
 import UserPicker from '../../components/UserPicker'
-import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Textarea, cop, formatDateTime } from '../../components/ui'
+import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Select, Textarea, cop, formatDateTime } from '../../components/ui'
 import { InvoiceSummaryCard } from './InvoiceEditor'
-import type { Invoice, InvoiceStatus } from '../../types'
+import type { DocumentField, Invoice, InvoiceStatus } from '../../types'
 
 type TextDetail = 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale'
 
@@ -69,6 +70,13 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const open = invoice.status === 'draft' || invoice.status === 'issued'
   const editable = canEdit && invoice.status !== 'cancelled'
   const pointsOfSale = usePointsOfSale()
+  const { presets } = useInvoicePresets()
+  const preset = presetFor(presets, invoice.presetId)
+  const documentFields = documentFieldsFor(invoice, preset)
+  function toggleDocumentField(key: DocumentField) {
+    const next = documentFields.includes(key) ? documentFields.filter((field) => field !== key) : [...documentFields, key]
+    void saveDetail({ documentFields: next }, 'Campos de la factura actualizados')
+  }
 
   return <div className="p-4 sm:p-6 max-w-6xl mx-auto">
     <Link to="/invoices" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">← Facturas</Link>
@@ -77,7 +85,9 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         <div className="flex items-center gap-3"><h1 className="text-xl font-semibold text-navy-700">Factura {invoice.number}</h1><InvoiceStatusBadge invoice={invoice} /></div>
         <p className="text-sm text-navy-500 mt-0.5">Registrada el {formatDateTime(invoice.createdAt)} por {userById(invoice.createdBy)?.name ?? '—'}</p>
       </div>
-      {canEdit && <div className="ml-auto flex flex-wrap gap-2">
+      <div className="ml-auto flex flex-wrap gap-2">
+        <Button onClick={() => navigate(`/invoices/${invoice.id}/document`)}>Ver documento</Button>
+      {canEdit && <>
         {invoice.status === 'draft' && <>
           <Button onClick={() => setConfirm('delete')} disabled={busy}>Eliminar</Button>
           <Button onClick={() => navigate(`/invoices/${invoice.id}/edit`)} disabled={busy}>Editar</Button>
@@ -86,7 +96,8 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         {invoice.status === 'issued' && <Button variant="primary" onClick={() => setPaying(true)} disabled={busy}>Registrar pago</Button>}
         {invoice.status === 'paid' && <Button onClick={() => { void changeStatus('issued', 'Pago revertido') }} disabled={busy}>Revertir pago</Button>}
         {open && <Button onClick={() => setConfirm('cancel')} disabled={busy}>Anular</Button>}
-      </div>}
+      </>}
+      </div>
     </div>
     {!canEdit && invoice.status !== 'cancelled' && <p className="mb-4 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede modificar esta factura.</p>}
 
@@ -144,6 +155,28 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           </div>)}
           <datalist id="invoice-detail-points-of-sale">{pointsOfSale.map((point) => <option key={point} value={point} />)}</datalist>
         </Card>
+        {presets.length > 1 && <Card className="p-4">
+          <Label>Ajuste preestablecido</Label>
+          {editable
+            ? <Select value={preset.id ?? ''} disabled={busy} className="w-full" aria-label="Ajuste preestablecido"
+                options={presets.map((item) => ({ value: item.id ?? '', label: item.isDefault ? `${item.name} (predeterminado)` : item.name }))}
+                onChange={(presetId) => { if (presetId !== preset.id) void saveDetail({ presetId, documentFields: null }, 'Ajuste preestablecido actualizado') }} />
+            : <p className="text-sm text-navy-700">{preset.name}</p>}
+          <p className="text-xs text-navy-500 mt-1">Define cómo se ve el documento de la factura.</p>
+        </Card>}
+        {preset.allowFieldChanges && <Card className="p-4">
+          <Label>Campos en el documento</Label>
+          <p className="text-xs text-navy-500 mb-2">Van junto al número y las fechas (hasta {MAX_DOCUMENT_FIELDS}).</p>
+          <div className="space-y-1.5">{DOCUMENT_FIELDS.map((field) => {
+            const checked = documentFields.includes(field.key)
+            return <label key={field.key} className="flex items-center gap-2 text-sm text-navy-700">
+              <input type="checkbox" className="w-4 h-4 accent-primary" checked={checked}
+                disabled={!editable || busy || (!checked && documentFields.length >= MAX_DOCUMENT_FIELDS)}
+                onChange={() => toggleDocumentField(field.key)} />
+              {field.label}
+            </label>
+          })}</div>
+        </Card>}
         <Card className="p-4 space-y-4">
           <p className="text-xs text-navy-500">Estos datos se pueden corregir aun después de crear la factura.</p>
           <div><Label>Asesor</Label>

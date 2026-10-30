@@ -176,6 +176,9 @@ export type InvoiceItem = {
   taxRate: number
 }
 
+/** Datos de la factura que pueden ir en su documento junto al número y las fechas. */
+export type DocumentField = 'client_document' | 'client_contact_info' | 'seller_name' | 'point_of_sale' | 'owner' | 'deal'
+
 /** Factura registrada en el CRM (la emisión fiscal ocurre fuera). */
 export type Invoice = {
   id: string
@@ -197,6 +200,10 @@ export type Invoice = {
   clientContactInfo?: string
   sellerName?: string
   pointOfSale?: string
+  /** Ajuste preestablecido con que se presenta; sin valor, el predeterminado. */
+  presetId?: string
+  /** Datos propios de su documento; sin valor usa los del ajuste. */
+  documentFields?: DocumentField[]
   /** Los calcula la base a partir de las líneas. */
   subtotal: number
   discountTotal: number

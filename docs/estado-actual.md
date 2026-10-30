@@ -706,6 +706,30 @@ vencimiento), elementos de pedido, «Resumen» y «Comentarios».
   recientes y «+ Agregar», que abre el registro ya relacionado
   (`/invoices/new?deal=…`; con un negocio completa contacto y empresa
   asociados).
+- **Documento** (`/invoices/:id/document`, botón «Ver documento» de la ficha):
+  la factura como la muestra HubSpot (logo, empresa, «Facturar a», número y
+  fechas, productos y servicios, totales y comentarios), fuera del menú de la
+  app. «Descargar» abre la impresión del navegador (guardar como PDF).
+- **Ajustes preestablecidos** (Configuración → Objetos → Facturas, solo
+  administradores; tabla `invoice_presets`): varios por cuenta con nombre
+  único y **uno predeterminado** (`set_default_invoice_preset`); el
+  predeterminado no se elimina y los demás se archivan. Sin ninguno guardado
+  vale el predeterminado de `lib/invoiceSettings.ts` (se guarda al primer
+  cambio). Cada ajuste define título del documento, hasta cuatro **campos
+  personalizados** del documento (cédula, correo y teléfono, vendedor, punto
+  de venta, asesor, negocio) y si cada factura puede cambiarlos
+  (`invoices.document_fields`), información de la empresa, **términos de pago
+  neto** (los que ofrece el editor) y el predeterminado, comentarios
+  predeterminados, ID fiscales y aviso de divisa e impuestos. «Crear ajuste
+  preestablecido» copia la vista actual. «Vista previa» muestra el documento
+  con datos de ejemplo.
+- **Ajuste de cada factura** (`invoices.preset_id`, por `save_invoice`): al
+  crearla se elige (por defecto el predeterminado) y trae su término de pago y
+  sus comentarios; en la ficha se puede cambiar. Si su ajuste se elimina, la
+  factura se muestra con el predeterminado. Un trigger impide asignar uno
+  eliminado o de otra cuenta y cambiar los campos si el ajuste no lo permite. No se trasladaron de HubSpot el botón «Pagar ahora»
+  ni el periodo de las facturas de suscripción: el CRM no cobra ni tiene
+  suscripciones.
 
 ### Webhooks y API (Configuración → Webhooks y API)
 
@@ -915,6 +939,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 41. `20261111110000_sales_by_product.sql` — `get_sales_by_product`: líneas de factura agrupadas por producto del catálogo o por nombre.
 42. `20261111120000_report_exports.sql` — bucket privado `report-exports` y `report_exports` (exportaciones en segundo plano, límite de 5 por hora).
 43. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
+- `20261114090000_invoice_presets.sql` — `invoice_presets` (ajustes preestablecidos de facturas, varios por cuenta y uno predeterminado; los cambian los administradores), `set_default_invoice_preset`, `invoices.preset_id` e `invoices.document_fields`, y `save_invoice` con el ajuste.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -934,7 +959,7 @@ for t in account_registration contact_module contact_owner activities company_mo
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module webhooks_api visafacil_deal_automation sales_reports report_exports; do
+         product_catalog invoice_module invoice_presets webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

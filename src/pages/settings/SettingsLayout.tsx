@@ -11,6 +11,7 @@ const allTabs = [
   { to: '/settings/fields',       label: 'Campos',          adminOnly: true  },
   { to: '/settings/pipelines',    label: 'Pipelines',       adminOnly: true  },
   { to: '/settings/products',     label: 'Productos',       adminOnly: true  },
+  { to: '/settings/objects',      label: 'Objetos',         adminOnly: true  },
   { to: '/settings/branding',     label: 'Marca',           adminOnly: true  },
   { to: '/settings/integrations', label: 'Integraciones',   adminOnly: false },
   { to: '/settings/webhooks',     label: 'Webhooks y API',  adminOnly: true  },

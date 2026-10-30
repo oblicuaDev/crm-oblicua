@@ -202,7 +202,7 @@ begin
       'client_document', ' 1010 ', 'client_contact_info', 'ana@example.invalid 3001234567', 'seller_name', 'ANA', 'point_of_sale', 'Principal'),
     jsonb_build_array(jsonb_build_object('name', 'Asesoría', 'quantity', 1, 'unit_price', 1)));
   if (select row(number, client_document, client_contact_info, seller_name, point_of_sale) from public.invoices where id = own)
-      is distinct from row('FV-301', '1010', 'ana@example.invalid 3001234567', 'ANA', 'Principal')::record then
+      is distinct from row('FV-301'::text, '1010'::text, 'ana@example.invalid 3001234567'::text, 'ANA'::text, 'Principal'::text) then
     raise exception 'No se guardaron los datos de la venta';
   end if;
   if public.next_invoice_number() is distinct from 'FV-302' then raise exception 'El número sugerido no avanzó'; end if;

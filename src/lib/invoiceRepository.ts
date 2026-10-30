@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Invoice, InvoiceItem, InvoiceStatus } from '../types'
+import type { DocumentField, Invoice, InvoiceItem, InvoiceStatus } from '../types'
 
 type ItemRow = {
   product_id: string | null; position: number; name: string; description: string | null; unit: string | null
@@ -8,14 +8,14 @@ type ItemRow = {
 type InvoiceRow = {
   id: string; number: string; status: InvoiceStatus; issue_date: string; due_date: string | null; paid_on: string | null
   owner_id: string; contact_id: string | null; company_id: string | null; deal_id: string | null; notes: string | null
-  client_document: string | null; client_contact_info: string | null; seller_name: string | null; point_of_sale: string | null
+  client_document: string | null; client_contact_info: string | null; seller_name: string | null; point_of_sale: string | null; preset_id: string | null; document_fields: DocumentField[] | null
   subtotal: number | string; discount_total: number | string; tax_total: number | string; total: number | string
   created_by: string; created_at: string; invoice_items: ItemRow[]
 }
 
 // Las líneas vienen con la factura; las archivadas (versiones anteriores) se descartan al leer.
 const INVOICE_COLUMNS = 'id,number,status,issue_date,due_date,paid_on,owner_id,contact_id,company_id,deal_id,notes,'
-  + 'client_document,client_contact_info,seller_name,point_of_sale,subtotal,discount_total,tax_total,total,created_by,created_at,'
+  + 'client_document,client_contact_info,seller_name,point_of_sale,preset_id,document_fields,subtotal,discount_total,tax_total,total,created_by,created_at,'
   + 'invoice_items(product_id,position,name,description,unit,quantity,unit_price,discount_pct,tax_rate,deleted_at)'
 
 function invoiceFromRow(row: InvoiceRow): Invoice {
@@ -24,7 +24,7 @@ function invoiceFromRow(row: InvoiceRow): Invoice {
     paidOn: row.paid_on ?? undefined, ownerId: row.owner_id, contactId: row.contact_id ?? undefined,
     companyId: row.company_id ?? undefined, dealId: row.deal_id ?? undefined, notes: row.notes ?? undefined,
     clientDocument: row.client_document ?? undefined, clientContactInfo: row.client_contact_info ?? undefined,
-    sellerName: row.seller_name ?? undefined, pointOfSale: row.point_of_sale ?? undefined,
+    sellerName: row.seller_name ?? undefined, pointOfSale: row.point_of_sale ?? undefined, presetId: row.preset_id ?? undefined, documentFields: row.document_fields ?? undefined,
     subtotal: Number(row.subtotal), discountTotal: Number(row.discount_total), taxTotal: Number(row.tax_total), total: Number(row.total),
     createdBy: row.created_by, createdAt: row.created_at,
     items: (row.invoice_items ?? []).filter((item) => !item.deleted_at).sort((a, b) => a.position - b.position).map((item) => ({
@@ -64,6 +64,8 @@ export function invoiceErrorMessage(cause: unknown): string {
   if (message.includes('no cambia de número')) return 'Una factura emitida no cambia de número, fecha ni cliente.'
   if (message.includes('líneas de una factura en borrador')) return 'Solo se cambian las líneas de una factura en borrador.'
   if (message.includes('anulada')) return 'La factura está anulada.'
+  if (message.includes('campos personalizados de la factura')) return 'El ajuste preestablecido no permite cambiar los campos personalizados de la factura.'
+  if (message.includes('ajuste preestablecido no existe')) return 'El ajuste preestablecido ya no existe. Elige otro.'
   if (message.includes('propietario debe ser')) return 'El asesor debe ser un usuario activo de la cuenta.'
   if (message.includes('archivad')) return 'El cliente o el negocio ya no está disponible.'
   if (message.includes('no tienes permiso') || error?.code === '42501') return 'Solo el asesor, quien la registró o un administrador puede editar esta factura.'
@@ -138,7 +140,7 @@ export async function loadInvoicesByIds(ids: string[]) {
 }
 
 export type InvoiceInput = Pick<Invoice, 'number' | 'issueDate' | 'dueDate' | 'ownerId' | 'contactId' | 'companyId' | 'dealId' | 'notes'
-  | 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale' | 'items'>
+  | 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale' | 'presetId' | 'items'>
 
 /** Guarda el borrador y reemplaza sus líneas en una sola transacción (función save_invoice). */
 export async function saveInvoice(id: string | null, input: InvoiceInput) {
@@ -148,7 +150,7 @@ export async function saveInvoice(id: string | null, input: InvoiceInput) {
       number: input.number.trim(), issue_date: input.issueDate, due_date: input.dueDate || null, owner_id: input.ownerId,
       contact_id: input.contactId || null, company_id: input.companyId || null, deal_id: input.dealId || null, notes: input.notes?.trim() || null,
       client_document: input.clientDocument?.trim() || null, client_contact_info: input.clientContactInfo?.trim() || null,
-      seller_name: input.sellerName?.trim() || null, point_of_sale: input.pointOfSale?.trim() || null,
+      seller_name: input.sellerName?.trim() || null, point_of_sale: input.pointOfSale?.trim() || null, preset_id: input.presetId || null,
     },
     p_items: input.items.map((item) => ({
       product_id: item.productId || null, name: item.name.trim(), description: item.description?.trim() || null, unit: item.unit?.trim() || null,
@@ -168,7 +170,7 @@ export async function setInvoiceStatus(id: string, status: InvoiceStatus, paidOn
 }
 
 export type InvoiceDetailsPatch = Partial<Pick<Invoice, 'ownerId' | 'dealId' | 'dueDate' | 'notes'
-  | 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale'>>
+  | 'clientDocument' | 'clientContactInfo' | 'sellerName' | 'pointOfSale'>> & { presetId?: string | null; documentFields?: DocumentField[] | null }
 
 /** Cambios que siguen permitidos tras emitir: asesor, negocio, vencimiento, comentarios y datos de la venta. */
 export async function updateInvoiceDetails(id: string, patch: InvoiceDetailsPatch) {
@@ -181,6 +183,8 @@ export async function updateInvoiceDetails(id: string, patch: InvoiceDetailsPatc
   if (patch.clientContactInfo !== undefined) row.client_contact_info = patch.clientContactInfo.trim() || null
   if (patch.sellerName !== undefined) row.seller_name = patch.sellerName.trim() || null
   if (patch.pointOfSale !== undefined) row.point_of_sale = patch.pointOfSale.trim() || null
+  if (patch.presetId !== undefined) row.preset_id = patch.presetId
+  if (patch.documentFields !== undefined) row.document_fields = patch.documentFields
   const { data, error } = await supabase.from('invoices').update(row).eq('id', id).select('id').single()
   if (error || !data) throw error ?? new Error('No se pudo actualizar la factura')
 }
