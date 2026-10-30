@@ -12,8 +12,10 @@ values (current_setting('qa.tc_a')::uuid, current_setting('qa.tc_org')::uuid, 'c
 insert into public.user_table_columns(user_id, organization_id, object_type, field_ids)
 values (current_setting('qa.tc_a')::uuid, current_setting('qa.tc_org')::uuid, 'contact', '{}')
 on conflict (user_id, object_type) do update set field_ids = excluded.field_ids;
+update public.user_table_columns set column_order = array['owner', 'email'] where object_type = 'contact';
 do $$
 begin
+  if (select column_order[1] from public.user_table_columns where object_type = 'contact') <> 'owner' then raise exception 'No se guardó el orden'; end if;
   if (select cardinality(field_ids) from public.user_table_columns where object_type = 'contact') <> 0 then raise exception 'No se actualizaron las columnas'; end if;
   begin
     insert into public.user_table_columns(user_id, organization_id, object_type) values (current_setting('qa.tc_a')::uuid, current_setting('qa.tc_org')::uuid, 'otra');

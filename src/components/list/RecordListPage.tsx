@@ -116,6 +116,25 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const tableColumns = useTableColumns(objectType)
   const addedColumns = tableColumns.fieldIds.map((id) => fieldsFor(objectType).find((field) => field.id === id)).filter((field): field is CustomField => Boolean(field))
   const availableColumns = fieldsFor(objectType).filter((field) => !tableColumns.fieldIds.includes(field.id))
+  // Orden del usuario; la primera columna es fija y lo que no esté guardado va al final.
+  const columnByKey = new Map(columns.map((column) => [column.key, column]))
+  const fieldByKey = new Map(addedColumns.map((field) => [`cf:${field.id}`, field]))
+  const movableKeys = [...columns.slice(1).map((column) => column.key), ...fieldByKey.keys()]
+  const savedPosition = (key: string) => { const at = tableColumns.order.indexOf(key); return at < 0 ? tableColumns.order.length : at }
+  const tableKeys = [columns[0].key, ...[...movableKeys].sort((a, b) => savedPosition(a) - savedPosition(b))]
+  const [draggingColumn, setDraggingColumn] = useState<string | null>(null)
+  const [dropColumn, setDropColumn] = useState<string | null>(null)
+  /** Ocupa el lugar de la columna donde se soltó: a la derecha queda después de ella; a la izquierda, antes. */
+  function moveColumn(target: string) {
+    const source = draggingColumn
+    setDraggingColumn(null)
+    setDropColumn(null)
+    if (!source || source === target) return
+    const keys = tableKeys.slice(1)
+    const next = keys.filter((key) => key !== source)
+    next.splice(keys.indexOf(target), 0, source)
+    void tableColumns.saveOrder(next)
+  }
   const activeCount = addedFields.filter((field) => filters[field.key]).length + [ownerFilter, dateFrom, dateTo].filter(Boolean).length
   const [page, setPage] = useState(1)
   // Cualquier cambio de búsqueda, filtros u orden vuelve a la primera página.
@@ -218,27 +237,47 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     {alternateView ? alternateView(query, setPreviewId) : <>
     <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[650px]">
       <thead><tr className="border-b border-border-light text-left text-navy-500">
-        {columns.map((column, index) => column.sortable || column.key === 'createdAt'
-          ? <SortableHeader key={column.key} label={column.label} column={column.key} sort={sort} onSort={setSort} className={index === 0 ? stickyFirst : ''} />
-          : <th key={column.key} scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${index === 0 ? stickyFirst : ''}`}>{column.label}</th>)}
-        {addedColumns.map((field) => <th key={field.id} scope="col" className="group/col py-3 px-4 font-medium whitespace-nowrap">
-          <span className="inline-flex items-center gap-1.5">{field.label}
-            <button type="button" onClick={() => { void tableColumns.save(tableColumns.fieldIds.filter((id) => id !== field.id)) }}
-              aria-label={`Quitar columna ${field.label}`} title="Quitar columna"
-              className="text-base leading-none opacity-0 group-hover/col:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>
-          </span>
-        </th>)}
+        {tableKeys.map((key, index) => {
+          const column = columnByKey.get(key)
+          const field = fieldByKey.get(key)
+          // La primera columna queda anclada: no se arrastra ni recibe otras antes.
+          const drag = index === 0 ? {} : {
+            draggable: true,
+            onDragStart: (event: React.DragEvent) => { event.dataTransfer.effectAllowed = 'move'; setDraggingColumn(key) },
+            onDragEnd: () => { setDraggingColumn(null); setDropColumn(null) },
+            onDragOver: (event: React.DragEvent) => { if (draggingColumn) { event.preventDefault(); setDropColumn(key) } },
+            onDrop: (event: React.DragEvent) => { event.preventDefault(); moveColumn(key) },
+          }
+          const dragClass = index === 0 ? stickyFirst : `cursor-grab active:cursor-grabbing ${dropColumn === key && draggingColumn && draggingColumn !== key
+            ? tableKeys.indexOf(draggingColumn) < index ? 'shadow-[inset_-2px_0_0_var(--color-link-500)]' : 'shadow-[inset_2px_0_0_var(--color-link-500)]' : ''} ${draggingColumn === key ? 'opacity-50' : ''}`
+          if (field) return <th key={key} {...drag} scope="col" className={`group/col py-3 px-4 font-medium whitespace-nowrap ${dragClass}`}>
+            <span className="inline-flex items-center gap-1.5">{field.label}
+              <button type="button" onClick={() => { void tableColumns.save(tableColumns.fieldIds.filter((id) => id !== field.id)) }}
+                aria-label={`Quitar columna ${field.label}`} title="Quitar columna"
+                className="text-base leading-none opacity-0 group-hover/col:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>
+            </span>
+          </th>
+          if (!column) return null
+          return column.sortable || column.key === 'createdAt'
+            ? <SortableHeader key={key} {...drag} label={column.label} column={column.key} sort={sort} onSort={setSort} className={dragClass} />
+            : <th key={key} {...drag} scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${dragClass}`}>{column.label}</th>
+        })}
         <th scope="col" className="py-2 px-3 w-12"><AddColumnButton fields={availableColumns} hasFields={fieldsFor(objectType).length > 0}
           onAdd={(field) => { void tableColumns.save([...tableColumns.fieldIds, field.id]) }} /></th>
       </tr></thead><tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>
         {loading && pageRows.length === 0 && <TableSkeleton columns={columns.length + addedColumns.length + 1} />}
         {pageRows.map((record) => <tr key={record.id} className={`group border-b border-border-light last:border-0 hover:bg-canvas ${previewId === record.id ? 'bg-canvas' : ''}`}>
-        {columns.map((column, index) => <td key={column.key} className={`whitespace-nowrap ${column.className ?? 'py-3 px-4 text-navy-700'} ${index === 0 ? `${stickyFirst} group-hover:bg-canvas ${previewId === record.id ? '!bg-canvas' : ''}` : ''}`}>
-          {column.render(record, { openPreview: () => setPreviewId(record.id) })}
-        </td>)}
-        {addedColumns.map((field) => {
-          const value = fieldDisplay(field, valuesFor(objectType, record.id)[field.key])
-          return <td key={field.id} className="whitespace-nowrap py-3 px-4 text-navy-700"><span className="block max-w-64 truncate" title={value}>{value}</span></td>
+        {tableKeys.map((key, index) => {
+          const column = columnByKey.get(key)
+          const field = fieldByKey.get(key)
+          if (field) {
+            const value = fieldDisplay(field, valuesFor(objectType, record.id)[field.key])
+            return <td key={key} className="whitespace-nowrap py-3 px-4 text-navy-700"><span className="block max-w-64 truncate" title={value}>{value}</span></td>
+          }
+          if (!column) return null
+          return <td key={key} className={`whitespace-nowrap ${column.className ?? 'py-3 px-4 text-navy-700'} ${index === 0 ? `${stickyFirst} group-hover:bg-canvas ${previewId === record.id ? '!bg-canvas' : ''}` : ''}`}>
+            {column.render(record, { openPreview: () => setPreviewId(record.id) })}
+          </td>
         })}
         <td aria-hidden="true" />
       </tr>)}</tbody></table>

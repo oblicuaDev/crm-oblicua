@@ -339,16 +339,17 @@ export function SortableHeader<K extends string>({
   sort,
   onSort,
   className = '',
+  ...thProps
 }: {
   label: string
   column: K
   sort: SortState<K>
   onSort: (next: SortState<K>) => void
   className?: string
-}) {
+} & Omit<React.ThHTMLAttributes<HTMLTableCellElement>, 'className'>) {
   const active = sort.key === column
   return (
-    <th scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>
+    <th {...thProps} scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>
       <button
         type="button"
         onClick={() => onSort({ key: column, direction: active && sort.direction === 'asc' ? 'desc' : 'asc' })}
