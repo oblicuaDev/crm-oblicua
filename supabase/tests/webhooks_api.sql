@@ -25,22 +25,36 @@ declare
   endpoint uuid;
   v_secret text;
 begin
-  -- Destino: solo https y eventos del catálogo.
+  -- Destino: solo https, eventos del catálogo (nombres de HubSpot) y propertyChange con al menos una propiedad.
   begin
     insert into public.webhook_endpoints(organization_id, name, url, events, created_by)
-    values (current_setting('qa.w_org_a')::uuid, 'Inseguro', 'http://example.com/hook', array['contact.created'], current_setting('qa.w_a')::uuid);
+    values (current_setting('qa.w_org_a')::uuid, 'Inseguro', 'http://example.com/hook', array['contact.creation'], current_setting('qa.w_a')::uuid);
     raise exception 'Se aceptó un destino http';
   exception when check_violation then null;
   end;
   begin
     insert into public.webhook_endpoints(organization_id, name, url, events, created_by)
-    values (current_setting('qa.w_org_a')::uuid, 'Inventado', 'https://example.com/hook', array['contact.deleted'], current_setting('qa.w_a')::uuid);
+    values (current_setting('qa.w_org_a')::uuid, 'Anterior', 'https://example.com/hook', array['contact.created'], current_setting('qa.w_a')::uuid);
     raise exception 'Se aceptó un evento fuera del catálogo';
   exception when check_violation then null;
   end;
-  insert into public.webhook_endpoints(organization_id, name, url, events, created_by)
+  begin
+    insert into public.webhook_endpoints(organization_id, name, url, events, created_by)
+    values (current_setting('qa.w_org_a')::uuid, 'Sin propiedades', 'https://example.com/hook', array['deal.propertyChange'], current_setting('qa.w_a')::uuid);
+    raise exception 'Se aceptó propertyChange sin propiedades';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.webhook_endpoints(organization_id, name, url, events, properties, created_by)
+    values (current_setting('qa.w_org_a')::uuid, 'Propiedad suelta', 'https://example.com/hook', array['contact.creation'], array['deal.amount'], current_setting('qa.w_a')::uuid);
+    raise exception 'Se aceptó una propiedad sin su propertyChange';
+  exception when check_violation then null;
+  end;
+  insert into public.webhook_endpoints(organization_id, name, url, events, properties, created_by)
   values (current_setting('qa.w_org_a')::uuid, 'Automatizaciones', 'https://hooks.example.com/oblicua',
-    array['contact.created', 'deal.stage_changed', 'deal.won'], current_setting('qa.w_a')::uuid)
+    array['contact.creation', 'contact.deletion', 'contact.restore', 'contact.propertyChange', 'contact.associationChange',
+      'deal.associationChange', 'deal.stage_changed', 'deal.won'],
+    array['contact.phone', 'contact.documento'], current_setting('qa.w_a')::uuid)
   returning id into endpoint;
   perform set_config('qa.w_endpoint', endpoint::text, true);
   -- El secreto no se lee con SELECT; se revela y se rota con funciones de administrador.
@@ -58,14 +72,27 @@ $$;
 -- Eventos: se registran solo los suscritos, con espera antes del primer intento.
 insert into public.contacts(organization_id, first_name, last_name, email, phone, created_by)
 values (current_setting('qa.w_org_a')::uuid, 'Ana', 'Viajera', 'ana.webhook@example.invalid', '3001234567', current_setting('qa.w_a')::uuid);
-update public.contacts set phone = '3109998877' where email = 'ana.webhook@example.invalid';
+-- Solo la propiedad suscrita (phone), no el apellido.
+update public.contacts set phone = '3109998877', last_name = 'Viajera Frecuente' where email = 'ana.webhook@example.invalid';
+insert into public.contact_custom_values(organization_id, contact_id, field_id, value, created_by)
+select current_setting('qa.w_org_a')::uuid, c.id, f.id, '1020304050', current_setting('qa.w_a')::uuid
+from public.contacts c, public.custom_fields f where c.email = 'ana.webhook@example.invalid' and f.field_key = 'documento';
+-- deal.creation no está suscrito; la asociación llega por los dos lados.
 insert into public.deals(organization_id, name, amount, pipeline_id, stage_id, created_by)
 select current_setting('qa.w_org_a')::uuid, 'Visa Ana', 900000, s.pipeline_id, s.id, current_setting('qa.w_a')::uuid
 from public.pipeline_stages s where s.name = 'Nuevo';
+insert into public.deal_contacts(organization_id, deal_id, contact_id, created_by)
+select current_setting('qa.w_org_a')::uuid, d.id, c.id, current_setting('qa.w_a')::uuid
+from public.deals d, public.contacts c where d.name = 'Visa Ana' and c.email = 'ana.webhook@example.invalid';
 update public.deals set stage_id = (select id from public.pipeline_stages where name = 'Aprobada') where name = 'Visa Ana';
 do $$
+declare
+  v_contact uuid := (select id from public.contacts where email = 'ana.webhook@example.invalid');
+  v_deal uuid := (select id from public.deals where name = 'Visa Ana');
 begin
-  if (select array_agg(event order by event) from public.webhook_deliveries) is distinct from array['contact.created', 'deal.stage_changed', 'deal.won'] then
+  -- Dos asociaciones del contacto: la empresa automática por dominio (CONTACT_TO_COMPANY) y el negocio.
+  if (select array_agg(event order by event) from public.webhook_deliveries) is distinct from array['contact.associationChange', 'contact.associationChange',
+      'contact.creation', 'contact.propertyChange', 'contact.propertyChange', 'contact.propertyChange', 'deal.associationChange', 'deal.stage_changed', 'deal.won'] then
     raise exception 'Eventos inesperados: %', (select array_agg(event order by event) from public.webhook_deliveries);
   end if;
   if exists (select 1 from public.webhook_deliveries where payload is not null or status <> 'pending' or next_attempt_at <= now()) then
@@ -74,12 +101,40 @@ begin
   if (select previous->>'stage_outcome' from public.webhook_deliveries where event = 'deal.won') <> 'open' then
     raise exception 'Falta la etapa anterior en deal.won';
   end if;
-  -- contact.updated con los valores anteriores al suscribirse.
-  update public.webhook_endpoints set events = events || array['contact.updated'] where id = current_setting('qa.w_endpoint')::uuid;
-  update public.contacts set phone = '3000000000', last_name = 'Viajera' where email = 'ana.webhook@example.invalid';
-  if (select previous from public.webhook_deliveries where event = 'contact.updated') is distinct from '{"phone": "3109998877"}'::jsonb then
-    raise exception 'previous inesperado: %', (select previous from public.webhook_deliveries where event = 'contact.updated');
+  -- propertyChange: el valor al crear, el cambio con su valor anterior y el campo personalizado por su clave.
+  if (select array_agg(details order by details->>'propertyName', details->>'previousValue' nulls first) from public.webhook_deliveries where event = 'contact.propertyChange')
+      is distinct from array[
+        '{"propertyName": "documento", "propertyValue": "1020304050", "previousValue": null}'::jsonb,
+        '{"propertyName": "phone", "propertyValue": "3001234567", "previousValue": null}'::jsonb,
+        '{"propertyName": "phone", "propertyValue": "3109998877", "previousValue": "3001234567"}'::jsonb] then
+    raise exception 'propertyChange inesperado: %', (select array_agg(details) from public.webhook_deliveries where event = 'contact.propertyChange');
   end if;
+  if (select details from public.webhook_deliveries where event = 'deal.associationChange') is distinct from jsonb_build_object('associationType', 'DEAL_TO_CONTACT',
+      'fromObjectId', v_deal, 'toObjectId', v_contact, 'associationRemoved', false, 'isPrimaryAssociation', false)
+      or (select row(object_id, details->>'toObjectId') from public.webhook_deliveries
+          where event = 'contact.associationChange' and details->>'associationType' = 'CONTACT_TO_DEAL')
+        is distinct from row(v_contact, v_deal::text)
+      or not exists (select 1 from public.webhook_deliveries where event = 'contact.associationChange' and details->>'associationType' = 'CONTACT_TO_COMPANY') then
+    raise exception 'associationChange inesperado';
+  end if;
+  -- Quitar la asociación.
+  update public.deal_contacts set deleted_at = now(), deleted_by = current_setting('qa.w_a')::uuid where deal_id = v_deal;
+  if (select count(*) from public.webhook_deliveries where event like '%.associationChange' and (details->>'associationRemoved')::boolean) <> 2 then
+    raise exception 'Faltan los eventos de la asociación quitada';
+  end if;
+end;
+$$;
+-- Archivar y restaurar (la interfaz aún no archiva contactos: lo hace una integración o un script).
+reset role;
+update public.contacts set deleted_at = now(), deleted_by = current_setting('qa.w_a')::uuid where email = 'ana.webhook@example.invalid';
+update public.contacts set deleted_at = null, deleted_by = null where email = 'ana.webhook@example.invalid';
+set local role authenticated;
+do $$
+begin
+  if (select count(*) from public.webhook_deliveries where event in ('contact.deletion', 'contact.restore')) <> 2 then
+    raise exception 'Faltan los eventos de archivo y restauración';
+  end if;
+  update public.contacts set phone = '3000000000' where email = 'ana.webhook@example.invalid';
 end;
 $$;
 
@@ -139,15 +194,23 @@ do $$
 declare
   claimed record;
   first_payload jsonb;
-  delivery uuid := (select id from public.webhook_deliveries where event = 'contact.created');
+  delivery uuid := (select id from public.webhook_deliveries where event = 'contact.creation');
+  pending integer := (select count(*) from public.webhook_deliveries where status = 'pending');
+  property_payload jsonb;
 begin
-  if (select count(*) from public.claim_webhook_deliveries(10)) <> 4 then raise exception 'No se tomaron los 4 envíos'; end if;
-  if exists (select 1 from public.claim_webhook_deliveries(10)) then raise exception 'Se tomó dos veces un envío bloqueado'; end if;
+  if (select count(*) from public.claim_webhook_deliveries(100)) <> pending then raise exception 'No se tomaron los % envíos', pending; end if;
+  if exists (select 1 from public.claim_webhook_deliveries(100)) then raise exception 'Se tomó dos veces un envío bloqueado'; end if;
   first_payload := (select payload from public.webhook_deliveries where id = delivery);
-  if first_payload->>'event' <> 'contact.created' or first_payload->'data'->>'email' <> 'ana.webhook@example.invalid'
+  if first_payload->>'event' <> 'contact.creation' or first_payload->'data'->>'email' <> 'ana.webhook@example.invalid'
       or first_payload->'data'->>'phone' <> '3000000000' or first_payload->'data'->'owner'->>'id' <> current_setting('qa.w_a')
-      or first_payload->>'id' <> (select event_id::text from public.webhook_deliveries where id = delivery) then
+      or first_payload->>'id' <> (select event_id::text from public.webhook_deliveries where id = delivery)
+      or first_payload->>'objectId' <> first_payload->'data'->>'id' or (first_payload->>'occurredAt')::bigint < 1700000000000 then
     raise exception 'Payload inesperado: %', first_payload;
+  end if;
+  -- Los campos de HubSpot van en el primer nivel del sobre.
+  property_payload := (select payload from public.webhook_deliveries where event = 'contact.propertyChange' and details->>'previousValue' = '3109998877');
+  if property_payload->>'propertyName' <> 'phone' or property_payload->>'propertyValue' <> '3000000000' or property_payload->'data'->>'phone' <> '3000000000' then
+    raise exception 'Payload de propertyChange inesperado: %', property_payload;
   end if;
   if (select payload->'data'->'stage'->>'outcome' from public.webhook_deliveries where event = 'deal.won') <> 'won' then
     raise exception 'deal.won sin la etapa ganada';
@@ -186,7 +249,7 @@ begin
     raise exception 'No se reabrió el envío';
   end if;
   begin
-    perform public.retry_webhook_delivery((select id from public.webhook_deliveries where event = 'contact.created'));
+    perform public.retry_webhook_delivery((select id from public.webhook_deliveries where event = 'contact.creation'));
     raise exception 'Se reintentó un envío exitoso';
   exception when raise_exception then
     if sqlerrm = 'Se reintentó un envío exitoso' then raise; end if;

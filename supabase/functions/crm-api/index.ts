@@ -9,8 +9,13 @@
 // Referencia de rutas y errores: docs/webhooks-api.md.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4'
 import {
-  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, matchRoute, pageParams, parseContactInput, parseDealInput, type ApiRoute,
+  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, matchRoute, pageParams, parseContactInput, parseContactPatch, parseDealInput, parseDealSearch,
+  parseInvoiceInput, parseNoteInput, parseTaskInput, type ApiRoute,
 } from '../_shared/integrations.ts'
+
+/** Vigencia de los enlaces firmados de los adjuntos (segundos): 1 hora por defecto, hasta 7 días con ?expires_in=. */
+const ATTACHMENT_URL_TTL = 3600
+const ATTACHMENT_URL_MAX_TTL = 7 * 24 * 3600
 
 type KeyContext = { api_key_id: string; organization_id: string; user_id: string; scopes: string[] }
 
@@ -60,6 +65,10 @@ async function handle(admin: SupabaseClient, key: KeyContext, route: ApiRoute, r
     }
     case 'getContact':
       return [200, { data: await one(admin, key, 'contact', route.id) }]
+    case 'updateContact': {
+      const input = parseContactPatch(await readBody(request))
+      return [200, { data: check(await admin.rpc('integration_update_contact', { p_organization_id: org, p_user_id: key.user_id, p_contact_id: route.id, p_input: input })) }]
+    }
     case 'createContact': {
       const input = parseContactInput(await readBody(request))
       const [row] = check(await admin.rpc('integration_upsert_contact', { p_organization_id: org, p_user_id: key.user_id, p_input: input })) as { contact: unknown; created: boolean }[]
@@ -85,6 +94,55 @@ async function handle(admin: SupabaseClient, key: KeyContext, route: ApiRoute, r
     case 'updateDeal': {
       const input = parseDealInput(await readBody(request), true)
       return [200, { data: check(await admin.rpc('integration_update_deal', { p_organization_id: org, p_user_id: key.user_id, p_deal_id: route.id, p_input: input })) }]
+    }
+    case 'searchDeals': {
+      const search = parseDealSearch(await readBody(request))
+      const rows = check(await admin.rpc('integration_search_deals', { p_organization_id: org, p_search: search })) as { deal_id: string; total: number }[]
+      const total = Number(rows[0]?.total ?? 0)
+      const next = search.offset + rows.length < total ? search.offset + rows.length : null
+      return [200, {
+        data: await objects(admin, key, 'deal', rows.map((row) => row.deal_id)),
+        meta: { limit: search.limit, offset: search.offset, total, next_after: next },
+      }]
+    }
+    case 'listDealAttachments': {
+      const ttl = url.searchParams.has('expires_in') ? Number(url.searchParams.get('expires_in')) : ATTACHMENT_URL_TTL
+      if (!Number.isInteger(ttl) || ttl < 60 || ttl > ATTACHMENT_URL_MAX_TTL) {
+        throw new ApiError(422, 'invalid_data', `expires_in debe estar entre 60 y ${ATTACHMENT_URL_MAX_TTL} segundos`)
+      }
+      const rows = check(await admin.rpc('integration_deal_attachments', { p_organization_id: org, p_deal_id: route.id })) as {
+        id: string; file_name: string; mime_type: string; size_bytes: number; storage_path: string; created_at: string; hubspot_property: string | null
+      }[]
+      const signed = rows.length
+        ? check(await admin.storage.from('record-attachments').createSignedUrls(rows.map((row) => row.storage_path), ttl))
+        : []
+      const urls = new Map(signed.map((item) => [item.path, item.signedUrl]))
+      const expires = new Date(Date.now() + ttl * 1000).toISOString()
+      return [200, {
+        data: rows.map(({ storage_path, ...row }) => ({ ...row, url: urls.get(storage_path) ?? null, url_expires_at: expires })),
+      }]
+    }
+    case 'createNotes': {
+      const input = parseNoteInput(await readBody(request))
+      return [201, { data: check(await admin.rpc('integration_create_notes', { p_organization_id: org, p_user_id: key.user_id, p_input: input })) }]
+    }
+    case 'createTask': {
+      const input = parseTaskInput(await readBody(request))
+      return [201, { data: check(await admin.rpc('integration_create_task', { p_organization_id: org, p_user_id: key.user_id, p_input: input })) }]
+    }
+    case 'listProducts': {
+      const { limit, offset } = pageParams(url.searchParams)
+      let query = admin.from('products').select('id', { count: 'exact' }).eq('organization_id', org).is('deleted_at', null)
+      const code = url.searchParams.get('code')?.trim()
+      if (code) query = query.ilike('code', escapeLike(code))
+      if (url.searchParams.get('active') === 'true') query = query.eq('is_active', true)
+      const result = await query.order('name').range(offset, offset + limit - 1)
+      const page = check(result) as { id: string }[]
+      return [200, { data: await objects(admin, key, 'product', page.map((row) => row.id)), meta: { limit, offset, total: result.count ?? 0 } }]
+    }
+    case 'createInvoice': {
+      const input = parseInvoiceInput(await readBody(request))
+      return [201, { data: check(await admin.rpc('integration_create_invoice', { p_organization_id: org, p_user_id: key.user_id, p_input: input })) }]
     }
     case 'listInvoices': {
       const { limit, offset } = pageParams(url.searchParams)

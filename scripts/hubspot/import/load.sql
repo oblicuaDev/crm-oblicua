@@ -143,9 +143,13 @@ alter table public.contacts disable trigger contacts_associate_company, disable 
   disable trigger contacts_updated_at;
 alter table public.companies disable trigger companies_webhooks, disable trigger companies_updated_at;
 alter table public.deals disable trigger deals_webhooks, disable trigger deals_updated_at;
-alter table public.contact_companies disable trigger contact_companies_log;
-alter table public.deal_contacts disable trigger deal_contacts_log;
-alter table public.deal_companies disable trigger deal_companies_log;
+alter table public.contact_companies disable trigger contact_companies_log, disable trigger contact_companies_webhooks;
+alter table public.deal_contacts disable trigger deal_contacts_log, disable trigger deal_contacts_webhooks;
+alter table public.deal_companies disable trigger deal_companies_log, disable trigger deal_companies_webhooks;
+alter table public.contact_custom_values disable trigger contact_custom_values_webhooks;
+alter table public.company_custom_values disable trigger company_custom_values_webhooks;
+alter table public.deal_custom_values disable trigger deal_custom_values_webhooks;
+alter table public.products disable trigger products_webhooks;
 alter table public.activities disable trigger activities_refresh_last_activity;
 alter table public.tasks disable trigger tasks_sync_progress, disable trigger tasks_webhooks,
   disable trigger tasks_google_calendar_insert, disable trigger tasks_google_calendar_update;
@@ -326,9 +330,13 @@ alter table public.contacts enable trigger contacts_associate_company, enable tr
   enable trigger contacts_updated_at;
 alter table public.companies enable trigger companies_webhooks, enable trigger companies_updated_at;
 alter table public.deals enable trigger deals_webhooks, enable trigger deals_updated_at;
-alter table public.contact_companies enable trigger contact_companies_log;
-alter table public.deal_contacts enable trigger deal_contacts_log;
-alter table public.deal_companies enable trigger deal_companies_log;
+alter table public.contact_companies enable trigger contact_companies_log, enable trigger contact_companies_webhooks;
+alter table public.deal_contacts enable trigger deal_contacts_log, enable trigger deal_contacts_webhooks;
+alter table public.deal_companies enable trigger deal_companies_log, enable trigger deal_companies_webhooks;
+alter table public.contact_custom_values enable trigger contact_custom_values_webhooks;
+alter table public.company_custom_values enable trigger company_custom_values_webhooks;
+alter table public.deal_custom_values enable trigger deal_custom_values_webhooks;
+alter table public.products enable trigger products_webhooks;
 alter table public.activities enable trigger activities_refresh_last_activity;
 alter table public.tasks enable trigger tasks_sync_progress, enable trigger tasks_webhooks,
   enable trigger tasks_google_calendar_insert, enable trigger tasks_google_calendar_update;

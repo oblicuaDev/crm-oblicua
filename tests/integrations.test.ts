@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import {
-  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedTarget, matchRoute, pageParams, parseContactInput, parseDealInput,
-  sameSecret, signWebhook, truncate, webhookHeaders,
+  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedTarget, calendarDay, instant, matchRoute, pageParams, parseContactInput,
+  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseTaskInput, sameSecret, signWebhook,
+  textToHtml, truncate, webhookHeaders,
 } from '../supabase/functions/_shared/integrations.ts'
 
 const ID = '0b6f2c34-8f0a-4d1e-9c55-2d1f3a4b5c6d'
@@ -60,12 +61,27 @@ test('rutas de la API, con o sin el prefijo de la función', () => {
   apiError(() => matchRoute('GET', '/crm-api/v1/contacts/no-es-uuid'), 404)
   apiError(() => matchRoute('DELETE', `/crm-api/v1/deals/${ID}`), 405)
   apiError(() => matchRoute('GET', '/crm-api/v1/usuarios'), 404)
+  // Rutas para los flujos de Dapta.
+  assert.deepEqual(matchRoute('PATCH', `/crm-api/v1/contacts/${ID}`), { name: 'updateContact', id: ID })
+  assert.deepEqual(matchRoute('POST', '/crm-api/v1/deals/search'), { name: 'searchDeals' })
+  assert.deepEqual(matchRoute('GET', `/crm-api/v1/deals/${ID}/attachments`), { name: 'listDealAttachments', id: ID })
+  assert.deepEqual(matchRoute('POST', '/crm-api/v1/notes'), { name: 'createNotes' })
+  assert.deepEqual(matchRoute('POST', '/crm-api/v1/tasks'), { name: 'createTask' })
+  assert.deepEqual(matchRoute('GET', '/crm-api/v1/products'), { name: 'listProducts' })
+  assert.deepEqual(matchRoute('POST', '/crm-api/v1/invoices'), { name: 'createInvoice' })
+  assert.equal(ROUTE_SCOPES.searchDeals, 'deals:read')
+  assert.equal(ROUTE_SCOPES.createNotes, 'notes:write')
+  assert.equal(ROUTE_SCOPES.createInvoice, 'invoices:write')
+  apiError(() => matchRoute('GET', '/crm-api/v1/deals/search'), 405)
+  apiError(() => matchRoute('GET', '/crm-api/v1/contacts/search'), 404)
+  apiError(() => matchRoute('GET', `/crm-api/v1/contacts/${ID}/attachments`), 404)
+  apiError(() => matchRoute('POST', '/crm-api/v1/deals/search/otro'), 404)
 })
 
-test('contacto: correo obligatorio y normalizado; campos personalizados como texto', () => {
-  assert.deepEqual(parseContactInput({ email: ' Ana@Example.com ', first_name: 'Ana', custom_fields: { documento: 123, acepta: true, vacio: null } }), {
+test('contacto: correo obligatorio y normalizado; campos personalizados como texto (null o "" los vacían)', () => {
+  assert.deepEqual(parseContactInput({ email: ' Ana@Example.com ', first_name: 'Ana', custom_fields: { documento: 123, acepta: true, vacio: null, borrar: '' } }), {
     email: 'ana@example.com', first_name: 'Ana', last_name: undefined, phone: undefined, owner_email: undefined,
-    custom_fields: { documento: '123', acepta: 'true', vacio: '' },
+    custom_fields: { documento: '123', acepta: 'true', vacio: null, borrar: null },
   })
   apiError(() => parseContactInput({ first_name: 'Ana' }), 422)
   apiError(() => parseContactInput({ email: 'no-es-correo' }), 422)
@@ -86,6 +102,104 @@ test('negocio: al crear exige nombre y pipeline; al editar solo lo que cambia', 
   apiError(() => parseDealInput({ name: 'X', pipeline: 'Ventas', contact_ids: ['x'] }, false), 422)
   apiError(() => parseDealInput({ contact_ids: [ID] }, true), 422)
   apiError(() => parseDealInput({ pipeline: 'Otro' }, true), 422)
+})
+
+test('contacto por id: solo lo que cambia, también el correo', () => {
+  const patch = parseContactPatch({ email: 'Nuevo@Example.com', custom_fields: { motivo_de_proxima_llamada: 'Seguimiento', vigencia_visa: '' } })
+  assert.equal(patch.email, 'nuevo@example.com')
+  assert.deepEqual(patch.custom_fields, { motivo_de_proxima_llamada: 'Seguimiento', vigencia_visa: null })
+  assert.equal(parseContactPatch({ custom_fields: { x: null } }).custom_fields.x, null)
+  apiError(() => parseContactPatch({}), 422)
+  apiError(() => parseContactPatch({ custom_fields: {} }), 422)
+  apiError(() => parseContactPatch({ email: 'no-es-correo' }), 422)
+})
+
+test('fechas: milisegundos Unix (Retell, HubSpot) o ISO; el día en Bogotá', () => {
+  assert.equal(instant(1762527845123, 't'), '2025-11-07T15:04:05.123Z')
+  assert.equal(instant('1762527845123', 't'), '2025-11-07T15:04:05.123Z')
+  assert.equal(instant('2026-11-07T10:00:00-05:00', 't'), '2026-11-07T15:00:00.000Z')
+  assert.equal(instant(undefined, 't'), undefined)
+  apiError(() => instant('mañana', 't'), 422)
+  apiError(() => instant(5, 't'), 422)
+  assert.equal(calendarDay('2026-11-07', 'd'), '2026-11-07')
+  // 02:00 UTC del 8 de noviembre = 21:00 del 7 en Bogotá.
+  assert.equal(calendarDay(Date.UTC(2026, 10, 8, 2), 'd'), '2026-11-07')
+  apiError(() => calendarDay('2026-13-45', 'd'), 422)
+})
+
+test('nota: texto escapado, párrafos y enlaces; al menos un registro', () => {
+  assert.equal(textToHtml('Resumen: <b>ok</b> & listo\nAudio: https://x.co/a.mp3.\n\nFin'),
+    '<p>Resumen: &#60;b&#62;ok&#60;/b&#62; &#38; listo<br>Audio: <a href="https://x.co/a.mp3">https://x.co/a.mp3</a>.</p><p>Fin</p>')
+  assert.equal(textToHtml('ver https://x.co/?a="1"'), '<p>ver <a href="https://x.co/?a=">https://x.co/?a=</a>&#34;1&#34;</p>')
+  const note = parseNoteInput({ body: 'Hola', timestamp: '1762527845123', deal_ids: [ID], contact_ids: [ID] })
+  assert.equal(note.body_html, '<p>Hola</p>')
+  assert.equal(note.created_at, '2025-11-07T15:04:05.123Z')
+  assert.deepEqual(note.deal_ids, [ID])
+  apiError(() => parseNoteInput({ body: 'Hola' }), 422)
+  apiError(() => parseNoteInput({ deal_ids: [ID] }), 422)
+})
+
+test('tarea: prioridad al final de la descripción y responsables por correo', () => {
+  const task = parseTaskInput({
+    title: 'Llamar al cliente', description: 'Seguimiento', priority: 'HIGH', due_at: 1762527845123,
+    assignee_email: 'Asesor@Visa.co', assignee_emails: ['asesor@visa.co', 'otro@visa.co'], contact_ids: [ID],
+  })
+  assert.equal(task.description, 'Seguimiento\n\nPrioridad: Alta')
+  assert.deepEqual(task.assignee_emails, ['asesor@visa.co', 'otro@visa.co'])
+  assert.equal(task.due_at, '2025-11-07T15:04:05.123Z')
+  assert.equal(parseTaskInput({ title: 'X', priority: 'NONE' }).description, undefined)
+  apiError(() => parseTaskInput({ title: 'X', priority: 'URGENTE' }), 422)
+  apiError(() => parseTaskInput({ description: 'sin título' }), 422)
+  apiError(() => parseTaskInput({ title: 'X', assignee_emails: ['no-es-correo'] }), 422)
+})
+
+test('factura: cliente y líneas obligatorias; open de HubSpot es emitida', () => {
+  const invoice = parseInvoiceInput({
+    status: 'open', contact_id: ID, issue_date: Date.UTC(2026, 10, 8, 2), items: [{ product_code: 'ASE-01', quantity: '1' }],
+  })
+  assert.equal(invoice.status, 'issued')
+  assert.equal(invoice.issue_date, '2026-11-07')
+  assert.deepEqual(invoice.items[0], {
+    product_id: undefined, product_code: 'ASE-01', name: undefined, description: undefined, unit: undefined, quantity: 1,
+    unit_price: undefined, discount_pct: undefined, tax_rate: undefined,
+  })
+  assert.equal(parseInvoiceInput({ company_id: ID, items: [{ name: 'Asesoría', unit_price: 100000, quantity: 1 }] }).status, 'draft')
+  apiError(() => parseInvoiceInput({ items: [{ product_id: ID, quantity: 1 }] }), 422)
+  apiError(() => parseInvoiceInput({ contact_id: ID, items: [] }), 422)
+  apiError(() => parseInvoiceInput({ contact_id: ID, items: [{ name: 'Sin precio', quantity: 1 }] }), 422)
+  apiError(() => parseInvoiceInput({ contact_id: ID, items: [{ product_id: ID, quantity: 0 }] }), 422)
+  apiError(() => parseInvoiceInput({ contact_id: ID, status: 'paid', items: [{ product_id: ID, quantity: 1 }] }), 422)
+  apiError(() => parseInvoiceInput({ contact_id: ID, issue_date: '2026-11-07', due_date: '2026-11-01', items: [{ product_id: ID, quantity: 1 }] }), 422)
+})
+
+test('búsqueda de negocios: filterGroups de HubSpot con sus nombres de propiedad', () => {
+  const search = parseDealSearch({
+    filterGroups: [{ filters: [
+      { propertyName: 'vigencia_visa', operator: 'BETWEEN', value: '1762527845123', highValue: 1762527999999 },
+      { propertyName: 'dealstage', operator: 'neq', value: 'Visa Aprobada' },
+    ] }, { filters: [{ propertyName: 'hs_object_id', operator: 'IN', values: [ID] }] }],
+    limit: 10, after: '20',
+  })
+  assert.deepEqual(search, {
+    filter_groups: [
+      { filters: [
+        { property: 'vigencia_visa', operator: 'BETWEEN', value: '1762527845123', high_value: '1762527999999' },
+        { property: 'stage_id', operator: 'NEQ', value: 'Visa Aprobada' },
+      ] },
+      { filters: [{ property: 'id', operator: 'IN', values: [ID] }] },
+    ],
+    limit: 10, offset: 20,
+  })
+  assert.deepEqual(parseDealSearch({}), { filter_groups: [], limit: 50, offset: 0 })
+  assert.deepEqual(parseDealSearch({ filterGroups: [{ filters: [{ propertyName: 'pais_del_tramite', operator: 'HAS_PROPERTY' }] }] }).filter_groups[0].filters[0],
+    { property: 'pais_del_tramite', operator: 'HAS_PROPERTY' })
+  apiError(() => parseDealSearch({ filterGroups: [{ filters: [{ propertyName: 'x', operator: 'LIKE', value: 'a' }] }] }), 422)
+  apiError(() => parseDealSearch({ filterGroups: [{ filters: [{ propertyName: 'x', operator: 'BETWEEN', value: '1' }] }] }), 422)
+  apiError(() => parseDealSearch({ filterGroups: [{ filters: [{ propertyName: 'x', operator: 'IN', values: [] }] }] }), 422)
+  apiError(() => parseDealSearch({ filterGroups: [{ filters: [{ propertyName: 'Mal Nombre', operator: 'EQ', value: 'a' }] }] }), 422)
+  apiError(() => parseDealSearch({ filterGroups: [{ filters: [] }] }), 422)
+  apiError(() => parseDealSearch({ filterGroups: Array(6).fill({ filters: [{ propertyName: 'x', operator: 'HAS_PROPERTY' }] }) }), 422)
+  apiError(() => parseDealSearch({ limit: 500 }), 422)
 })
 
 test('paginación de las listas', () => {

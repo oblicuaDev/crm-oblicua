@@ -6,9 +6,10 @@ import { useToast } from '../../context/ToastContext'
 import { Pagination } from '../../components/list/RecordListPage'
 import { Badge, Button, Card, ConfirmDialog, Drawer, Input, Label, Modal, Select, formatDateTime } from '../../components/ui'
 import {
-  API_BASE_URL, API_SCOPES, WEBHOOK_EVENT_GROUPS, WEBHOOK_EVENT_LABELS, archiveEndpoint, createApiKey, createEndpoint, integrationErrorMessage,
-  loadApiKeys, loadApiRequests, loadDeliveries, loadEndpoints, retryDelivery, revealSecret, revokeApiKey, rotateSecret, sendTest, updateEndpoint,
-  type ApiKey, type ApiRequest, type DeliveryStatus, type EndpointInput, type WebhookDelivery, type WebhookEndpoint,
+  API_BASE_URL, API_SCOPES, WEBHOOK_EVENT_GROUPS, WEBHOOK_EVENT_LABELS, WEBHOOK_STANDARD_PROPERTIES, archiveEndpoint, createApiKey, createEndpoint,
+  integrationErrorMessage, loadApiKeys, loadApiRequests, loadDeliveries, loadEndpoints, retryDelivery, revealSecret, revokeApiKey, rotateSecret,
+  sendTest, updateEndpoint,
+  type ApiKey, type ApiRequest, type DeliveryStatus, type EndpointInput, type WebhookDelivery, type WebhookEndpoint, type WebhookObject,
 } from '../../lib/integrationRepository'
 
 type Tab = 'endpoints' | 'deliveries' | 'keys' | 'requests'
@@ -128,7 +129,10 @@ function EndpointsTab() {
         </div>
       </div>
       <p className="text-sm text-navy-700 font-mono break-all">{endpoint.url}</p>
-      <div className="flex flex-wrap gap-1">{endpoint.events.map((event) => <Badge key={event} tone="info">{WEBHOOK_EVENT_LABELS[event] ?? event}</Badge>)}</div>
+      <div className="flex flex-wrap gap-1">{endpoint.events.map((event) => {
+        const properties = event.endsWith('.propertyChange') ? endpoint.properties.filter((p) => p.startsWith(event.replace('propertyChange', ''))).length : 0
+        return <Badge key={event} tone="info">{WEBHOOK_EVENT_LABELS[event] ?? event}{properties > 0 && ` · ${properties} ${properties === 1 ? 'propiedad' : 'propiedades'}`}</Badge>
+      })}</div>
     </Card>)}
 
     {editing && <EndpointDrawer endpoint={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={endpoints.reload} />}
@@ -141,14 +145,45 @@ function EndpointsTab() {
 
 function EndpointDrawer({ endpoint, onClose, onSaved }: { endpoint?: WebhookEndpoint; onClose: () => void; onSaved: () => void }) {
   const { organization } = useAuth()
-  const { currentUser } = useCrm()
+  const { currentUser, fieldsFor } = useCrm()
   const toast = useToast()
-  const [form, setForm] = useState<EndpointInput>(endpoint ?? { name: '', url: 'https://', events: [], active: true })
+  const [form, setForm] = useState<EndpointInput>(endpoint ?? { name: '', url: 'https://', events: [], properties: [], active: true })
   const [busy, setBusy] = useState(false)
-  const valid = form.name.trim() && /^https:\/\/[^\s/?#]+\S*$/.test(form.url.trim()) && form.events.length > 0
+
+  /** Propiedades suscribibles ('<objeto>.<clave>'): estándar, personalizadas y las ya suscritas de campos archivados. */
+  function propertyOptions(object: WebhookObject) {
+    const options = [
+      ...WEBHOOK_STANDARD_PROPERTIES[object],
+      ...(object === 'product' ? [] : fieldsFor(object).map((field) => ({ value: field.key, label: field.label }))),
+    ].map((option) => ({ value: `${object}.${option.value}`, label: option.label }))
+    const orphans = form.properties.filter((p) => p.startsWith(`${object}.`) && !options.some((option) => option.value === p))
+    return [...options, ...orphans.map((value) => ({ value, label: value.slice(object.length + 1) }))]
+  }
+  const missingProperties = WEBHOOK_EVENT_GROUPS.filter((group) => group.object && form.events.includes(`${group.object}.propertyChange`)
+    && !form.properties.some((p) => p.startsWith(`${group.object}.`)))
+  const valid = form.name.trim() && /^https:\/\/[^\s/?#]+\S*$/.test(form.url.trim()) && form.events.length > 0 && !missingProperties.length
 
   function toggle(event: string, on: boolean) {
-    setForm((prev) => ({ ...prev, events: on ? [...prev.events, event] : prev.events.filter((item) => item !== event) }))
+    const object = event.replace('.propertyChange', '')
+    setForm((prev) => ({
+      ...prev,
+      events: on ? [...prev.events, event] : prev.events.filter((item) => item !== event),
+      // Sin el evento, sus propiedades sobran (la base las rechaza).
+      properties: !on && event.endsWith('.propertyChange') ? prev.properties.filter((p) => !p.startsWith(`${object}.`)) : prev.properties,
+    }))
+  }
+
+  function toggleProperties(values: string[], on: boolean) {
+    setForm((prev) => ({ ...prev, properties: on ? [...new Set([...prev.properties, ...values])] : prev.properties.filter((p) => !values.includes(p)) }))
+  }
+
+  function toggleAll() {
+    if (form.events.length) { setForm({ ...form, events: [], properties: [] }); return }
+    setForm({
+      ...form,
+      events: WEBHOOK_EVENT_GROUPS.flatMap((group) => group.events.map((item) => item.value)),
+      properties: WEBHOOK_EVENT_GROUPS.flatMap((group) => group.object ? propertyOptions(group.object).map((option) => option.value) : []),
+    })
   }
 
   async function save(event: React.FormEvent) {
@@ -180,21 +215,46 @@ function EndpointDrawer({ endpoint, onClose, onSaved }: { endpoint?: WebhookEndp
       </label>
       <div>
         <div className="flex items-center mb-1"><Label>Eventos *</Label>
-          <button type="button" className="ml-auto text-xs text-link-500 hover:underline"
-            onClick={() => setForm({ ...form, events: form.events.length ? [] : WEBHOOK_EVENT_GROUPS.flatMap((group) => group.events.map((item) => item.value)) })}>
+          <button type="button" className="ml-auto text-xs text-link-500 hover:underline" onClick={toggleAll}>
             {form.events.length ? 'Quitar todos' : 'Elegir todos'}
           </button>
         </div>
+        <p className="text-xs text-navy-500 mb-2">Los mismos tipos de evento que HubSpot. En los cambios de propiedad se eligen las propiedades: llega un evento por cada una que cambie.</p>
         <div className="space-y-3">{WEBHOOK_EVENT_GROUPS.map((group) => <fieldset key={group.label}>
           <legend className="text-xs font-semibold text-navy-500 mb-1">{group.label}</legend>
-          {group.events.map((item) => <label key={item.value} className="flex items-center gap-2 text-sm text-navy-700 py-0.5">
-            <input type="checkbox" checked={form.events.includes(item.value)} onChange={(e) => toggle(item.value, e.target.checked)} />
-            {item.label} <code className="text-xs text-navy-500">{item.value}</code>
-          </label>)}
+          {group.events.map((item) => <div key={item.value}>
+            <label className="flex items-center gap-2 text-sm text-navy-700 py-0.5">
+              <input type="checkbox" checked={form.events.includes(item.value)} onChange={(e) => toggle(item.value, e.target.checked)} />
+              {item.label} <code className="text-xs text-navy-500">{item.value}</code>
+            </label>
+            {group.object && item.value.endsWith('.propertyChange') && form.events.includes(item.value)
+              && <PropertyPicker options={propertyOptions(group.object)} selected={form.properties}
+                missing={missingProperties.includes(group)} onToggle={toggleProperties} />}
+          </div>)}
         </fieldset>)}</div>
       </div>
     </form>
   </Drawer>
+}
+
+function PropertyPicker({ options, selected, missing, onToggle }: {
+  options: { value: string; label: string }[]; selected: string[]; missing: boolean; onToggle: (values: string[], on: boolean) => void
+}) {
+  const all = options.map((option) => option.value)
+  const allSelected = all.every((value) => selected.includes(value))
+  return <div className="ml-6 mt-1 mb-2 rounded-md border border-border-light bg-canvas px-3 py-2">
+    <div className="flex items-center mb-1">
+      <span className="text-xs font-medium text-navy-500">Propiedades</span>
+      <button type="button" className="ml-auto text-xs text-link-500 hover:underline" onClick={() => onToggle(all, !allSelected)}>
+        {allSelected ? 'Ninguna' : 'Todas'}
+      </button>
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">{options.map((option) => <label key={option.value} className="flex items-center gap-2 text-sm text-navy-700 py-0.5 min-w-0">
+      <input type="checkbox" checked={selected.includes(option.value)} onChange={(e) => onToggle([option.value], e.target.checked)} />
+      <span className="truncate">{option.label}</span> <code className="text-xs text-navy-500 truncate">{option.value.split('.')[1]}</code>
+    </label>)}</div>
+    {missing && <p role="alert" className="text-xs text-danger-500 mt-1">Elige al menos una propiedad.</p>}
+  </div>
 }
 
 function SecretModal({ endpoint, onClose }: { endpoint: WebhookEndpoint; onClose: () => void }) {

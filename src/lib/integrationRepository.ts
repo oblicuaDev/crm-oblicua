@@ -1,15 +1,33 @@
 import { supabase } from './supabase'
 
+/** Objetos con los eventos de HubSpot (creation, deletion, restore, propertyChange…). */
+export type WebhookObject = 'contact' | 'company' | 'deal' | 'product'
+
 /**
- * Catálogo de eventos de los webhooks, agrupado para la interfaz.
- * Réplica de oblicua_private.webhook_event_types (migración 20261107095000_webhooks_api.sql).
+ * Catálogo de eventos de los webhooks, agrupado para la interfaz. Mismos tipos
+ * de suscripción que HubSpot, más los propios de etapas, facturas y tareas.
+ * Réplica de oblicua_private.webhook_event_types (migración 20261113090000_webhooks_hubspot_events.sql).
  */
-export const WEBHOOK_EVENT_GROUPS: { label: string; events: { value: string; label: string }[] }[] = [
-  { label: 'Contactos', events: [{ value: 'contact.created', label: 'Contacto creado' }, { value: 'contact.updated', label: 'Contacto actualizado' }] },
-  { label: 'Empresas', events: [{ value: 'company.created', label: 'Empresa creada' }, { value: 'company.updated', label: 'Empresa actualizada' }] },
-  { label: 'Negocios', events: [
-    { value: 'deal.created', label: 'Negocio creado' }, { value: 'deal.updated', label: 'Negocio actualizado' },
+export const WEBHOOK_EVENT_GROUPS: { label: string; object?: WebhookObject; events: { value: string; label: string }[] }[] = [
+  { label: 'Contactos', object: 'contact', events: [
+    { value: 'contact.creation', label: 'Contacto creado' }, { value: 'contact.propertyChange', label: 'Cambio de propiedad del contacto' },
+    { value: 'contact.associationChange', label: 'Cambio de asociación del contacto' },
+    { value: 'contact.deletion', label: 'Contacto archivado' }, { value: 'contact.restore', label: 'Contacto restaurado' },
+  ] },
+  { label: 'Empresas', object: 'company', events: [
+    { value: 'company.creation', label: 'Empresa creada' }, { value: 'company.propertyChange', label: 'Cambio de propiedad de la empresa' },
+    { value: 'company.associationChange', label: 'Cambio de asociación de la empresa' },
+    { value: 'company.deletion', label: 'Empresa archivada' }, { value: 'company.restore', label: 'Empresa restaurada' },
+  ] },
+  { label: 'Negocios', object: 'deal', events: [
+    { value: 'deal.creation', label: 'Negocio creado' }, { value: 'deal.propertyChange', label: 'Cambio de propiedad del negocio' },
+    { value: 'deal.associationChange', label: 'Cambio de asociación del negocio' },
+    { value: 'deal.deletion', label: 'Negocio archivado' }, { value: 'deal.restore', label: 'Negocio restaurado' },
     { value: 'deal.stage_changed', label: 'Cambio de etapa' }, { value: 'deal.won', label: 'Negocio ganado' }, { value: 'deal.lost', label: 'Negocio perdido' },
+  ] },
+  { label: 'Productos', object: 'product', events: [
+    { value: 'product.creation', label: 'Producto creado' }, { value: 'product.propertyChange', label: 'Cambio de propiedad del producto' },
+    { value: 'product.deletion', label: 'Producto archivado' }, { value: 'product.restore', label: 'Producto restaurado' },
   ] },
   { label: 'Facturas', events: [
     { value: 'invoice.issued', label: 'Factura emitida' }, { value: 'invoice.paid', label: 'Factura pagada' }, { value: 'invoice.cancelled', label: 'Factura anulada' },
@@ -22,19 +40,45 @@ export const WEBHOOK_EVENT_LABELS: Record<string, string> = {
   ...Object.fromEntries(WEBHOOK_EVENT_GROUPS.flatMap((group) => group.events.map((event) => [event.value, event.label]))),
 }
 
+/**
+ * Propiedades estándar que disparan `<objeto>.propertyChange` (réplica de los
+ * argumentos de los triggers *_webhooks). Los campos personalizados se
+ * suscriben por su clave.
+ */
+export const WEBHOOK_STANDARD_PROPERTIES: Record<WebhookObject, { value: string; label: string }[]> = {
+  contact: [
+    { value: 'first_name', label: 'Nombre' }, { value: 'last_name', label: 'Apellido' }, { value: 'email', label: 'Correo' },
+    { value: 'phone', label: 'Teléfono' }, { value: 'owner_id', label: 'Propietario' },
+  ],
+  company: [{ value: 'name', label: 'Nombre' }, { value: 'domain', label: 'Dominio' }, { value: 'owner_id', label: 'Propietario' }],
+  deal: [
+    { value: 'name', label: 'Nombre' }, { value: 'amount', label: 'Valor' }, { value: 'pipeline_id', label: 'Pipeline' },
+    { value: 'stage_id', label: 'Etapa' }, { value: 'owner_id', label: 'Propietario' },
+  ],
+  product: [
+    { value: 'name', label: 'Nombre' }, { value: 'code', label: 'Código' }, { value: 'description', label: 'Descripción' },
+    { value: 'unit', label: 'Unidad' }, { value: 'unit_price', label: 'Precio unitario' }, { value: 'tax_rate', label: 'IVA' },
+    { value: 'is_active', label: 'Activo' },
+  ],
+}
+
 /** Permisos de las llaves (réplica de oblicua_private.api_scopes). */
 export const API_SCOPES: { value: string; label: string }[] = [
   { value: 'contacts:read', label: 'Leer contactos' },
   { value: 'contacts:write', label: 'Crear y actualizar contactos' },
-  { value: 'deals:read', label: 'Leer negocios y pipelines' },
+  { value: 'deals:read', label: 'Leer y buscar negocios, pipelines y adjuntos' },
   { value: 'deals:write', label: 'Crear y mover negocios' },
-  { value: 'invoices:read', label: 'Leer facturas' },
+  { value: 'notes:write', label: 'Registrar notas' },
+  { value: 'tasks:write', label: 'Crear tareas' },
+  { value: 'invoices:read', label: 'Leer facturas y productos' },
+  { value: 'invoices:write', label: 'Registrar facturas' },
 ]
 
 /** URL base de la API para los servicios externos. */
 export const API_BASE_URL = `${__SUPABASE_URL__}/functions/v1/crm-api/v1`
 
-export type WebhookEndpoint = { id: string; name: string; url: string; events: string[]; active: boolean; createdAt: string }
+/** `properties`: '<objeto>.<propiedad>' suscritas a propertyChange (p. ej. 'deal.amount', 'contact.documento'). */
+export type WebhookEndpoint = { id: string; name: string; url: string; events: string[]; properties: string[]; active: boolean; createdAt: string }
 export type DeliveryStatus = 'pending' | 'success' | 'failed'
 export type WebhookDelivery = {
   id: string; endpointId: string; event: string; status: DeliveryStatus; attempts: number
@@ -50,16 +94,18 @@ export function integrationErrorMessage(cause: unknown): string {
   const message = error?.message ?? ''
   if (error?.code === '42501') return 'Solo los administradores de la cuenta administran las integraciones.'
   if (error?.code === '23505') return 'Ya existe un destino con ese nombre.'
-  if (error?.code === '23514') return 'Revisa los datos: la URL debe empezar por https:// y hay que elegir al menos un evento.'
+  if (error?.code === '23514') return 'Revisa los datos: la URL debe empezar por https://, hay que elegir al menos un evento y cada cambio de propiedad necesita al menos una propiedad.'
   if (message.includes('Solo se reintentan')) return 'Solo se reintentan envíos fallidos de destinos activos.'
   if (message.includes('desactivado')) return 'El destino está desactivado.'
   return 'No se pudo completar la acción. Revisa la conexión.'
 }
 
 // El secreto no se lee con SELECT (sin permiso de columna): se revela con webhook_endpoint_secret.
-const ENDPOINT_COLUMNS = 'id,name,url,events,is_active,created_at'
-type EndpointRow = { id: string; name: string; url: string; events: string[]; is_active: boolean; created_at: string }
-const endpointFromRow = (row: EndpointRow): WebhookEndpoint => ({ id: row.id, name: row.name, url: row.url, events: row.events, active: row.is_active, createdAt: row.created_at })
+const ENDPOINT_COLUMNS = 'id,name,url,events,properties,is_active,created_at'
+type EndpointRow = { id: string; name: string; url: string; events: string[]; properties: string[]; is_active: boolean; created_at: string }
+const endpointFromRow = (row: EndpointRow): WebhookEndpoint => ({
+  id: row.id, name: row.name, url: row.url, events: row.events, properties: row.properties, active: row.is_active, createdAt: row.created_at,
+})
 
 export async function loadEndpoints() {
   const { data, error } = await supabase.from('webhook_endpoints').select(ENDPOINT_COLUMNS).is('deleted_at', null).order('created_at')
@@ -67,11 +113,12 @@ export async function loadEndpoints() {
   return (data as EndpointRow[]).map(endpointFromRow)
 }
 
-export type EndpointInput = Pick<WebhookEndpoint, 'name' | 'url' | 'events' | 'active'>
+export type EndpointInput = Pick<WebhookEndpoint, 'name' | 'url' | 'events' | 'properties' | 'active'>
 
 export async function createEndpoint(organizationId: string, userId: string, input: EndpointInput) {
   const { data, error } = await supabase.from('webhook_endpoints').insert({
-    organization_id: organizationId, created_by: userId, name: input.name.trim(), url: input.url.trim(), events: input.events, is_active: input.active,
+    organization_id: organizationId, created_by: userId, name: input.name.trim(), url: input.url.trim(), events: input.events,
+    properties: input.properties, is_active: input.active,
   }).select(ENDPOINT_COLUMNS).single()
   if (error) throw error
   return endpointFromRow(data as EndpointRow)
@@ -79,7 +126,7 @@ export async function createEndpoint(organizationId: string, userId: string, inp
 
 export async function updateEndpoint(id: string, input: EndpointInput) {
   const { data, error } = await supabase.from('webhook_endpoints')
-    .update({ name: input.name.trim(), url: input.url.trim(), events: input.events, is_active: input.active })
+    .update({ name: input.name.trim(), url: input.url.trim(), events: input.events, properties: input.properties, is_active: input.active })
     .eq('id', id).select(ENDPOINT_COLUMNS).single()
   if (error) throw error
   return endpointFromRow(data as EndpointRow)

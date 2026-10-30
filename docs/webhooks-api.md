@@ -17,43 +17,80 @@ Ambos se configuran por cuenta en **Configuración → Webhooks y API** (solo
 
 ### Eventos y condiciones de activación
 
-| Evento | Se dispara cuando… | `previous` |
+Los contactos, empresas, negocios y productos usan **los mismos tipos de
+suscripción que HubSpot** (`<objeto>.creation`, `.deletion`, `.restore`,
+`.propertyChange`, `.associationChange`), así que un escenario de Make,
+Zapier o Dapta armado para HubSpot reconoce los eventos. Facturas, tareas y
+los atajos de etapa son propios del CRM.
+
+| Evento | Objetos | Se dispara cuando… |
 | --- | --- | --- |
-| `contact.created` | Se crea un contacto (interfaz, importación o API) | — |
-| `contact.updated` | Cambia nombre, apellido, correo, teléfono o propietario | Valores anteriores de los campos que cambiaron |
-| `company.created` | Se crea una empresa (también la automática por dominio del correo) | — |
-| `company.updated` | Cambia nombre, dominio o propietario | Valores anteriores |
-| `deal.created` | Se crea un negocio | — |
-| `deal.updated` | Cambia nombre, valor o propietario | Valores anteriores |
-| `deal.stage_changed` | El negocio cambia de etapa (o de pipeline) | `pipeline_id`, `stage_id`, `stage_outcome` anteriores |
-| `deal.won` | Pasa a una etapa marcada como *cierre ganado* (desde una que no lo era) | `stage_id`, `stage_outcome` anteriores |
-| `deal.lost` | Pasa a una etapa de *cierre perdido* | Ídem |
-| `invoice.issued` | Una factura pasa de borrador a emitida | `status` anterior |
-| `invoice.paid` | Se registra el pago | `status` anterior |
-| `invoice.cancelled` | Se anula | `status` anterior |
-| `task.created` | Se crea una tarea | — |
-| `task.completed` | La tarea pasa a «Terminada» | `status` anterior |
-| `webhook.test` | Botón «Enviar prueba» de un destino | — |
+| `<objeto>.creation` | contact, company, deal, product | Se crea el registro (interfaz, importación desde la interfaz, API o la empresa automática por dominio del correo) |
+| `<objeto>.propertyChange` | contact, company, deal, product | Cambia una **propiedad suscrita**. Llega **un evento por propiedad**, con `propertyName`, `propertyValue` y `previousValue`. Como en HubSpot, al crear el registro también llega uno por cada propiedad suscrita que tenga valor |
+| `<objeto>.associationChange` | contact, company, deal | Se agrega o se quita una asociación. Llega **un evento por cada lado** (`DEAL_TO_CONTACT` y `CONTACT_TO_DEAL`) a los destinos suscritos a ese objeto |
+| `<objeto>.deletion` | contact, company, deal, product | Se archiva el registro |
+| `<objeto>.restore` | contact, company, deal, product | Se restaura un registro archivado |
+| `deal.stage_changed` | deal | Cambia de etapa (o de pipeline). `previous`: `pipeline_id`, `stage_id`, `stage_outcome` anteriores |
+| `deal.won` / `deal.lost` | deal | Pasa a una etapa de *cierre ganado* / *perdido* desde una que no lo era. `previous`: `stage_id`, `stage_outcome` |
+| `invoice.issued` / `invoice.paid` / `invoice.cancelled` | invoice | La factura se emite, se paga o se anula. `previous`: `status` |
+| `task.created` / `task.completed` | task | Se crea una tarea / pasa a «Terminada». `previous` en completed: `status` |
+| `webhook.test` | — | Botón «Enviar prueba» de un destino |
 
-No disparan eventos: los cambios que no están en la tabla (por ejemplo la
-fecha de última actividad, los totales de la factura o el progreso de una
-tarea), los cambios de campos personalizados ni los archivados.
+**Propiedades suscribibles** (`propertyName`): las estándar de cada objeto y
+los campos personalizados por su **clave** (Configuración → Campos).
 
-Un mismo cambio puede generar varios eventos (mover un negocio a «ganado»
-envía `deal.stage_changed` y `deal.won`).
+| Objeto | Propiedades estándar |
+| --- | --- |
+| contact | `first_name`, `last_name`, `email`, `phone`, `owner_id` |
+| company | `name`, `domain`, `owner_id` |
+| deal | `name`, `amount`, `pipeline_id`, `stage_id`, `owner_id` |
+| product | `name`, `code`, `description`, `unit`, `unit_price`, `tax_rate`, `is_active` |
+
+Cada destino que se suscribe a `<objeto>.propertyChange` elige al menos una
+propiedad (en la base: columna `properties`, con valores
+`'<objeto>.<propiedad>'`). No disparan eventos las columnas fuera de esa tabla
+(por ejemplo la fecha de última actividad, los totales de la factura o el
+progreso de una tarea) ni los valores de un registro archivado.
+
+Un mismo cambio puede generar varios eventos: mover un negocio a «ganado»
+envía `deal.propertyChange` (`stage_id`), `deal.stage_changed` y `deal.won`;
+asociar un contacto a un negocio envía `deal.associationChange` y
+`contact.associationChange`. Las asociaciones no tienen «principal»:
+`isPrimaryAssociation` siempre es `false`. Los productos no tienen
+asociaciones, y el CRM no fusiona registros (no hay `merge`).
+
+**Migración desde los nombres anteriores** (`20261113090000`): los destinos
+existentes pasaron de `*.created` a `*.creation` y de `*.updated` a
+`*.propertyChange` con las propiedades que antes lo disparaban.
 
 ### Cuerpo
+
+El sobre de siempre, con los campos de HubSpot en el primer nivel:
 
 ```json
 {
   "id": "6d1f…",                      // id del evento: igual en todos los destinos y reintentos
-  "event": "deal.won",
+  "event": "deal.propertyChange",
   "created_at": "2026-11-07T15:04:05.123Z",   // cuándo ocurrió
+  "occurredAt": 1762527845123,         // lo mismo en milisegundos (como HubSpot)
   "organization_id": "a3c9…",
-  "data": { … },                      // el registro (ver abajo)
-  "previous": { "stage_id": "…", "stage_outcome": "open" }   // solo en los eventos de cambio
+  "objectId": "9b2e…",                 // id del registro del evento
+  "data": { … },                       // el registro (ver abajo)
+
+  // propertyChange
+  "propertyName": "amount", "propertyValue": "1500000", "previousValue": "900000",
+
+  // associationChange (en lugar de lo anterior)
+  "associationType": "DEAL_TO_CONTACT", "fromObjectId": "9b2e…", "toObjectId": "41c0…",
+  "associationRemoved": false, "isPrimaryAssociation": false,
+
+  // stage_changed, won, lost, facturas y task.completed
+  "previous": { "stage_id": "…", "stage_outcome": "open" }
 }
 ```
+
+`propertyValue` y `previousValue` son texto (como en HubSpot); `null` cuando
+la propiedad queda vacía o no tenía valor. Los ids son UUID, no números.
 
 `data` es el **estado del registro al preparar el primer intento**, unos
 segundos después del evento: así incluye los campos personalizados, los
@@ -65,6 +102,7 @@ el registro. Los reintentos envían exactamente el mismo cuerpo.
 | Contacto | `id`, `first_name`, `last_name`, `email`, `phone`, `owner {id, name, email}`, `custom_fields {clave: valor}`, `company_ids`, `archived`, `created_at`, `updated_at` |
 | Empresa | `id`, `name`, `domain`, `owner`, `custom_fields`, `archived`, `created_at`, `updated_at` |
 | Negocio | `id`, `name`, `amount` (entero COP), `currency`, `pipeline {id, name}`, `stage {id, name, outcome}`, `owner`, `custom_fields`, `contact_ids`, `company_ids`, `archived`, … |
+| Producto | `id`, `name`, `code`, `description`, `unit`, `unit_price`, `tax_rate`, `currency`, `is_active`, `archived`, `created_at`, `updated_at` |
 | Factura | `id`, `number`, `status`, `issue_date`, `due_date`, `paid_on`, `currency`, `subtotal`, `discount_total`, `tax_total`, `total`, `owner` (asesor), `contact_id`, `company_id`, `deal_id`, `items [{product_id, product_code, name, description, unit, quantity, unit_price, discount_pct, tax_rate, net_amount, tax_amount}]`, … |
 | Tarea | `id`, `title`, `description`, `type {id, name, system_key}`, `status`, `progress`, `due_at`, `completed_at`, `assignees [{id, name, email, completed}]`, `contact_ids`, `company_ids`, `deal_ids`, … |
 
@@ -140,10 +178,20 @@ Cada llave tiene permisos:
 | Permiso | Rutas |
 | --- | --- |
 | `contacts:read` | `GET /contacts`, `GET /contacts/:id` |
-| `contacts:write` | `POST /contacts` |
-| `deals:read` | `GET /pipelines`, `GET /deals/:id` |
+| `contacts:write` | `POST /contacts`, `PATCH /contacts/:id` |
+| `deals:read` | `GET /pipelines`, `GET /deals/:id`, `POST /deals/search`, `GET /deals/:id/attachments` |
 | `deals:write` | `POST /deals`, `PATCH /deals/:id` |
-| `invoices:read` | `GET /invoices`, `GET /invoices/:id` |
+| `notes:write` | `POST /notes` |
+| `tasks:write` | `POST /tasks` |
+| `invoices:read` | `GET /invoices`, `GET /invoices/:id`, `GET /products` |
+| `invoices:write` | `POST /invoices` |
+
+**Fechas:** donde se pide fecha y hora se acepta ISO 8601 o milisegundos Unix
+(número o texto, como los envían HubSpot y Retell); los días son `YYYY-MM-DD`
+(si llega fecha y hora, cuenta el día en Bogotá). **Campos personalizados:**
+`null` o `""` vacían el campo; un campo de fecha acepta milisegundos, y uno de
+lista acepta el valor interno de HubSpot (`estados_unidos` → «Estados Unidos»:
+sin tildes, mayúsculas ni espacios).
 
 Las escrituras quedan **a nombre de quien creó la llave** (autor y
 propietario por defecto). Si ese usuario se desactiva o la llave se revoca,
@@ -174,6 +222,11 @@ solo cambian los campos enviados. `201` si lo creó, `200` si lo actualizó:
 `{ data: contacto, created: true|false }`. Una clave desconocida en
 `custom_fields` → `422`.
 
+**`PATCH /contacts/:id`** — cambia solo lo que llega: `first_name`,
+`last_name`, `email`, `phone`, `owner_email`, `custom_fields`. Sirve para
+completar un contacto creado sin correo (p. ej. el que capturó una llamada).
+→ `{ data: contacto }`.
+
 **`GET /pipelines`** → pipelines con sus etapas (`id`, `name`, `outcome`), para
 saber qué valores usar en negocios.
 
@@ -198,8 +251,111 @@ saber qué valores usar en negocios.
 para cambiarlo, siempre con `stage`), `custom_fields`. Mover a una etapa de
 cierre dispara `deal.won`/`deal.lost`.
 
+**`POST /deals/search`** — negocios por propiedades, con el mismo cuerpo que la
+búsqueda de HubSpot (`/crm/v3/objects/deals/search`):
+
+```json
+{
+  "filterGroups": [
+    { "filters": [
+      { "propertyName": "vigencia_visa", "operator": "BETWEEN", "value": "1767225600000", "highValue": "1767744000000" },
+      { "propertyName": "dealstage", "operator": "NEQ", "value": "Visa Aprobada" }
+    ] }
+  ],
+  "limit": 100, "after": 0
+}
+```
+
+- Los grupos se combinan con **O** y los filtros de un grupo con **Y** (máx. 5
+  grupos de 6 filtros). Sin `filterGroups`, todos los negocios.
+- Propiedades: `id`, `name`, `amount`, `pipeline_id`, `stage_id`, `owner_id`,
+  `created_at`, `updated_at` o la clave de un campo personalizado. También los
+  nombres de HubSpot `hs_object_id`, `dealname`, `dealstage`, `pipeline`,
+  `createdate`, `hs_lastmodifieddate`.
+- Operadores: `EQ`, `NEQ`, `LT`, `LTE`, `GT`, `GTE`, `BETWEEN` (`value` y
+  `highValue`, inclusivo), `IN`/`NOT_IN` (`values`), `HAS_PROPERTY`,
+  `NOT_HAS_PROPERTY`, `CONTAINS_TOKEN` (contiene, en texto). Como en HubSpot,
+  `NEQ` y `NOT_IN` incluyen los negocios sin valor; el texto no distingue mayúsculas.
+- Campos de fecha: `YYYY-MM-DD` o milisegundos (se toma el día en Bogotá).
+  Etapa y pipeline: id o nombre.
+- Respuesta: `{ data: [negocio], meta: { limit, offset, total, next_after } }`,
+  del más reciente al más antiguo; `next_after` es el `after` de la siguiente
+  página (null al final). El contacto de cada negocio va en `contact_ids`.
+
+**`GET /deals/:id/attachments?expires_in=`** → `{ data: [{ id, file_name, mime_type,
+size_bytes, created_at, hubspot_property, url, url_expires_at }] }`, el más
+reciente primero. `url` es un enlace firmado de **1 hora** (`expires_in` en
+segundos, de 60 a 604800 = 7 días). `hubspot_property`
+dice de qué propiedad de HubSpot vino un archivo importado
+(`archivo_asesoria_premium`, `comprobante_de_pago`, …); en los adjuntos subidos
+en el CRM es `null`.
+
+**`POST /notes`** — nota en la cronología. Con varios registros se crea una
+por cada uno (como una nota de HubSpot con varias asociaciones):
+
+```json
+{
+  "body": "Resumen de la llamada: …\nAudio: https://…/grabacion.wav",
+  "timestamp": 1762527845123,
+  "deal_ids": ["…"], "contact_ids": ["…"], "company_ids": []
+}
+```
+
+`body` es texto plano: se escapa, las líneas en blanco separan párrafos y las
+URL quedan como enlaces. `timestamp` (opcional) es la fecha de la nota. →
+`201 { data: [{ id, object_type, object_id, created_at }] }`.
+
+**`POST /tasks`**
+
+```json
+{
+  "title": "Llamar al cliente para seguimiento",
+  "description": "Resumen de la llamada…",
+  "type": "call",
+  "priority": "HIGH",
+  "due_at": 1762787045123,
+  "assignee_email": "asesor@visafacil.co",
+  "contact_ids": ["…"], "deal_ids": ["…"]
+}
+```
+
+`type`: id, `call`/`email`/`meeting` o el nombre de un tipo de la cuenta (sin
+tipo, el primero). Responsables: `assignee_email` o `assignee_emails` (hasta
+10); sin ellos, quien creó la llave. `priority` (`HIGH`, `MEDIUM`, `LOW`) queda
+al final de la descripción: el CRM no tiene prioridad. Sigue las reglas de la
+interfaz: calendario de Google y aviso de asignación. → `201 { data: tarea }`.
+
+**`GET /products?code=&active=true&limit=&offset=`** — catálogo de productos
+(`id`, `name`, `code`, `unit`, `unit_price`, `tax_rate`, `is_active`, …).
+
+**`POST /invoices`** — registra una factura con sus líneas:
+
+```json
+{
+  "status": "issued",
+  "contact_id": "…", "deal_id": "…",
+  "owner_email": "asesor@visafacil.co",
+  "issue_date": "2026-11-07", "due_date": 1762527845123,
+  "client_contact_info": "ana@example.com 3001234567",
+  "items": [{ "product_code": "ASE-01", "quantity": 1 }]
+}
+```
+
+- `status`: `draft` (por defecto) o `issued` (en HubSpot `open`): se emite en
+  la misma transacción y dispara `invoice.issued`.
+- Sin `number`, toma el **siguiente de la cuenta** (prefijo y ceros de la
+  última factura, p. ej. `CDCVFP-0124` → `CDCVFP-0125`); dos llamadas
+  simultáneas no repiten número. Un número repetido → `409`.
+- Cliente: `contact_id` o `company_id` (obligatorio). Asesor: `owner_email`
+  (por defecto, quien creó la llave). Sin `issue_date`, hoy en Bogotá.
+- Línea: `product_id` o `product_code` (copia nombre, unidad, precio e IVA del
+  catálogo, salvo los que vengan en la línea), o bien `name` y `unit_price`.
+  `quantity` obligatoria; `discount_pct` y `tax_rate` opcionales.
+- También `notes`, `client_document`, `seller_name`, `point_of_sale`.
+- → `201 { data: factura }` con totales calculados por la base.
+
 **`GET /invoices?number=&status=&contact_id=&company_id=&deal_id=&issued_from=&issued_to=&limit=&offset=`**
-y **`GET /invoices/:id`** — solo lectura (las facturas se registran en el CRM).
+y **`GET /invoices/:id`** — consulta de facturas.
 
 ### Errores
 
@@ -259,11 +415,19 @@ curl -X PATCH "$CRM_API/deals/<id>" -H "Authorization: Bearer $CRM_KEY" -H "Cont
 - `npm run test:integrations`: firma, encabezados, destinos bloqueados, rutas,
   validación de entradas, paginación y traducción de errores (casos válidos e
   inválidos).
-- `supabase/tests/webhooks_api.sql`: eventos y su `previous`, payload,
+- `supabase/tests/webhooks_api.sql`: catálogo con los nombres de HubSpot,
+  propertyChange por propiedad (estándar y personalizada), associationChange
+  por los dos lados, archivo y restauración, eventos y su `previous`, payload,
   reintentos con espera, fallo definitivo, reintento manual, prueba,
   desactivación, permisos, llaves (hash, revocación), operaciones de la API
   (crear/actualizar contacto, negocio por nombre de pipeline y etapa, errores)
   y aislamiento entre cuentas.
+- `supabase/tests/api_dapta_operations.sql`: contacto por id (correo y campos
+  que se vacían), notas por registro, tareas (tipo, responsables), búsqueda de
+  negocios (ventanas de fechas en milisegundos, etapa por nombre, O/Y, NEQ con
+  vacíos, paginación, propiedades desconocidas, valores con comillas),
+  adjuntos con su propiedad de HubSpot, facturas (numeración, producto por
+  código, emisión, número repetido) y aislamiento entre cuentas.
 - De punta a punta: crear un destino apuntando a un receptor de prueba (por
   ejemplo webhook.site), «Enviar prueba», verificar la firma y revisar el
   registro; para el fallo, apuntar a una URL que responda 500 y ver los
