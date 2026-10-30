@@ -43,7 +43,7 @@ function AppLayout() {
     if (!item.permission) return true
     if (!role || role === 'superadmin' || role === 'admin') return true
     const perm = rolePermissions[role as 'manager' | 'sales']?.[item.permission]
-    return perm && perm !== 'none'
+    return perm && perm.viewScope !== 'none'
   })
   const navigate = useNavigate()
   const { pathname } = useLocation()

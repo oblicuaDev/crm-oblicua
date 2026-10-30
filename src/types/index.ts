@@ -5,7 +5,16 @@ export type ActivityType = 'note' | 'call' | 'meeting' | 'email' | 'whatsapp' | 
 
 export type Role = 'admin' | 'manager' | 'sales'
 
-export type Permission = 'none' | 'view' | 'edit' | 'delete'
+/** Alcance de un permiso: sin acceso, solo registros propios, o todos. */
+export type ScopeLevel = 'none' | 'own' | 'all'
+
+/** Permisos granulares para un tipo de objeto (contacto, empresa, negocio). */
+export type ObjectPermission = {
+  viewScope:   ScopeLevel
+  canCreate:   boolean
+  editScope:   ScopeLevel
+  deleteScope: ScopeLevel
+}
 
 export type User = {
   id: string
@@ -18,7 +27,7 @@ export type User = {
   jobTitle?: string
 }
 
-export type PermissionSet = Record<ObjectType, Permission> & {
+export type PermissionSet = Record<ObjectType, ObjectPermission> & {
   canManageTeam: boolean
   canExport: boolean
 }

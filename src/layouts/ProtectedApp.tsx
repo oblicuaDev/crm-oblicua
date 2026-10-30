@@ -43,6 +43,8 @@ const Pipelines = page(() => import('../pages/settings/Pipelines'))
 const Products = page(() => import('../pages/settings/Products'))
 const Webhooks = page(() => import('../pages/settings/Webhooks'))
 const Integrations = page(() => import('../pages/settings/Integrations'))
+const Branding = page(() => import('../pages/settings/Branding'))
+const Audit = page(() => import('../pages/settings/Audit'))
 
 export default function ProtectedApp() {
   const { profile } = useAuth()
@@ -85,6 +87,8 @@ export default function ProtectedApp() {
         <Route path="products" element={<AdminOnlyRoute><Products /></AdminOnlyRoute>} />
         <Route path="webhooks" element={<AdminOnlyRoute><Webhooks /></AdminOnlyRoute>} />
         <Route path="integrations" element={<Integrations />} />
+        <Route path="branding" element={<AdminOnlyRoute><Branding /></AdminOnlyRoute>} />
+        <Route path="audit" element={<AdminOnlyRoute><Audit /></AdminOnlyRoute>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
