@@ -75,7 +75,7 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 
 | Pieza | Archivo | Qué hace |
 | --- | --- | --- |
-| Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
+| Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, pestañas «Todos»/«Mis», fila de filtros (propietario y fecha de creación fijos; el botón «+» agrega campos cerrados, guardados por usuario y vista en `user_view_filters`), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
 | Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
 | Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp, tarea); `ENABLED_ACTIONS` dice cuáles están activas y la acción solo se habilita si quien la usa pasa su manejador |
 | Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
@@ -941,6 +941,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 43. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
 - `20261114090000_invoice_presets.sql` — `invoice_presets` (ajustes preestablecidos de facturas, varios por cuenta y uno predeterminado; los cambian los administradores), `set_default_invoice_preset`, `invoices.preset_id` e `invoices.document_fields`, y `save_invoice` con el ajuste.
 - `20261115090000_enforce_record_permissions.sql` — hace cumplir en RLS los permisos de ver, crear, editar y eliminar contactos, empresas y negocios (`oblicua_private.record_permission`), también en sus valores, cronología, adjuntos y archivos; `superadmin` y `admin` tienen todo. Quien solo ve lo suyo no puede ceder un registro.
+- `20261116090000_user_view_filters.sql` — `user_view_filters`: filtros adicionales por usuario y por vista (pestaña «Todos»/«Mis») de contactos, empresas y negocios; propietario y fecha de creación son fijos.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -959,7 +960,7 @@ npm run test:integrations
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation record_permissions task_progress google_calendar google_calendar_sync task_reassign task_notifications \
+         task_isolation record_permissions user_view_filters task_progress google_calendar google_calendar_sync task_reassign task_notifications \
          product_catalog invoice_module invoice_presets webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done

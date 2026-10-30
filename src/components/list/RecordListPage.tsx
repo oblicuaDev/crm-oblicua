@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useRecordList } from '../../hooks/useRecordData'
 import type { ListQuery, RecordOf } from '../../lib/recordQueries'
-import { Button, Card, Drawer, Input, Menu, MenuItem, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, type SortOption, type SortState } from '../ui'
-import { FilterIcon } from '../icons'
+import { Button, Card, Input, Menu, MenuItem, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, Tooltip, type SortOption, type SortState } from '../ui'
+import { FilterIcon, PlusIcon } from '../icons'
+import { useViewFilters } from '../../hooks/useViewFilters'
 import type { CustomField } from '../../types'
 
 export type ListColumn<T> = {
@@ -25,8 +26,6 @@ function readTab(objectType: string): ListTab {
 
 /** La primera columna (el nombre) queda fija al desplazar la tabla en pantallas angostas. */
 const stickyFirst = 'sticky left-0 z-[1] bg-card'
-/** Campos cerrados que caben en la fila de filtros; el resto va a «Más filtros». */
-const MAX_INLINE_FILTERS = 6
 
 function optionsFor(field: CustomField) {
   const values = field.type === 'checkbox' ? ['true', 'false'] : field.options ?? []
@@ -99,8 +98,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     return () => clearTimeout(timer)
   }, [search])
   const [filters, setFilters] = useState<Record<string, string>>({})
-  const [groups, setGroups] = useState<Record<string, 'all' | 'any'>>({})
-  const [showMore, setShowMore] = useState(false)
+  const [addingFilter, setAddingFilter] = useState(false)
   // La fila de filtros está oculta hasta que se pulsa «Filtros».
   const [showFilters, setShowFilters] = useState(false)
   const [ownerFilter, setOwnerFilter] = useState('')
@@ -110,12 +108,14 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const [addMenu, setAddMenu] = useState(false)
   const [importing, setImporting] = useState(false)
   const closedFields = fieldsFor(objectType).filter((field) => field.type === 'select' || field.type === 'checkbox')
-  const inlineFields = closedFields.slice(0, MAX_INLINE_FILTERS)
-  const extraFields = closedFields.slice(MAX_INLINE_FILTERS)
-  const activeCount = Object.values(filters).filter(Boolean).length + [ownerFilter, dateFrom, dateTo].filter(Boolean).length
+  // Propietario y fecha de creación son fijos; el resto lo agrega cada usuario a cada vista.
+  const viewFilters = useViewFilters(`${objectType}:${tab}`)
+  const addedFields = viewFilters.fieldIds.map((id) => closedFields.find((field) => field.id === id)).filter((field): field is CustomField => Boolean(field))
+  const availableFields = closedFields.filter((field) => !viewFilters.fieldIds.includes(field.id))
+  const activeCount = addedFields.filter((field) => filters[field.key]).length + [ownerFilter, dateFrom, dateTo].filter(Boolean).length
   const [page, setPage] = useState(1)
   // Cualquier cambio de búsqueda, filtros u orden vuelve a la primera página.
-  const filterSignature = JSON.stringify([tab, debouncedSearch, filters, groups, sort, ownerFilter, dateFrom, dateTo, baseQuery])
+  const filterSignature = JSON.stringify([tab, debouncedSearch, filters, viewFilters.fieldIds, sort, ownerFilter, dateFrom, dateTo, baseQuery])
   const [lastSignature, setLastSignature] = useState(filterSignature)
   if (filterSignature !== lastSignature) { setLastSignature(filterSignature); setPage(1) }
   function setFilter(key: string, value: string) { setFilters((previous) => ({ ...previous, [key]: value })) }
@@ -123,12 +123,9 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   // Se compara por contenido (JSON) al consultar, así que no hace falta memorizarla.
   const query: ListQuery = (() => {
     const all: Record<string, string> = {}
-    const any: Record<string, string> = {}
-    for (const field of closedFields) {
+    for (const field of addedFields) {
       const value = filters[field.key]
-      if (!value) continue
-      if (extraFields.includes(field) && groups[field.key] === 'any') any[field.id] = value
-      else all[field.id] = value
+      if (value) all[field.id] = value
     }
     return {
       ...baseQuery,
@@ -136,7 +133,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
       // Rango inclusivo en la hora local del usuario.
       from: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : undefined,
       to: dateTo ? new Date(`${dateTo}T23:59:59.999`).toISOString() : undefined,
-      all, any, sort: sort.key, desc: sort.direction === 'desc',
+      all, any: {}, sort: sort.key, desc: sort.direction === 'desc',
     }
   })()
 
@@ -196,10 +193,22 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
           <Input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} aria-label="Hasta" className="w-40" />
         </div>
       </fieldset>
-      {inlineFields.map((field) => <label key={field.id} className="text-xs font-medium text-navy-500">{field.label}
-        <Select value={filters[field.key] ?? ''} onChange={(value) => setFilter(field.key, value)} options={optionsFor(field)} className="mt-1 block min-w-40" />
-      </label>)}
-      {extraFields.length > 0 && <Button onClick={() => setShowMore(true)}>Más filtros</Button>}
+      {addedFields.map((field) => <div key={field.id} className="text-xs font-medium text-navy-500">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={`filter-${field.id}`}>{field.label}</label>
+          <button type="button" onClick={() => { setFilter(field.key, ''); void viewFilters.save(viewFilters.fieldIds.filter((id) => id !== field.id)) }}
+            aria-label={`Quitar filtro ${field.label}`} title="Quitar filtro" className="text-base leading-none text-navy-500 hover:text-danger-500">×</button>
+        </div>
+        <Select id={`filter-${field.id}`} value={filters[field.key] ?? ''} onChange={(value) => setFilter(field.key, value)} options={optionsFor(field)} className="mt-1 block min-w-40" />
+      </div>)}
+      <div className="relative">
+        <Tooltip label="Agregar filtro"><button type="button" onClick={() => setAddingFilter((v) => !v)} aria-label="Agregar filtro" aria-haspopup="menu" aria-expanded={addingFilter}
+          className="w-9 h-9 rounded-full border border-border bg-card text-navy-700 hover:bg-canvas flex items-center justify-center"><PlusIcon /></button></Tooltip>
+        <Menu open={addingFilter} onClose={() => setAddingFilter(false)} className="left-0 top-11 w-64 max-h-72 overflow-y-auto">
+          {availableFields.map((field) => <MenuItem key={field.id} onClick={() => { setAddingFilter(false); void viewFilters.save([...viewFilters.fieldIds, field.id]) }}>{field.label}</MenuItem>)}
+          {availableFields.length === 0 && <p className="px-3 py-2 text-sm text-navy-500">{closedFields.length ? 'Ya agregaste todos los filtros disponibles.' : 'No hay campos de lista o casilla para filtrar.'}</p>}
+        </Menu>
+      </div>
     </div>}
     {error && <p role="alert" className="mb-4 rounded-md bg-danger-500/10 px-4 py-3 text-sm text-danger-500">{error}</p>}
     {alternateView ? alternateView(query, setPreviewId) : <>
@@ -225,15 +234,6 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     </Card>
     <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={PAGE_SIZE} plural={plural} onPage={setPage} />
     </>}
-    <Drawer open={showMore} title={`Filtros de ${plural}`} onClose={() => setShowMore(false)}
-      footer={<Button variant="primary" className="w-full" onClick={() => setShowMore(false)}>Ver {alternateView ? plural : `${list.total} ${plural}`}</Button>}>
-      <p className="text-xs text-navy-500 mb-5">Agrupa campos con «Y» para exigir todos, o con «O» para aceptar cualquiera.</p>
-      <div className="space-y-4">{extraFields.map((field) => <div key={field.id} className="rounded-lg border border-border-light p-3 space-y-2">
-        <label htmlFor={`more-${field.id}`} className="block text-sm font-medium text-navy-700">{field.label}</label>
-        <Select id={`more-${field.id}`} value={filters[field.key] ?? ''} onChange={(value) => setFilter(field.key, value)} options={optionsFor(field)} className="w-full" />
-        <Select value={groups[field.key] ?? 'all'} onChange={(value) => setGroups((previous) => ({ ...previous, [field.key]: value as 'all' | 'any' }))} aria-label={`Grupo de ${field.label}`} options={[{ value: 'all', label: 'Grupo Y · debe coincidir' }, { value: 'any', label: 'Grupo O · cualquiera' }]} className="w-full" />
-      </div>)}</div>
-    </Drawer>
     {renderCreate(creating, () => setCreating(false))}
     {renderImport(importing, () => setImporting(false))}
     {renderPreview(previewId, () => setPreviewId(null))}
