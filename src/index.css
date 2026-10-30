@@ -30,7 +30,7 @@
   --color-navy-800: #27272e;
   --color-navy-700: #333333; /* texto principal */
   --color-navy-500: #585858; /* texto secundario */
-  --color-navy-300: #9ca3af; /* texto de ayuda, deshabilitado */
+  --color-navy-300: #6b7280; /* texto de ayuda, deshabilitado (contraste 4.8:1 sobre blanco) */
 
   --color-card: #ffffff; /* tarjetas, campos, menús y paneles */
   --color-canvas: #f7f8fa; /* fondo de apoyo dentro de tarjetas: hover, chips */
@@ -43,9 +43,10 @@
   --color-brand-50: #ece9fd;
   --color-brand-500: #4824e4;
   --color-brand-600: #3a1bc4;
-  --color-link-50: #e8f1fe;
-  --color-link-500: #1e69f8; /* azul: enlaces y acciones de texto */
-  --color-link-600: #1042a8;
+  /* Enlaces y acciones de texto: el mismo acento de la marca, sin un segundo color. */
+  --color-link-50: #ece9fd;
+  --color-link-500: #4824e4;
+  --color-link-600: #3a1bc4;
   --color-accent-50: #ece9fd;
   --color-accent-500: #4824e4; /* pestaña y sección activas */
 
@@ -93,13 +94,13 @@ body {
   --color-navy-900: #000000;
   --color-navy-700: #e4e4e7;
   --color-navy-500: #a1a1aa;
-  --color-navy-300: #71717a;
+  --color-navy-300: #8b8b94;
 
   --color-brand-50: #221a4a;
   --color-accent-50: #221a4a;
-  --color-link-50: #15233d;
-  --color-link-500: #6ea8ff;
-  --color-link-600: #9cc3ff;
+  --color-link-50: #221a4a;
+  --color-link-500: #a593ff;
+  --color-link-600: #c4b8ff;
   --color-success-50: #10291c;
   --color-success-600: #4ade80;
   --color-danger-50: #331517;
@@ -159,5 +160,14 @@ body {
   select:disabled,
   input:disabled {
     cursor: not-allowed;
+  }
+
+  /*
+   * Anillo de foco para quien navega con teclado (no aparece al hacer clic).
+   * Los campos de texto ya marcan el foco con su borde y su halo.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-link-500);
+    outline-offset: 2px;
   }
 }

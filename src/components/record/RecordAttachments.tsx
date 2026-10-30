@@ -6,15 +6,16 @@ import type { AssociableType } from '../../lib/associationRepository'
 import { ACCEPT_ATTRIBUTE, attachmentError, attachmentUrl, formatBytes, type Attachment } from '../../lib/attachments'
 import { Button, Card, ConfirmDialog, Drawer, formatDate } from '../ui'
 import { useRecordAttachments } from '../../hooks/useRecordData'
+import { ArchiveIcon, FileIcon, ImageIcon, PaperclipIcon, SheetIcon, SlidesIcon } from '../icons'
 
-function fileIcon(name: string) {
+function FileTypeIcon({ name, className = 'w-4 h-4 shrink-0 text-navy-500' }: { name: string; className?: string }) {
   const ext = name.toLowerCase().split('.').pop() ?? ''
-  if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return '🖼'
-  if (ext === 'pdf') return '📕'
-  if (ext === 'zip') return '🗜'
-  if (ext.startsWith('xls')) return '📊'
-  if (ext.startsWith('ppt')) return '📽'
-  return '📄'
+  const Icon = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? ImageIcon
+    : ext === 'zip' ? ArchiveIcon
+      : ext.startsWith('xls') ? SheetIcon
+        : ext.startsWith('ppt') ? SlidesIcon
+          : FileIcon
+  return <Icon className={className} />
 }
 
 /** Adjunto como chip (p. ej. dentro de una nota): clic para abrirlo. */
@@ -23,7 +24,7 @@ export function AttachmentChip({ attachment }: { attachment: Attachment }) {
   return <button type="button" title={`Abrir ${attachment.fileName}`}
     onClick={() => { void attachmentUrl(attachment).then((url) => window.open(url, '_blank', 'noopener')).catch(() => toast.error('No se pudo abrir el archivo')) }}
     className="inline-flex items-center gap-1 rounded-full border border-border-light bg-card px-3 py-1 text-xs text-link-600 hover:bg-canvas hover:underline">
-    <span aria-hidden="true">{fileIcon(attachment.fileName)}</span>
+    <FileTypeIcon name={attachment.fileName} className="w-3.5 h-3.5 shrink-0 text-navy-500" />
     <span className="max-w-56 truncate">{attachment.fileName}</span>
     <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>
   </button>
@@ -74,7 +75,7 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
       {items.map((item) => {
         const canRemove = item.createdBy === currentUser.id || profile?.role === 'superadmin'
         return <div key={item.id} className="group/item relative flex items-start gap-2 rounded-md border border-border-light p-2.5 pr-14 hover:bg-canvas">
-          <span aria-hidden="true" className="text-lg leading-none">{fileIcon(item.fileName)}</span>
+          <FileTypeIcon name={item.fileName} className="w-5 h-5 shrink-0 text-navy-500" />
           <div className="min-w-0">
             <button type="button" onClick={() => { void openFile(item) }} className="block text-left text-sm font-medium text-link-500 hover:underline break-all">{item.fileName}</button>
             <p className="text-xs text-navy-500">{formatBytes(item.sizeBytes)} · {formatDate(item.createdAt)}{item.activityId && ' · desde una nota'}</p>
@@ -137,7 +138,7 @@ function AttachDrawer({ objectType, objectId, onClose }: { objectType: Associabl
         onDrop={(event) => { event.preventDefault(); setDragOver(false); void handle(event.dataTransfer.files) }}
         className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-10 text-center transition-colors ${dragOver ? 'border-link-500 bg-link-500/5' : 'border-border hover:border-link-500'}`}
       >
-        <span aria-hidden="true" className="text-3xl">📎</span>
+        <PaperclipIcon className="w-7 h-7 mx-auto text-navy-500" />
         <span className="text-sm font-medium text-navy-700">Arrastra los archivos aquí</span>
         <span className="text-sm text-link-600 underline">o búscalos en tu computadora</span>
         <span className="text-xs text-navy-500">Imágenes, PDF, Word, Excel, PowerPoint o ZIP · máximo 20 MB por archivo</span>
@@ -146,7 +147,7 @@ function AttachDrawer({ objectType, objectId, onClose }: { objectType: Associabl
 
       {uploads.length > 0 && <ul className="space-y-2">
         {uploads.map((u) => <li key={u.key} className="flex items-start gap-2 rounded-md border border-border-light px-3 py-2">
-          <span aria-hidden="true" className="text-lg leading-none">{fileIcon(u.name)}</span>
+          <FileTypeIcon name={u.name} className="w-5 h-5 shrink-0 text-navy-500" />
           <div className="min-w-0 flex-1">
             <p className="text-sm text-navy-700 break-all">{u.name}</p>
             <p className={`text-xs ${u.status === 'error' ? 'text-danger-500' : 'text-navy-500'}`}>

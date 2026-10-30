@@ -5,7 +5,8 @@ import { Pagination } from '../components/list/RecordListPage'
 import TaskDrawer from '../components/tasks/TaskDrawer'
 import TaskFormDrawer from '../components/tasks/TaskFormDrawer'
 import { AssigneeStack, DueLabel, MyPartToggle, ProgressBar } from '../components/tasks/TaskParts'
-import { Badge, Button, Card, Input, Select, SortableHeader, formatDateTime, type SortState } from '../components/ui'
+import { Badge, Button, Card, Input, PageHeader, Select, SortableHeader, TableSkeleton, formatDateTime, type SortState } from '../components/ui'
+import { FilterIcon } from '../components/icons'
 import { recordHit, useRecordsById } from '../hooks/useRecordData'
 import { useTaskList } from '../hooks/useTasks'
 import type { TaskDue, TaskQuery } from '../lib/taskRepository'
@@ -88,12 +89,8 @@ export default function Tasks() {
   const header = (key: SortKey, label: string) => <SortableHeader label={label} column={key} sort={sort} onSort={setSort} />
 
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
-    <div className="flex flex-wrap items-center gap-3 mb-5"><div>
-      <h1 className="text-xl font-semibold text-navy-700">Tareas</h1>
-      <p className="text-sm text-navy-500 mt-0.5">Pendientes del equipo; cada responsable marca su parte.</p>
-    </div>
-      <Button variant="primary" className="ml-auto" onClick={() => setCreating(true)}>Crear tarea</Button>
-    </div>
+    <PageHeader title="Tareas" subtitle="Pendientes del equipo; cada responsable marca su parte."
+      actions={<Button variant="primary" onClick={() => setCreating(true)}>Crear tarea</Button>} />
 
     <div className="flex flex-wrap items-center gap-2 mb-3">
       <div className="flex border border-border-light rounded-full overflow-hidden" role="group" aria-label="Tareas que se muestran">
@@ -102,8 +99,8 @@ export default function Tasks() {
       </div>
       <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por título" aria-label="Buscar tareas" className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls="task-filters"
-        className={showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}>
-        ⚲ Filtros{activeCount ? ` (${activeCount})` : ''}
+        className={`inline-flex items-center gap-1.5 ${showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}`}>
+        <FilterIcon /> Filtros{activeCount ? ` (${activeCount})` : ''}
       </Button>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
     </div>
@@ -139,7 +136,9 @@ export default function Tasks() {
         <th scope="col" className="py-3 px-4 font-medium">Asociada a</th>
         {header('createdAt', 'Fecha de creación')}
       </tr></thead>
-      <tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>{rows.map((task) => <tr key={task.id}
+      <tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>
+        {loading && rows.length === 0 && <TableSkeleton columns={8} />}
+        {rows.map((task) => <tr key={task.id}
         className={`border-b border-border-light last:border-0 hover:bg-canvas ${openId === task.id ? 'bg-canvas' : ''}`}>
         <td className="py-3 pl-4"><MyPartToggle task={task} /></td>
         <td className="py-3 px-4 max-w-80">
@@ -158,7 +157,7 @@ export default function Tasks() {
         {hasQuery ? 'No hay tareas que coincidan con los filtros.' : scope === 'mine' ? 'No tienes tareas por hacer.' : 'No hay tareas por hacer.'}
         {!hasQuery && <button type="button" onClick={() => setCreating(true)} className="block mx-auto mt-2 text-link-600 hover:underline">Crear una tarea</button>}
       </p>}
-      {loading && rows.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando tareas…</p>}
+      {loading && rows.length === 0 && <p role="status" className="sr-only">Cargando tareas…</p>}
     </Card>
     <Pagination total={list.total} shown={rows.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / PAGE_SIZE)))}
       pageSize={PAGE_SIZE} plural="tareas" onPage={setPage} />

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
-import { Badge, Button, Card, Input, Select, cop, formatDate } from '../../components/ui'
+import { Badge, Button, Card, Input, PageHeader, Select, cop, formatDate } from '../../components/ui'
 import { QUOTE_STATUSES, quoteTotals } from '../../types'
 import { statusTone } from './QuoteDetail'
 import { useRecordSearch } from '../../hooks/useRecordData'
@@ -53,13 +53,9 @@ function Quotes() {
   const totalValue = filtered.reduce((sum, q) => sum + quoteTotals(q).total, 0)
 
   return (
-    <div className="p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <h1 className="text-xl font-semibold text-navy-700">Cotizaciones</h1>
-        <Button variant="primary" className="ml-auto" onClick={() => navigate('/quotes/new')}>
-          Crear cotización
-        </Button>
-      </div>
+    <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+      <PageHeader title="Cotizaciones" subtitle="Propuestas enviadas a clientes y su estado."
+        actions={<Button variant="primary" onClick={() => navigate('/quotes/new')}>Crear cotización</Button>} />
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <Input

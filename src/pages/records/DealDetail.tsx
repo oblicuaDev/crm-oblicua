@@ -10,7 +10,7 @@ import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
-import { Avatar, Card, cop } from '../../components/ui'
+import { Avatar, Card, cop, RecordSkeleton } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 import { quoteTotals } from '../../types'
 import { useRecord } from '../../hooks/useRecordData'
@@ -22,7 +22,7 @@ export default function DealDetail() {
   const { record: deal, loading: dealLoading } = useRecord('deal', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
-  if (!deal && dealLoading) return <p className="p-6 text-sm text-navy-500">Cargando negocio…</p>
+  if (!deal && dealLoading) return <RecordSkeleton label="Cargando negocio…" />
   if (!deal) return <div className="p-6 text-sm text-navy-500">{'Negocio no encontrado.'} <Link to="/deals" className="text-link-500">Volver a negocios</Link></div>
 
   const stage = stageById(deal.stageId)

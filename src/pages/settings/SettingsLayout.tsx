@@ -21,7 +21,7 @@ function SettingsLayout() {
   const tabs = allTabs.filter((t) => !t.adminOnly || isAdmin)
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
       <Link to="/" className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block">
         ← Volver al CRM
       </Link>

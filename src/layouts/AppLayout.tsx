@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
-import { Avatar } from '../components/ui'
+import { Avatar, Menu, MenuItem } from '../components/ui'
 import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
 import { useAuth } from '../context/AuthContext'
@@ -162,52 +162,40 @@ function AppLayout() {
                 }`
               }
               title="Configuración"
+              aria-label="Configuración"
             >
               <GearIcon className="w-5 h-5" />
             </NavLink>
 
             <div className="relative min-w-0">
-              <button onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} title={organization?.name}
+              <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} title={organization?.name} aria-label={`Menú de ${currentUser.name}`}
                 className="flex items-center gap-2 min-w-0 rounded-full p-1 sm:pr-3 hover:bg-header-hover transition-colors">
                 <Avatar initials={currentUser.initials} size="md" />
                 <span className="hidden sm:inline text-sm font-medium text-header-text truncate max-w-40">{organization?.name}</span>
                 <span aria-hidden="true" className={`hidden sm:inline text-xs text-header-text/70 transition-transform ${menuOpen ? 'rotate-180' : ''}`}>▾</span>
               </button>
-              {menuOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div role="menu" className="absolute right-0 top-11 z-20 w-56 bg-card border border-border-light rounded-lg shadow-lg py-1">
-                    <div className="px-3 py-2 border-b border-border-light">
-                      <p className="text-sm font-medium text-navy-700 truncate">{currentUser.name}</p>
-                      <p className="text-xs text-navy-500 truncate">{currentUser.email}</p>
-                      <p className="sm:hidden text-xs text-navy-500 truncate mt-1">{organization?.name}</p>
-                    </div>
-                    {install && (
-                      <button
-                        role="menuitem"
-                        onClick={() => { setMenuOpen(false); void install() }}
-                        className="w-full text-left px-3 py-2 text-sm text-navy-700 hover:bg-canvas"
-                      >
-                        Instalar aplicación
-                      </button>
-                    )}
-                    <button
-                      role="menuitem"
-                      onClick={async () => {
-                        try {
-                          await logout()
-                          navigate('/login')
-                        } catch {
-                          setLogoutError('No se pudo cerrar sesión. Inténtalo de nuevo.')
-                        }
-                      }}
-                      className="w-full text-left px-3 py-2 text-sm text-danger-500 hover:bg-canvas"
-                    >
-                      Cerrar sesión
-                    </button>
-                  </div>
-                </>
-              )}
+              <Menu open={menuOpen} onClose={() => setMenuOpen(false)} className="right-0 top-11 w-56">
+                <div className="px-3 py-2 border-b border-border-light">
+                  <p className="text-sm font-medium text-navy-700 truncate">{currentUser.name}</p>
+                  <p className="text-xs text-navy-500 truncate">{currentUser.email}</p>
+                  <p className="sm:hidden text-xs text-navy-500 truncate mt-1">{organization?.name}</p>
+                </div>
+                <MenuItem onClick={() => { setMenuOpen(false); navigate('/settings/profile') }}>Perfil y configuración</MenuItem>
+                {install && <MenuItem onClick={() => { setMenuOpen(false); void install() }}>Instalar aplicación</MenuItem>}
+                <MenuItem
+                  tone="danger"
+                  onClick={async () => {
+                    try {
+                      await logout()
+                      navigate('/login')
+                    } catch {
+                      setLogoutError('No se pudo cerrar sesión. Inténtalo de nuevo.')
+                    }
+                  }}
+                >
+                  Cerrar sesión
+                </MenuItem>
+              </Menu>
             </div>
           </div>
         </header>

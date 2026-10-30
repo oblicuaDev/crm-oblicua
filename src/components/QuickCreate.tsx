@@ -5,6 +5,8 @@ import NewContactDrawer from './NewContactDrawer'
 import NewCompanyDrawer from './NewCompanyDrawer'
 import NewDealDrawer from './NewDealDrawer'
 import TaskFormDrawer from './tasks/TaskFormDrawer'
+import { Menu, MenuItem } from './ui'
+import { PlusIcon } from './icons'
 
 type CreateType = ObjectType | 'task' | 'quote'
 
@@ -25,38 +27,34 @@ export default function QuickCreate() {
     <>
       <div className="relative shrink-0">
         <button
+          type="button"
           onClick={() => setMenuOpen((v) => !v)}
           title="Crear registro"
+          aria-label="Crear registro"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
           className="w-9 h-9 rounded-full border border-header-text/30 bg-transparent text-header-text hover:bg-header-hover flex items-center justify-center"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
-            <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-          </svg>
+          <PlusIcon strokeWidth="2" />
         </button>
-        {menuOpen && (
-          <>
-            <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-            <div className="absolute left-0 top-11 z-20 w-48 bg-card border border-border-light rounded-lg shadow-lg py-1">
-              <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-navy-500">
-                Crear
-              </p>
-              {(Object.keys(typeLabels) as CreateType[]).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => {
-                    setMenuOpen(false)
-                    // La cotización tiene su propio editor por pasos.
-                    if (t === 'quote') navigate('/quotes/new')
-                    else setCreating(t)
-                  }}
-                  className="w-full text-left px-3 py-2 text-sm text-navy-700 hover:bg-canvas"
-                >
-                  {typeLabels[t]}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        <Menu open={menuOpen} onClose={() => setMenuOpen(false)} className="left-0 top-11 w-48">
+          <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-navy-500">
+            Crear
+          </p>
+          {(Object.keys(typeLabels) as CreateType[]).map((t) => (
+            <MenuItem
+              key={t}
+              onClick={() => {
+                setMenuOpen(false)
+                // La cotización tiene su propio editor por pasos.
+                if (t === 'quote') navigate('/quotes/new')
+                else setCreating(t)
+              }}
+            >
+              {typeLabels[t]}
+            </MenuItem>
+          ))}
+        </Menu>
       </div>
 
       {creating === 'contact' && <NewContactDrawer open onClose={() => setCreating(null)} />}

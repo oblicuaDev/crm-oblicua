@@ -16,6 +16,7 @@ export default function GlobalSearch() {
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listId = 'global-search-results'
 
   const { hits: results, loading } = useGlobalSearch(query, 5)
 
@@ -65,6 +66,12 @@ export default function GlobalSearch() {
             setHighlight(0)
           }}
           onFocus={() => setOpen(true)}
+          role="combobox"
+          aria-label="Buscar en todo el CRM"
+          aria-autocomplete="list"
+          aria-expanded={open && Boolean(query.trim())}
+          aria-controls={listId}
+          aria-activedescendant={open && results[highlight] ? `${listId}-${highlight}` : undefined}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault()
@@ -89,7 +96,7 @@ export default function GlobalSearch() {
       {open && query.trim() && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 right-0 top-11 z-20 bg-card border border-border-light rounded-lg shadow-lg py-1 max-h-96 overflow-y-auto">
+          <div id={listId} role="listbox" aria-label="Resultados de búsqueda" className="absolute left-0 right-0 top-11 z-20 bg-card border border-border-light rounded-lg shadow-lg py-1 max-h-96 overflow-y-auto">
             {results.length === 0 && loading ? (
               <p className="px-3 py-4 text-sm text-navy-500 text-center">Buscando…</p>
             ) : results.length === 0 ? (
@@ -98,8 +105,8 @@ export default function GlobalSearch() {
               </p>
             ) : (
               grouped.map((group) => (
-                <div key={group.type}>
-                  <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-navy-500">
+                <div key={group.type} role="group" aria-label={typeLabels[group.type]}>
+                  <p aria-hidden="true" className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-navy-500">
                     {typeLabels[group.type]}
                   </p>
                   {group.items.map((r) => {
@@ -107,6 +114,11 @@ export default function GlobalSearch() {
                     return (
                       <button
                         key={`${r.objectType}-${r.id}`}
+                        id={`${listId}-${index}`}
+                        role="option"
+                        aria-selected={highlight === index}
+                        tabIndex={-1}
+                        type="button"
                         onMouseEnter={() => setHighlight(index)}
                         onClick={() => go(index)}
                         className={`w-full text-left flex items-center gap-2 px-3 py-2 ${

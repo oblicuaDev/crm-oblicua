@@ -5,7 +5,7 @@ import { Pagination } from '../../components/list/RecordListPage'
 import { InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
 import { currentMonth } from '../../lib/dateRange'
 import { balanceDue, formatDay } from '../../lib/invoiceDisplay'
-import { Button, Card, Input, SortableHeader, cop, type SortState } from '../../components/ui'
+import { Button, Card, Input, PageHeader, SortableHeader, cop, type SortState } from '../../components/ui'
 import { useInvoiceList, usePointsOfSale, useSalesByOwner } from '../../hooks/useInvoices'
 import type { InvoiceQuery } from '../../lib/invoiceRepository'
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from '../../types'
@@ -27,10 +27,11 @@ const rangeLabel = ({ from, to }: Range) => (from || to ? `${formatDay(from || u
 /** Filtro en forma de chip («Estado de la factura ▾») con su panel desplegable. */
 function FilterChip({ label, value, onClear, children }: { label: string; value?: string; onClear: () => void; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
-  return <div className="relative">
+  // Escape cierra el panel y devuelve el foco al chip.
+  return <div className="relative" onKeyDown={(event) => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); (event.currentTarget.firstElementChild as HTMLElement | null)?.focus() } }}>
     <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open}
       className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold hover:bg-canvas ${value ? 'text-link-600' : 'text-navy-700'}`}>
-      {value ? `${label}: ${value}` : label}<span aria-hidden="true" className="text-[10px]">▼</span>
+      {value ? `${label}: ${value}` : label}<span aria-hidden="true" className="text-xs">▾</span>
     </button>
     {open && <>
       <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
@@ -119,13 +120,10 @@ export default function Invoices() {
   const plain = (label: string, className = '') => <th scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>{label}</th>
 
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
-    <div className="flex flex-wrap items-center gap-3 mb-4">
-      <h1 className="text-2xl font-semibold text-navy-700">Facturas</h1>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Button onClick={() => setShowReport((v) => !v)} aria-expanded={showReport}>Ventas por asesor</Button>
-        <Button variant="primary" onClick={() => navigate('/invoices/new')}>Crear factura</Button>
-      </div>
-    </div>
+    <PageHeader title="Facturas" subtitle="Facturación a clientes, pagos y vencimientos." actions={<>
+      <Button onClick={() => setShowReport((v) => !v)} aria-expanded={showReport}>Ventas por asesor</Button>
+      <Button variant="primary" onClick={() => navigate('/invoices/new')}>Crear factura</Button>
+    </>} />
 
     <div role="tablist" aria-label="Vistas de facturas" className="flex overflow-x-auto border-b border-border mb-4">
       {VIEWS.map((item) => <button key={item.value} type="button" role="tab" aria-selected={view === item.value} onClick={() => setView(item.value)}

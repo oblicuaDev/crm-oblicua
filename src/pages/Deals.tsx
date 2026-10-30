@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { useDealStageSummary, useDealsLinks, useRecordList, useRecordsById } from '../hooks/useRecordData'
 import { useToast } from '../context/ToastContext'
@@ -9,13 +9,14 @@ import DealPreviewDrawer from '../components/DealPreviewDrawer'
 import PipelineRequiredModal from '../components/PipelineRequiredModal'
 import NoteComposer from '../components/NoteComposer'
 import TaskFormDrawer from '../components/tasks/TaskFormDrawer'
-import { ENABLED_ACTIONS, RECORD_ACTIONS } from '../components/record/actions'
+import { AVAILABLE_ACTIONS } from '../components/record/actions'
+import { BuildingIcon, UserIcon } from '../components/icons'
 import RecordOwnerSelect from '../components/RecordOwnerSelect'
 import RecordListPage, { NameCell, type ListColumn } from '../components/list/RecordListPage'
 import { dealErrorMessage } from '../lib/dealRepository'
 import { dealImportConfig } from '../lib/recordExcel'
 import { companyInitials } from '../lib/initials'
-import { Avatar, Select, Tooltip, cop, formatDateTime } from '../components/ui'
+import { Avatar, Select, Skeleton, Tooltip, cop, formatDateTime } from '../components/ui'
 import type { ListQuery } from '../lib/recordQueries'
 import type { Deal, PipelineStage } from '../types'
 
@@ -31,7 +32,9 @@ export default function Deals() {
   const { pipelines, stages, stagesFor, stageById, pipelineById, configError, importDeals, currentUser } = useCrm()
   const [view, setView] = useState<View>(readView)
   // Vacío = todos los pipelines (solo en lista); el tablero siempre muestra uno.
-  const [pipelineFilter, setPipelineFilter] = useState('')
+  // `?pipeline=<id>` lo preselecciona (enlaces desde el inicio).
+  const [params] = useSearchParams()
+  const [pipelineFilter, setPipelineFilter] = useState(() => params.get('pipeline') ?? '')
   const boardPipeline = pipelines.some((p) => p.id === pipelineFilter) ? pipelineFilter : pipelines[0]?.id ?? ''
   const activePipeline = view === 'board' ? boardPipeline : pipelineFilter
 
@@ -158,18 +161,20 @@ function StageColumn({ stage, query, totals, dragging, onDragStart, onDrop, open
       <p className="text-sm font-semibold text-navy-700">{stage.name} <span className="font-normal text-navy-500">{count}</span></p>
       {stage.outcome !== 'open' && <p className="text-xs text-navy-500">{stage.outcome === 'won' ? 'Cierre ganado' : 'Cierre perdido'}</p>}
       <dl className="mt-1 space-y-0.5 text-xs">
-        <div className="flex justify-between gap-2"><dt className="text-navy-500">Cantidad total</dt><dd className="font-medium text-navy-700">{cop.format(total)}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-navy-500">Cantidad promedio</dt><dd className="font-medium text-navy-700">{cop.format(average)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-navy-500">Total</dt><dd className="font-medium text-navy-700">{cop.format(total)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-navy-500">Promedio</dt><dd className="font-medium text-navy-700">{cop.format(average)}</dd></div>
       </dl>
     </header>
     <div className="space-y-2 min-h-16">
-      {list.loading && !stageDeals.length && <p className="px-2 text-xs text-navy-500">Cargando…</p>}
+      {list.loading && !stageDeals.length && <div role="status" aria-label={`Cargando ${stage.name}`} className="space-y-2">
+        {[0, 1].map((i) => <div key={i} className="rounded-lg border border-border-light p-3 space-y-2"><Skeleton className="h-3.5 w-3/4" /><Skeleton className="h-3 w-1/3" /><Skeleton className="h-3 w-1/2" /></div>)}
+      </div>}
       {/* Clic en la tarjeta: vista previa. Clic en el título: ficha completa. */}
       {stageDeals.map((deal) => <article key={deal.id} draggable onDragStart={() => onDragStart(deal.id)} onDragEnd={() => onDragStart(null)}
         role="button" tabIndex={0} aria-label={`Vista previa de ${deal.name}`}
         onClick={() => openPreview(deal.id)}
         onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openPreview(deal.id) } }}
-        className={`group rounded-lg border border-border-light bg-card p-3 cursor-pointer active:cursor-grabbing hover:border-border focus:outline-none focus-visible:border-link-500 ${dragging === deal.id ? 'opacity-50' : ''}`}>
+        className={`group rounded-lg border border-border-light bg-card p-3 cursor-pointer active:cursor-grabbing hover:border-border focus-visible:border-link-500 ${dragging === deal.id ? 'opacity-50' : ''}`}>
         <Link to={`/deals/${deal.id}`} onClick={(event) => event.stopPropagation()} draggable={false}
           className="block text-sm font-medium text-link-600 hover:underline leading-snug">{deal.name}</Link>
         <p className="text-xs text-navy-700 mt-1">{cop.format(deal.amount)}</p>
@@ -190,13 +195,13 @@ function DealCardAssociations({ dealId, links }: { dealId: string; links: Return
   const companies = useRecordsById('company', links.companies.filter((l) => l.dealId === dealId).map((l) => l.id)).records
   const contacts = useRecordsById('contact', links.contacts.filter((l) => l.dealId === dealId).map((l) => l.id)).records
   const items = [
-    ...companies.map((c) => ({ key: `co-${c.id}`, icon: '🏢', label: c.name, to: `/companies/${c.id}` })),
-    ...contacts.map((c) => ({ key: `c-${c.id}`, icon: '👤', label: `${c.firstName} ${c.lastName}`, to: `/contacts/${c.id}` })),
+    ...companies.map((c) => ({ key: `co-${c.id}`, icon: BuildingIcon, label: c.name, to: `/companies/${c.id}` })),
+    ...contacts.map((c) => ({ key: `c-${c.id}`, icon: UserIcon, label: `${c.firstName} ${c.lastName}`, to: `/contacts/${c.id}` })),
   ]
   if (!items.length) return null
   return <ul className="mt-2 pt-2 border-t border-border-light space-y-1">
     {items.map((item) => <li key={item.key} className="flex items-center gap-1.5 text-xs min-w-0">
-      <span aria-hidden="true">{item.icon}</span>
+      <item.icon className="w-3.5 h-3.5 shrink-0 text-navy-500" />
       <Link to={item.to} onClick={(event) => event.stopPropagation()} draggable={false}
         className="truncate text-link-600 hover:underline">{item.label}</Link>
     </li>)}
@@ -206,16 +211,13 @@ function DealCardAssociations({ dealId, links }: { dealId: string; links: Return
 /** Acciones rápidas al pie de la tarjeta: solo el ícono, alineadas a la derecha. */
 function DealCardActions({ dealName, onAction }: { dealName: string; onAction: (kind: CardAction) => void }) {
   return <div className="mt-2 flex items-center justify-end gap-0.5 -mr-1" onClick={(event) => event.stopPropagation()}>
-    {RECORD_ACTIONS.slice(0, 5).map((action) => {
-      const enabled = ENABLED_ACTIONS.has(action.key)
-      return <Tooltip key={action.key} label={enabled ? action.title : `${action.title} · próximamente`}>
-        <button type="button" disabled={!enabled} draggable={false}
-          onClick={enabled ? () => onAction(action.key as CardAction) : undefined}
-          aria-label={`${action.title} en ${dealName}`}
-          className="w-6 h-6 rounded text-xs leading-none text-navy-500 transition-colors hover:bg-canvas hover:text-navy-700 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-navy-500">
-          {action.icon}
-        </button>
-      </Tooltip>
-    })}
+    {AVAILABLE_ACTIONS.map((action) => <Tooltip key={action.key} label={action.title}>
+      <button type="button" draggable={false}
+        onClick={() => onAction(action.key as CardAction)}
+        aria-label={`${action.title} en ${dealName}`}
+        className="w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 rounded flex items-center justify-center text-navy-500 transition-colors hover:bg-canvas hover:text-navy-700">
+        <action.icon />
+      </button>
+    </Tooltip>)}
   </div>
 }

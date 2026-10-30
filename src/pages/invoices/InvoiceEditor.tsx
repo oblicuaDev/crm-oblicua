@@ -10,6 +10,7 @@ import { balanceDue } from '../../lib/invoiceDisplay'
 import UserPicker from '../../components/UserPicker'
 import { Button, Card, Input, MoneyInput, Select, Textarea, cop } from '../../components/ui'
 import type { Invoice, InvoiceItem } from '../../types'
+import { BuildingIcon, UserIcon } from '../../components/icons'
 
 type Line = InvoiceItem & { key: string }
 
@@ -54,9 +55,9 @@ function FieldLabel({ children, required = false }: { children: ReactNode; requi
 }
 
 /** Recuadro de «Facturar a» (contacto o empresa), como en HubSpot. */
-function BillToBox({ icon, children }: { icon: string; children: ReactNode }) {
+function BillToBox({ icon: Icon, children }: { icon: typeof UserIcon; children: ReactNode }) {
   return <div className="flex items-center gap-4 rounded-xl border border-border px-5 py-5">
-    <span aria-hidden="true" className="text-3xl leading-none text-navy-500">{icon}</span>
+    <Icon className="w-7 h-7 shrink-0 text-navy-500" />
     <div className="min-w-0 flex-1">{children}</div>
   </div>
 }
@@ -208,9 +209,9 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
         <section aria-labelledby="bill-to">
           <h2 id="bill-to" className="text-xl font-semibold text-navy-700 mb-4">Facturar a</h2>
           <FieldLabel>Contacto de facturación</FieldLabel>
-          <BillToBox icon="👤"><RecordSearchSelect type="contact" label="Contacto" value={contactId} onChange={edit(setContactId)} disabled={!canEdit} /></BillToBox>
+          <BillToBox icon={UserIcon}><RecordSearchSelect type="contact" label="Contacto" value={contactId} onChange={edit(setContactId)} disabled={!canEdit} /></BillToBox>
           <div className="mt-5"><FieldLabel>Empresa</FieldLabel>
-            <BillToBox icon="🏢"><RecordSearchSelect type="company" label="Empresa" value={companyId} onChange={edit(setCompanyId)} disabled={!canEdit} /></BillToBox>
+            <BillToBox icon={BuildingIcon}><RecordSearchSelect type="company" label="Empresa" value={companyId} onChange={edit(setCompanyId)} disabled={!canEdit} /></BillToBox>
           </div>
           <div className="mt-5"><FieldLabel>Negocio</FieldLabel>
             <RecordSearchSelect type="deal" label="Negocio" value={dealId} disabled={!canEdit}

@@ -6,6 +6,7 @@ import { Button } from './ui'
 import { ACCEPT_ATTRIBUTE, attachmentError, formatBytes } from '../lib/attachments'
 import type { ActivityTarget } from '../lib/activityRepository'
 import { recordHit, useGlobalSearch, useRecord, useRecordSearch, useRecordsById } from '../hooks/useRecordData'
+import { LinkIcon, PaperclipIcon } from './icons'
 
 type Option = ActivityTarget & { title: string; subtitle: string }
 
@@ -169,7 +170,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
   }
 
   const canSubmit = Boolean(target) && !busy && (meeting ? Boolean(title.trim() && when) : call ? Boolean(participantIds.length === 1 && when) : hasText)
-  const toolbarButton = 'w-8 h-8 rounded-full text-sm text-navy-700 hover:bg-canvas'
+  const toolbarButton = 'w-8 h-8 inline-flex items-center justify-center rounded-full text-sm text-navy-700 hover:bg-canvas'
 
   return (
     <div
@@ -297,7 +298,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       {(files.length > 0 || fileErrors.length > 0) && <div className="px-4 pb-3 space-y-1.5">
         {files.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
           {files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-1 rounded-full border border-border-light bg-canvas pl-3 pr-1 py-0.5 text-xs text-navy-700">
-            📎 <span className="max-w-48 truncate">{file.name}</span> <span className="text-navy-500">{formatBytes(file.size)}</span>
+            <PaperclipIcon className="w-3.5 h-3.5 shrink-0 text-navy-500" /> <span className="max-w-48 truncate">{file.name}</span> <span className="text-navy-500">{formatBytes(file.size)}</span>
             <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-card">×</button>
           </li>)}
         </ul>}
@@ -308,8 +309,8 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('bold')} aria-label="Negrita" title="Negrita" className={`${toolbarButton} font-bold`}>B</button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('italic')} aria-label="Cursiva" title="Cursiva" className={`${toolbarButton} italic`}>I</button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('underline')} aria-label="Subrayado" title="Subrayado" className={`${toolbarButton} underline`}>U</button>
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openLink} aria-label="Enlace" title="Enlace" className={toolbarButton}>🔗</button>
-        <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="Adjuntar archivos" title="Adjuntar archivos (o arrástralos a la nota)" className={toolbarButton}>📎</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openLink} aria-label="Enlace" title="Enlace" className={toolbarButton}><LinkIcon className="w-4 h-4" /></button>
+        <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="Adjuntar archivos" title="Adjuntar archivos (o arrástralos a la nota)" className={toolbarButton}><PaperclipIcon className="w-4 h-4" /></button>
         <input ref={fileInputRef} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" tabIndex={-1} onChange={(event) => { if (event.target.files) addFiles(event.target.files) }} />
         {linkOpen && (
           <div className="flex items-center gap-1 ml-1 flex-1">

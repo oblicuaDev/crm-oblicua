@@ -9,7 +9,7 @@ import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
-import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
+import { Avatar, Card, formatDate, formatDateTime, RecordSkeleton } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 import { useRecord } from '../../hooks/useRecordData'
 
@@ -18,7 +18,7 @@ export default function CompanyDetail() {
   const { record: company, loading: companyLoading } = useRecord('company', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
-  if (!company && companyLoading) return <p className="p-6 text-sm text-navy-500">Cargando empresa…</p>
+  if (!company && companyLoading) return <RecordSkeleton label="Cargando empresa…" />
   if (!company) return <div className="p-6 text-sm text-navy-500">{'Empresa no encontrada.'} <Link to="/companies" className="text-link-500">Volver a empresas</Link></div>
 
 

@@ -84,7 +84,7 @@ function QuoteDetail() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
       <Link
         to={deal ? `/deals/${deal.id}` : '/quotes'}
         className="text-sm text-link-500 hover:text-link-600 mb-3 inline-block"

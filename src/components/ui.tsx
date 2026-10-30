@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ActivityType } from '../types'
 
 export const cop = new Intl.NumberFormat('es-CO', {
@@ -119,7 +119,7 @@ export function Select({
       {...rest}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`bg-card border border-border-light rounded-md px-2.5 py-1.5 text-sm text-navy-700 ${className}`}
+      className={`bg-card border border-border rounded-md px-2.5 py-2 text-sm text-navy-700 focus:outline-none focus:border-link-500 focus:ring-2 focus:ring-link-500/20 disabled:opacity-60 ${className}`}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -143,6 +143,38 @@ export const activityMeta: Record<
   attachment: { label: 'Adjunto', icon: '📎', tone: 'neutral' },
 }
 
+/**
+ * Al abrir un diálogo el foco entra en él (salvo que un campo ya lo haya
+ * tomado con autoFocus) y al cerrarlo vuelve a donde estaba.
+ */
+function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return
+    const previous = document.activeElement as HTMLElement | null
+    const panel = ref.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }) }
+  }, [open, ref])
+}
+
+/** Escape cierra solo el diálogo de más arriba, no el panel que lo contiene. */
+function closeOnEscape(onClose: () => void) {
+  return (event: React.KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    onClose()
+  }
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="Cerrar"
+      className="-mr-1.5 w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-navy-500 hover:bg-canvas hover:text-navy-700 text-xl leading-none">
+      ×
+    </button>
+  )
+}
+
 export function Modal({
   open,
   title,
@@ -154,15 +186,18 @@ export function Modal({
   onClose: () => void
   children: ReactNode
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogFocus(open, ref)
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/40 p-4">
-      <div className="bg-card rounded-lg shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-border-light px-5 py-3">
-          <h2 className="font-semibold text-navy-700">{title}</h2>
-          <button onClick={onClose} className="text-navy-500 hover:text-navy-700 text-xl leading-none">
-            ×
-          </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/40 p-4 animate-[fade-in_0.15s_ease-out]">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        onKeyDown={closeOnEscape(onClose)}
+        className="bg-card rounded-lg shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto focus:outline-none">
+        <div className="flex items-center justify-between gap-4 border-b border-border-light px-5 py-3">
+          <h2 id={titleId} className="font-semibold text-navy-700">{title}</h2>
+          <CloseButton onClick={onClose} />
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -201,6 +236,9 @@ export function Drawer({
     const timer = setTimeout(() => setMounted(false), DRAWER_EXIT_MS)
     return () => clearTimeout(timer)
   }, [open])
+  const ref = useRef<HTMLElement>(null)
+  const titleId = useId()
+  useDialogFocus(open, ref)
 
   if (!mounted) return null
   return (
@@ -209,17 +247,18 @@ export function Drawer({
       onClick={onClose}
     >
       <aside
+        ref={ref}
         role="dialog"
         aria-modal="true"
-        className={`w-full max-w-md h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-card shadow-xl flex flex-col transition-transform motion-reduce:transition-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={`w-full max-w-md h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-card shadow-xl flex flex-col transition-transform motion-reduce:transition-none focus:outline-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
         onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}
+        onKeyDown={closeOnEscape(onClose)}
       >
         <div className="flex items-center justify-between gap-4 border-b border-border-light px-5 py-4">
-          <h2 className="font-semibold text-navy-700 min-w-0">{title}</h2>
-          <button onClick={onClose} aria-label="Cerrar" className="text-navy-500 hover:text-navy-700 text-xl leading-none">
-            ×
-          </button>
+          <h2 id={titleId} className="font-semibold text-navy-700 min-w-0">{title}</h2>
+          <CloseButton onClick={onClose} />
         </div>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
         {footer && <div className="border-t border-border-light px-5 py-3">{footer}</div>}
@@ -237,7 +276,7 @@ export function Input(props: React.ComponentProps<'input'>) {
   return (
     <input
       {...props}
-      className={`${width} ${shape} bg-card border border-border-light py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${custom}`}
+      className={`${width} ${shape} bg-card border border-border py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 focus:ring-2 focus:ring-link-500/20 disabled:opacity-60 ${custom}`}
     />
   )
 }
@@ -246,7 +285,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   return (
     <textarea
       {...props}
-      className={`w-full bg-card border border-border-light rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 ${props.className ?? ''}`}
+      className={`w-full bg-card border border-border rounded-md px-3 py-2 text-sm text-navy-700 placeholder:text-navy-300 focus:outline-none focus:border-link-500 focus:ring-2 focus:ring-link-500/20 ${props.className ?? ''}`}
     />
   )
 }
@@ -379,4 +418,111 @@ export function Tooltip({ label, children, side = 'top' }: { label: string; chil
       </span>
     </span>
   )
+}
+
+/**
+ * Menú desplegable bajo un botón. Al abrir enfoca la primera opción; las
+ * flechas, Inicio y Fin recorren las opciones; Escape y Tab lo cierran y el
+ * foco vuelve al botón que lo abrió. El botón y la posición los pone quien lo usa.
+ */
+export function Menu({ open, onClose, className = '', children }: {
+  open: boolean
+  onClose: () => void
+  /** Posición y ancho, p. ej. «right-0 top-11 w-48». */
+  className?: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const previous = document.activeElement as HTMLElement | null
+    // Sin opciones habilitadas, el foco queda en el menú para que Escape lo cierre.
+    const first = ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')
+    ;(first ?? ref.current)?.focus()
+    return () => {
+      // Solo se devuelve el foco si sigue dentro del menú (no si otra acción ya lo movió).
+      if (previous?.isConnected && (!document.activeElement || document.activeElement === document.body)) previous.focus({ preventScroll: true })
+    }
+  }, [open])
+  if (!open) return null
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+    const index = items.indexOf(document.activeElement as HTMLElement)
+    const focusAt = (next: number) => { event.preventDefault(); items[(next + items.length) % items.length]?.focus() }
+    if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); onClose() }
+    else if (event.key === 'Tab') onClose()
+    else if (event.key === 'ArrowDown') focusAt(index + 1)
+    else if (event.key === 'ArrowUp') focusAt(index - 1)
+    else if (event.key === 'Home') focusAt(0)
+    else if (event.key === 'End') focusAt(items.length - 1)
+  }
+
+  return <>
+    <div className="fixed inset-0 z-10" onClick={onClose} />
+    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={onKeyDown}
+      className={`absolute z-20 focus:outline-none bg-card border border-border-light rounded-lg shadow-lg py-1 text-left animate-[fade-in_0.12s_ease-out] ${className}`}>
+      {children}
+    </div>
+  </>
+}
+
+/** Opción de un `Menu`. */
+export function MenuItem({ children, tone = 'default', className = '', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  tone?: 'default' | 'danger'
+}) {
+  return (
+    <button type="button" role="menuitem" {...props}
+      className={`w-full flex items-center gap-2 text-left px-3 py-2 text-sm hover:bg-canvas focus:bg-canvas focus:outline-none disabled:text-navy-300 disabled:hover:bg-transparent ${tone === 'danger' ? 'text-danger-500' : 'text-navy-700'} ${className}`}>
+      {children}
+    </button>
+  )
+}
+
+/** Bloque gris que pulsa mientras llega el contenido real. */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div aria-hidden="true" className={`animate-pulse motion-reduce:animate-none rounded bg-border-light ${className}`} />
+}
+
+/** Filas de relleno con la forma de una tabla mientras carga. */
+export function TableSkeleton({ rows = 6, columns }: { rows?: number; columns: number }) {
+  return <>{Array.from({ length: rows }, (_, row) => <tr key={row} className="border-b border-border-light last:border-0">
+    {Array.from({ length: columns }, (_, column) => <td key={column} className="py-3.5 px-4">
+      <Skeleton className={`h-3.5 ${column === 0 ? 'w-40' : 'w-24'}`} />
+    </td>)}
+  </tr>)}</>
+}
+
+/** Ficha de registro (tres columnas) mientras carga. */
+export function RecordSkeleton({ label }: { label: string }) {
+  return <div role="status" aria-label={label} className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+    <Skeleton className="h-4 w-24 mb-5" />
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_280px] gap-5 items-start">
+      <div className="space-y-4">
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div></div>
+          <Skeleton className="h-8 w-full" />
+        </Card>
+        <Card className="p-5 space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-3.5 w-full" />)}</Card>
+      </div>
+      <div className="space-y-3"><Skeleton className="h-6 w-40" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+      <div className="hidden xl:block space-y-4">{[0, 1].map((i) => <Card key={i} className="p-5 space-y-3"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-10 w-full" /></Card>)}</div>
+    </div>
+  </div>
+}
+
+/** Encabezado común de las pantallas: título, descripción y acciones a la derecha. */
+export function PageHeader({ title, subtitle, actions, className = 'mb-5' }: {
+  title: ReactNode
+  subtitle?: ReactNode
+  actions?: ReactNode
+  className?: string
+}) {
+  return <div className={`flex flex-wrap items-center gap-3 ${className}`}>
+    <div className="min-w-0">
+      <h1 className="text-xl font-semibold text-navy-700">{title}</h1>
+      {subtitle && <p className="text-sm text-navy-500 mt-0.5">{subtitle}</p>}
+    </div>
+    {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+  </div>
 }

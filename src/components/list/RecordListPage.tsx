@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useRecordList } from '../../hooks/useRecordData'
 import type { ListQuery, RecordOf } from '../../lib/recordQueries'
-import { Button, Card, Input, Select, SortableHeader, type SortState } from '../ui'
+import { Button, Card, Drawer, Input, Menu, MenuItem, PageHeader, Select, SortableHeader, TableSkeleton, type SortState } from '../ui'
+import { FilterIcon } from '../icons'
 import type { CustomField } from '../../types'
 
 export type ListColumn<T> = {
@@ -16,6 +17,8 @@ export type ListColumn<T> = {
 }
 
 const PAGE_SIZE = 50
+/** La primera columna (el nombre) queda fija al desplazar la tabla en pantallas angostas. */
+const stickyFirst = 'sticky left-0 z-[1] bg-card'
 /** Campos cerrados que caben en la fila de filtros; el resto va a «Más filtros». */
 const MAX_INLINE_FILTERS = 6
 
@@ -136,24 +139,18 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const filtersId = `${objectType}-filters`
 
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
-    <div className="flex flex-wrap items-center gap-3 mb-5"><div>
-      <h1 className="text-xl font-semibold text-navy-700">{title}</h1>
-      <p className="text-sm text-navy-500 mt-0.5">{subtitle}</p>
-    </div><div className="ml-auto relative">
+    <PageHeader title={title} subtitle={subtitle} actions={<div className="relative">
       <Button variant="primary" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}>{addLabel} ▾</Button>
-      {addMenu && <>
-        <div className="fixed inset-0 z-10" onClick={() => setAddMenu(false)} />
-        <div role="menu" className="absolute right-0 top-11 z-20 w-48 bg-card border border-border-light rounded-lg shadow-lg py-1">
-          <button role="menuitem" type="button" onClick={() => { setAddMenu(false); setCreating(true) }} className="w-full text-left px-4 py-2 text-sm text-navy-700 hover:bg-canvas">Crear nuevo</button>
-          <button role="menuitem" type="button" onClick={() => { setAddMenu(false); setImporting(true) }} className="w-full text-left px-4 py-2 text-sm text-navy-700 hover:bg-canvas">Importar</button>
-        </div>
-      </>}
-    </div></div>
+      <Menu open={addMenu} onClose={() => setAddMenu(false)} className="right-0 top-11 w-48">
+        <MenuItem onClick={() => { setAddMenu(false); setCreating(true) }}>Crear nuevo</MenuItem>
+        <MenuItem onClick={() => { setAddMenu(false); setImporting(true) }}>Importar</MenuItem>
+      </Menu>
+    </div>} />
     <div className="flex flex-wrap items-center gap-2 mb-3">
       <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder={searchPlaceholder} aria-label={`Buscar ${plural}`} className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls={filtersId}
-        className={showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}>
-        ⚲ Filtros{activeCount ? ` (${activeCount})` : ''}
+        className={`inline-flex items-center gap-1.5 ${showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}`}>
+        <FilterIcon /> Filtros{activeCount ? ` (${activeCount})` : ''}
       </Button>
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
       {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
@@ -180,29 +177,35 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     {alternateView ? alternateView(query, setPreviewId) : <>
     <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[650px]">
       <thead><tr className="border-b border-border-light text-left text-navy-500">
-        {columns.map((column) => column.sortable || column.key === 'createdAt'
-          ? <SortableHeader key={column.key} label={column.label} column={column.key} sort={sort} onSort={setSort} />
-          : <th key={column.key} scope="col" className="py-3 px-4 font-medium whitespace-nowrap">{column.label}</th>)}
-      </tr></thead><tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>{pageRows.map((record) => <tr key={record.id} className={`group border-b border-border-light last:border-0 hover:bg-canvas ${previewId === record.id ? 'bg-canvas' : ''}`}>
-        {columns.map((column) => <td key={column.key} className={`whitespace-nowrap ${column.className ?? 'py-3 px-4 text-navy-700'}`}>
+        {columns.map((column, index) => column.sortable || column.key === 'createdAt'
+          ? <SortableHeader key={column.key} label={column.label} column={column.key} sort={sort} onSort={setSort} className={index === 0 ? stickyFirst : ''} />
+          : <th key={column.key} scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${index === 0 ? stickyFirst : ''}`}>{column.label}</th>)}
+      </tr></thead><tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>
+        {loading && pageRows.length === 0 && <TableSkeleton columns={columns.length} />}
+        {pageRows.map((record) => <tr key={record.id} className={`group border-b border-border-light last:border-0 hover:bg-canvas ${previewId === record.id ? 'bg-canvas' : ''}`}>
+        {columns.map((column, index) => <td key={column.key} className={`whitespace-nowrap ${column.className ?? 'py-3 px-4 text-navy-700'} ${index === 0 ? `${stickyFirst} group-hover:bg-canvas ${previewId === record.id ? '!bg-canvas' : ''}` : ''}`}>
           {column.render(record, { openPreview: () => setPreviewId(record.id) })}
         </td>)}
       </tr>)}</tbody></table>
-      {!loading && list.total === 0 && <p className="p-8 text-center text-sm text-navy-500">{hasQuery ? `No hay ${plural} que coincidan con los filtros.` : emptyMessage}</p>}
-      {loading && pageRows.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando {plural}…</p>}
+      {loading && pageRows.length === 0 && <p role="status" className="sr-only">Cargando {plural}…</p>}
+      {!loading && list.total === 0 && <div className="p-8 text-center text-sm text-navy-500">
+        <p>{hasQuery ? `No hay ${plural} que coincidan con los filtros.` : emptyMessage}</p>
+        {hasQuery
+          ? <button type="button" onClick={clearFilters} className="mt-2 text-link-600 hover:underline">Limpiar filtros</button>
+          : <Button variant="primary" size="sm" className="mt-3" onClick={() => setCreating(true)}>Crear nuevo</Button>}
+      </div>}
     </Card>
     <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={PAGE_SIZE} plural={plural} onPage={setPage} />
     </>}
-    {showMore && <div className="fixed inset-0 z-40 flex justify-end bg-navy-900/35" onClick={() => setShowMore(false)}>
-      <aside className="w-full max-w-sm h-full bg-card shadow-xl p-5 pt-[max(1.25rem,env(safe-area-inset-top))] overflow-y-auto" aria-label="Filtros avanzados" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4 mb-5"><div><h2 className="font-semibold text-navy-700">Filtros de {plural}</h2><p className="text-xs text-navy-500 mt-1">Agrupa campos con «Y» para exigir todos, o con «O» para aceptar cualquiera.</p></div><button onClick={() => setShowMore(false)} aria-label="Cerrar filtros" className="text-xl text-navy-500">×</button></div>
-        <div className="space-y-4">{extraFields.map((field) => <div key={field.id} className="rounded-lg border border-border-light p-3 space-y-2">
-          <label className="block text-sm font-medium text-navy-700">{field.label}</label>
-          <Select value={filters[field.key] ?? ''} onChange={(value) => setFilter(field.key, value)} options={optionsFor(field)} className="w-full" />
-          <Select value={groups[field.key] ?? 'all'} onChange={(value) => setGroups((previous) => ({ ...previous, [field.key]: value as 'all' | 'any' }))} options={[{ value: 'all', label: 'Grupo Y · debe coincidir' }, { value: 'any', label: 'Grupo O · cualquiera' }]} className="w-full" />
-        </div>)}</div><Button variant="primary" className="w-full mt-6" onClick={() => setShowMore(false)}>Ver {alternateView ? plural : `${list.total} ${plural}`}</Button>
-      </aside>
-    </div>}
+    <Drawer open={showMore} title={`Filtros de ${plural}`} onClose={() => setShowMore(false)}
+      footer={<Button variant="primary" className="w-full" onClick={() => setShowMore(false)}>Ver {alternateView ? plural : `${list.total} ${plural}`}</Button>}>
+      <p className="text-xs text-navy-500 mb-5">Agrupa campos con «Y» para exigir todos, o con «O» para aceptar cualquiera.</p>
+      <div className="space-y-4">{extraFields.map((field) => <div key={field.id} className="rounded-lg border border-border-light p-3 space-y-2">
+        <label htmlFor={`more-${field.id}`} className="block text-sm font-medium text-navy-700">{field.label}</label>
+        <Select id={`more-${field.id}`} value={filters[field.key] ?? ''} onChange={(value) => setFilter(field.key, value)} options={optionsFor(field)} className="w-full" />
+        <Select value={groups[field.key] ?? 'all'} onChange={(value) => setGroups((previous) => ({ ...previous, [field.key]: value as 'all' | 'any' }))} aria-label={`Grupo de ${field.label}`} options={[{ value: 'all', label: 'Grupo Y · debe coincidir' }, { value: 'any', label: 'Grupo O · cualquiera' }]} className="w-full" />
+      </div>)}</div>
+    </Drawer>
     {renderCreate(creating, () => setCreating(false))}
     {renderImport(importing, () => setImporting(false))}
     {renderPreview(previewId, () => setPreviewId(null))}

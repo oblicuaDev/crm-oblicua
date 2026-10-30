@@ -8,7 +8,14 @@ import { quoteTotals, type Contact, type Task } from '../types'
 import { useDealStageSummary, useRecordList } from '../hooks/useRecordData'
 import { useTaskList } from '../hooks/useTasks'
 
-const TODAY = new Date('2026-08-23')
+function greeting(date: Date) {
+  const hour = date.getHours()
+  if (hour < 12) return 'Buenos días'
+  if (hour < 19) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 const rangeOptions = [
   { value: '7', label: 'Últimos 7 días' },
@@ -24,7 +31,7 @@ function Dashboard() {
 
   const cutoff = useMemo(() => {
     if (range === 'all') return new Date('2000-01-01')
-    const d = new Date(TODAY)
+    const d = new Date()
     d.setDate(d.getDate() - Number(range))
     return d
   }, [range])
@@ -56,11 +63,22 @@ function Dashboard() {
   )
   const openQuotesValue = openQuotes.reduce((s, q) => s + quoteTotals(q).total, 0)
 
+  // Frase del encabezado según lo que hay pendiente para el usuario o el equipo filtrado.
+  const subject = ownerFilter === 'all' ? 'El equipo tiene' : ownerFilter === currentUser.id ? 'Tienes' : `${userById(ownerFilter)?.name.split(' ')[0] ?? 'Este usuario'} tiene`
+  const headline = overdue.loading || upcoming.loading
+    ? 'Este es el resumen de tu CRM.'
+    : overdue.total > 0
+      ? `${subject} ${plural(overdue.total, 'tarea vencida', 'tareas vencidas')} por atender.`
+      : upcomingTasks.length > 0
+        ? `${subject} seguimientos listos para avanzar.`
+        : 'Todo al día: buen momento para abrir nuevos negocios.'
+  const periodLabel = rangeOptions.find((option) => option.value === range)?.label
+
   return (
-    <div className="p-4 sm:p-6">
-      <p className="text-sm text-navy-500 mb-1">Buenas tardes, {currentUser.name.split(' ')[0]}</p>
+    <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+      <p className="text-sm text-navy-500 mb-1">{greeting(new Date())}, {currentUser.name.split(' ')[0]}</p>
       <h1 className="font-serif text-2xl sm:text-3xl text-navy-700 mb-5 leading-snug">
-        Tenés algunos seguimientos listos para avanzar.
+        {headline}
       </h1>
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
@@ -78,7 +96,7 @@ function Dashboard() {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 mb-6">
-        <Stat label="Contactos creados" value={recent.total} to="/contacts" />
+        <Stat label="Contactos creados" value={recent.total} sub={periodLabel} to="/contacts" />
         <Stat
           label="Negocios abiertos"
           value={openDeals.count}
@@ -111,7 +129,7 @@ function Dashboard() {
               const total = summary.get(stage.id)?.amount ?? 0
               const maxCount = Math.max(1, ...boardStages.map((s) => summary.get(s.id)?.count ?? 0))
               return (
-                <Link key={stage.id} to="/deals" className="block group">
+                <Link key={stage.id} to={`/deals?pipeline=${boardPipeline.id}`} className="block group">
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="text-navy-700 group-hover:text-link-600">{stage.name}</span>
                     <span className="text-navy-500">

@@ -9,7 +9,7 @@ import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
-import { Avatar, Card, formatDate, formatDateTime } from '../../components/ui'
+import { Avatar, Card, formatDate, formatDateTime, RecordSkeleton } from '../../components/ui'
 import { useRecord } from '../../hooks/useRecordData'
 
 export default function ContactDetail() {
@@ -17,7 +17,7 @@ export default function ContactDetail() {
   const { record: contact, loading: contactLoading } = useRecord('contact', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
-  if (!contact && contactLoading) return <p className="p-6 text-sm text-navy-500">Cargando contacto…</p>
+  if (!contact && contactLoading) return <RecordSkeleton label="Cargando contacto…" />
   if (!contact) return <div className="p-6 text-sm text-navy-500">{'Contacto no encontrado.'} <Link to="/contacts" className="text-link-500">Volver a contactos</Link></div>
 
 

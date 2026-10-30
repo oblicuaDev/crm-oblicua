@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../../lib/richText'
-import { Button, Card, ConfirmDialog, Input, Tooltip, formatDateTime } from '../ui'
+import { Button, Card, ConfirmDialog, Input, Menu, MenuItem, Skeleton, Tooltip, formatDateTime } from '../ui'
 import { TIMELINE_PAGE_SIZE, useRecordTimeline } from '../../hooks/useRecordData'
 import type { Activity } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
-import { ENABLED_ACTIONS, RECORD_ACTIONS } from './actions'
+import { AVAILABLE_ACTIONS } from './actions'
+import { CalendarIcon, ChatIcon, ClockIcon, MoreIcon, PhoneIcon } from '../icons'
 import type { Attachment } from '../../lib/attachments'
 import { useRecordsById } from '../../hooks/useRecordData'
 import ImportRecordsModal from '../ImportRecordsModal'
@@ -25,7 +26,7 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
   title: string
   items: Related[]
   loading?: boolean
-  /** Sin acción, «Agregar» se muestra deshabilitado (próximamente). */
+  /** Sin acción no se muestra «Agregar». */
   onAdd?: () => void
   /** Quita la asociación (no elimina el registro). */
   onRemove?: (item: Related) => Promise<void>
@@ -50,11 +51,11 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
       <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
       <span className="whitespace-nowrap">{title} <span className="font-normal text-navy-500">({items.length})</span></span>
-      <button type="button" disabled={!onAdd} title={onAdd ? `Agregar ${title.toLowerCase()}` : 'Próximamente'}
-        onClick={(event) => { event.preventDefault(); onAdd?.() }}
-        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-link-600 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent">
+      {onAdd && <button type="button" title={`Agregar ${title.toLowerCase()}`}
+        onClick={(event) => { event.preventDefault(); onAdd() }}
+        className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 pointer-coarse:py-2 text-xs font-medium text-link-600 hover:bg-canvas">
         <span className="text-base leading-none">+</span> Agregar
-      </button>
+      </button>}
     </summary>
     <div className="px-3 pb-3 space-y-2">
       {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
@@ -63,7 +64,7 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
         {item.to ? <Link to={item.to} className="text-sm font-medium text-link-500">{item.title}</Link> : <span className="text-sm font-medium text-navy-700">{item.title}</span>}
         {item.subtitle && <p className="text-xs text-navy-500 mt-0.5">{item.subtitle}</p>}
         {onRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar asociación con ${item.title}`} title="Quitar asociación"
-          className="absolute right-2 top-2 text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>}
+          className="absolute right-1 top-1 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 rounded-full flex items-center justify-center text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>}
       </div>)}
     </div>
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar asociación" confirmLabel="Quitar"
@@ -73,42 +74,30 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
 }
 
 // Las cinco primeras van en la fila; el resto se despliega desde «Más».
-const actions = RECORD_ACTIONS
 const VISIBLE_ACTIONS = 5
 
 export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp, onTask }: { onNote: () => void; onCall: () => void; onMeeting: () => void; onWhatsapp: () => void; onTask?: () => void }) {
   const [more, setMore] = useState(false)
   const handlers: Record<string, (() => void) | undefined> = { note: onNote, call: onCall, meeting: onMeeting, whatsapp: onWhatsapp, task: onTask }
+  // Solo las acciones que funcionan y que esta pantalla sabe abrir.
+  const actions = AVAILABLE_ACTIONS.filter((action) => handlers[action.key])
   const visible = actions.slice(0, VISIBLE_ACTIONS)
   const extra = actions.slice(VISIBLE_ACTIONS)
   return <div className="flex items-start gap-0.5 -mx-2">
-    {visible.map((action) => {
-      // Las acciones sin habilitar llegan en próximas etapas.
-      const enabled = ENABLED_ACTIONS.has(action.key) && Boolean(handlers[action.key])
-      return <div key={action.title} className="flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
-      <Tooltip label={enabled ? action.title : `${action.title} · próximamente`}><button type="button" disabled={!enabled} onClick={enabled ? handlers[action.key] : undefined} aria-label={action.title}
-        className={`w-8 h-8 rounded-full border border-border-light text-sm ${enabled ? 'bg-card text-navy-700 hover:bg-canvas hover:border-border' : 'bg-canvas text-navy-500 cursor-not-allowed'}`}>{action.icon}</button></Tooltip>
-      <span className="text-[9px] leading-tight tracking-tight text-navy-500 w-full whitespace-nowrap">{action.label}</span>
-    </div>
-    })}
+    {visible.map((action) => <div key={action.title} className="flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
+      <Tooltip label={action.title}><button type="button" onClick={handlers[action.key]} aria-label={action.title}
+        className="w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-full border border-border-light bg-card text-navy-700 hover:bg-canvas hover:border-border flex items-center justify-center"><action.icon /></button></Tooltip>
+      <span className="text-[11px] leading-tight text-navy-500 w-full truncate">{action.label}</span>
+    </div>)}
     {extra.length > 0 && <div className="relative flex flex-1 min-w-0 flex-col items-center gap-1 text-center">
       <Tooltip label="Más acciones"><button type="button" onClick={() => setMore((v) => !v)} aria-label="Más acciones" aria-haspopup="menu" aria-expanded={more}
-        className="w-8 h-8 rounded-full border border-border-light bg-card text-navy-700 text-sm hover:bg-canvas">⋯</button></Tooltip>
-      <span className="text-[10px] leading-tight text-navy-500">Más</span>
-      {more && <>
-        <div className="fixed inset-0 z-10" onClick={() => setMore(false)} />
-        <div role="menu" className="absolute right-0 top-10 z-20 w-48 bg-card border border-border-light rounded-lg shadow-lg py-1 text-left">
-          {extra.map((action) => ENABLED_ACTIONS.has(action.key) && handlers[action.key]
-            ? <button key={action.title} role="menuitem" type="button" onClick={() => { setMore(false); handlers[action.key]?.() }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-navy-700 hover:bg-canvas">
-              <span>{action.icon}</span>{action.title}
-            </button>
-            : <button key={action.title} role="menuitem" type="button" disabled title="Próximamente"
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-navy-500 cursor-not-allowed">
-            <span>{action.icon}</span>{action.title}
-          </button>)}
-        </div>
-      </>}
+        className="w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-full border border-border-light bg-card text-navy-700 hover:bg-canvas flex items-center justify-center"><MoreIcon /></button></Tooltip>
+      <span className="text-[11px] leading-tight text-navy-500">Más</span>
+      <Menu open={more} onClose={() => setMore(false)} className="right-0 top-10 w-48">
+        {extra.map((action) => <MenuItem key={action.title} onClick={() => { setMore(false); handlers[action.key]?.() }}>
+          <action.icon />{action.title}
+        </MenuItem>)}
+      </Menu>
     </div>}
   </div>
 }
@@ -136,14 +125,11 @@ function ActivityActions({ activity }: { activity: Activity }) {
   return <div className="relative flex justify-end -mt-1 mb-1">
     <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
       className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
-    {open && <>
-      <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-      <div role="menu" className="absolute right-0 top-6 z-20 w-40 bg-card border border-border-light rounded-lg shadow-lg py-1">
-        <button role="menuitem" type="button" disabled={!isAuthor} title={isAuthor ? undefined : 'Solo el autor puede eliminarla'}
-          onClick={() => { setOpen(false); setConfirming(true) }}
-          className="w-full text-left px-3 py-2 text-sm text-danger-500 hover:bg-canvas disabled:text-navy-300 disabled:hover:bg-transparent disabled:cursor-not-allowed">Eliminar</button>
-      </div>
-    </>}
+    <Menu open={open} onClose={() => setOpen(false)} className="right-0 top-6 w-40">
+      <MenuItem tone="danger" disabled={!isAuthor} title={isAuthor ? undefined : 'Solo el autor puede eliminarla'}
+        onClick={() => { setOpen(false); setConfirming(true) }}>Eliminar</MenuItem>
+      {!isAuthor && <p className="px-3 pb-2 text-xs text-navy-500">Solo su autor puede eliminarla.</p>}
+    </Menu>
     <ConfirmDialog open={confirming} busy={busy} title={`Eliminar ${label}`}
       message={<>¿Seguro que quieres eliminar esta {label}? Dejará de verse en la cronología.</>}
       onConfirm={() => { void remove() }} onCancel={() => setConfirming(false)} />
@@ -204,7 +190,7 @@ function MeetingDetails({ activity }: { activity: Activity }) {
   const participants = useRecordsById('contact', activity.participantIds ?? []).records
   return <div className="mb-2 space-y-1">
     <p className="text-sm font-semibold text-navy-700">{activity.title}</p>
-    {activity.occurredAt && <p className="text-xs text-navy-500">📅 {formatDateTime(activity.occurredAt)}</p>}
+    {activity.occurredAt && <p className="flex items-center gap-1 text-xs text-navy-500"><CalendarIcon className="w-3.5 h-3.5" /> {formatDateTime(activity.occurredAt)}</p>}
     {participants.length > 0 && <p className="text-xs text-navy-500">Participantes: {participants.map((contact, index) => <span key={contact.id}>
       {index > 0 && ', '}<Link to={`/contacts/${contact.id}`} className="text-link-600 hover:underline">{contact.firstName} {contact.lastName}</Link>
     </span>)}</p>}
@@ -214,7 +200,8 @@ function MeetingDetails({ activity }: { activity: Activity }) {
 /** Encabezado de una llamada o un WhatsApp: el canal con su ícono y el contacto. */
 function CallHeading({ activity }: { activity: Activity }) {
   const contact = useRecordsById('contact', activity.participantIds ?? []).records[0]
-  return <>{activity.type === 'whatsapp' ? '💬 WhatsApp con' : '📞 Llamada con'} {contact ? `${contact.firstName} ${contact.lastName}` : 'contacto no disponible'}</>
+  const Icon = activity.type === 'whatsapp' ? ChatIcon : PhoneIcon
+  return <span className="inline-flex items-center gap-1.5"><Icon className="w-4 h-4 text-navy-500" />{activity.type === 'whatsapp' ? 'WhatsApp con' : 'Llamada con'} {contact ? `${contact.firstName} ${contact.lastName}` : 'contacto no disponible'}</span>
 }
 
 /** Sentido, fecha y hora y autor de una llamada o un WhatsApp. */
@@ -236,13 +223,9 @@ function TimelineActions({ target }: { target: ActivityTarget }) {
   return <div className="ml-auto relative">
     <button type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu}
       className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
-    {menu && <>
-      <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-      <div role="menu" className="absolute right-0 top-6 z-20 w-52 bg-card border border-border-light rounded-lg shadow-lg py-1">
-        <button role="menuitem" type="button" onClick={() => { setMenu(false); setImporting(true) }}
-          className="w-full text-left px-3 py-2 text-sm text-navy-700 hover:bg-canvas">Importar cronología</button>
-      </div>
-    </>}
+    <Menu open={menu} onClose={() => setMenu(false)} className="right-0 top-6 w-52">
+      <MenuItem onClick={() => { setMenu(false); setImporting(true) }}>Importar cronología</MenuItem>
+    </Menu>
     <ImportRecordsModal open={importing} onClose={() => setImporting(false)} config={TIMELINE_IMPORT}
       title="Importar cronología" noun={{ singular: 'actividad', created: 'creada', ready: 'lista' }}
       intro="Una fila por nota, llamada, reunión o WhatsApp, con su fecha y hora. Las actividades quedan en este registro; los contactos se indican por correo y deben existir en el CRM."
@@ -280,9 +263,11 @@ export function ActivityTimeline({ objectType, objectId, description }: {
     {all.length > 0 && <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
       placeholder="Buscar actividades" aria-label="Buscar actividades" className="mb-3" />}
     {error && <p role="alert" className="mb-3 text-sm text-danger-500">{error}</p>}
-    {loading && all.length === 0 && <p className="py-16 text-center text-sm text-navy-500">Cargando cronología…</p>}
+    {loading && all.length === 0 && <div role="status" aria-label="Cargando cronología" className="space-y-3">
+      {[0, 1, 2].map((i) => <div key={i} className="rounded-lg border border-border-light p-4 space-y-2.5"><Skeleton className="h-3.5 w-1/3" /><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-2/3" /></div>)}
+    </div>}
     {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Ninguna actividad de las cargadas coincide con «{query}».{hasMore && ' Carga más para buscar en actividades anteriores.'}</p>}
-    {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><div className="text-3xl text-navy-300 mb-3">◷</div><p className="text-sm text-navy-500">Todavía no hay notas ni actividades.</p></div>
+    {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><ClockIcon className="w-8 h-8 mx-auto text-navy-300 mb-3" /><p className="text-sm text-navy-500">Todavía no hay notas ni actividades.</p></div>
       : entries.length > 0 && <ol className="space-y-3">{entries.map((entry) => <li key={entry.id}>
         <details open className="group rounded-lg border border-border-light">
           <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
@@ -325,7 +310,7 @@ export function AboutCard({ children }: { children: ReactNode }) {
 
 /** Rejilla de la ficha: izquierda (datos), centro (cronología), derecha (asociaciones). */
 export function RecordGrid({ back, left, center, right }: { back: ReactNode; left: ReactNode; center: ReactNode; right: ReactNode }) {
-  return <div className="p-4 sm:p-6 max-w-[1600px] mx-auto">
+  return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
     {back}
     <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_280px] gap-5 items-start">
       <aside className="space-y-4">{left}</aside>
