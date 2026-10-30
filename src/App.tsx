@@ -32,6 +32,8 @@ import Products from './pages/settings/Products'
 import Webhooks from './pages/settings/Webhooks'
 import Profile from './pages/settings/Profile'
 import Integrations from './pages/settings/Integrations'
+import Branding from './pages/settings/Branding'
+import Audit from './pages/settings/Audit'
 import Join from './pages/Join'
 import PermissionGate from './components/PermissionGate'
 
@@ -80,7 +82,9 @@ function App() {
             <Route path="pipelines"   element={<AdminOnlyRoute><Pipelines /></AdminOnlyRoute>} />
             <Route path="products"    element={<AdminOnlyRoute><Products /></AdminOnlyRoute>} />
             <Route path="webhooks"    element={<AdminOnlyRoute><Webhooks /></AdminOnlyRoute>} />
+            <Route path="branding"    element={<AdminOnlyRoute><Branding /></AdminOnlyRoute>} />
             <Route path="integrations" element={<Integrations />} />
+            <Route path="audit"       element={<AdminOnlyRoute><Audit /></AdminOnlyRoute>} />
           </Route>
         </Route>
 

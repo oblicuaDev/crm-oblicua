@@ -16,7 +16,17 @@ export type AccountProfile = {
   deleted_at: string | null
 }
 
-export type Organization = { id: string; name: string; nit: string; logo_path: string | null }
+export type Organization = {
+  id: string
+  name: string
+  nit: string
+  logo_path: string | null
+  brand_color: string | null
+  address: string | null
+  phone: string | null
+  contact_email: string | null
+  website: string | null
+}
 
 type AuthState = {
   session: Session | null
@@ -95,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .eq('id', userId).is('deleted_at', null).abortSignal(AbortSignal.timeout(15000)).single()
         if (profileError || !account) throw new Error('Tu cuenta no tiene un perfil activo. Contacta al administrador.')
         const { data: company, error: companyError } = await supabase.from('organizations')
-          .select('id, name, nit, logo_path').eq('id', account.organization_id)
+          .select('id, name, nit, logo_path, brand_color, address, phone, contact_email, website').eq('id', account.organization_id)
           .is('deleted_at', null).abortSignal(AbortSignal.timeout(15000)).single()
         if (companyError || !company) throw new Error('Tu empresa no está disponible. Contacta al administrador.')
         if (!cancelled) {
