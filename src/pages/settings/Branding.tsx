@@ -2,8 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { Button, Card, Input } from '../../components/ui'
+import { useToast } from '../../context/ToastContext'
 import LogoPreview from '../../components/LogoPreview'
 import OrganizationLogo from '../../components/OrganizationLogo'
+import { cssColor } from '../../lib/theme'
+
+/** Sin color propio, se parte del color principal de la marca blanca (brand.json). */
+const defaultColor = () => cssColor('primary') || '#4824e4'
 
 const PRESET_COLORS = [
   '#2563EB', '#16A34A', '#DC2626', '#9333EA',
@@ -19,11 +24,12 @@ export default function Branding() {
   const [phone,        setPhone]        = useState(organization?.phone         ?? '')
   const [contactEmail, setContactEmail] = useState(organization?.contact_email ?? '')
   const [website,      setWebsite]      = useState(organization?.website       ?? '')
-  const [brandColor,   setBrandColor]   = useState(organization?.brand_color   ?? '#2563EB')
+  const [brandColor,   setBrandColor]   = useState(organization?.brand_color   ?? defaultColor())
   const [logoFile,     setLogoFile]     = useState<File | null>(null)
   const [busy,         setBusy]         = useState(false)
   const [message,      setMessage]      = useState<{ text: string; ok: boolean } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const toast = useToast()
 
   useEffect(() => {
     if (organization) {
@@ -31,7 +37,7 @@ export default function Branding() {
       setPhone(organization.phone           ?? '')
       setContactEmail(organization.contact_email ?? '')
       setWebsite(organization.website       ?? '')
-      setBrandColor(organization.brand_color ?? '#2563EB')
+      setBrandColor(organization.brand_color ?? defaultColor())
     }
   }, [organization])
 
@@ -68,7 +74,7 @@ export default function Branding() {
       if (error) throw new Error(error.message)
       setLogoFile(null)
       refresh()
-      setMessage({ text: 'Cambios guardados correctamente.', ok: true })
+      toast.success('Cambios guardados')
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : 'Error al guardar.', ok: false })
     } finally {
@@ -80,7 +86,10 @@ export default function Branding() {
 
   return (
     <div className="space-y-5 max-w-xl">
-      <h2 className="font-semibold text-navy-700">Personalización</h2>
+      <div>
+        <h2 className="font-semibold text-navy-700">Marca</h2>
+        <p className="text-sm text-navy-500 mt-0.5">Logo, color y datos de contacto de tu empresa.</p>
+      </div>
 
       <form onSubmit={save} className="space-y-5">
 
@@ -88,7 +97,7 @@ export default function Branding() {
         <Card className="p-5 space-y-4">
           <h3 className="text-sm font-medium text-navy-700">Logo de la empresa</h3>
           <div className="flex items-center gap-4">
-            <div className="w-20 h-20 rounded border border-border-light flex items-center justify-center bg-gray-50">
+            <div className="w-20 h-20 shrink-0 rounded-lg border border-border-light flex items-center justify-center bg-canvas">
               {logoFile
                 ? <LogoPreview file={logoFile} />
                 : <OrganizationLogo />
@@ -131,8 +140,10 @@ export default function Branding() {
                 type="button"
                 disabled={!isAdmin}
                 onClick={() => setBrandColor(c)}
-                className={`w-8 h-8 rounded-full border-2 transition-all ${
-                  brandColor === c ? 'border-navy-700 scale-110' : 'border-transparent hover:scale-105'
+                aria-label={`Color ${c}`}
+                aria-pressed={brandColor === c}
+                className={`w-8 h-8 pointer-coarse:w-10 pointer-coarse:h-10 rounded-full ring-offset-2 ring-offset-card transition-transform motion-reduce:transition-none disabled:opacity-60 ${
+                  brandColor === c ? 'ring-2 ring-navy-700' : 'hover:scale-105'
                 }`}
                 style={{ background: c }}
                 title={c}
@@ -143,8 +154,9 @@ export default function Branding() {
               disabled={!isAdmin}
               value={brandColor}
               onChange={(e) => setBrandColor(e.target.value)}
-              className="w-8 h-8 rounded cursor-pointer border border-border-light"
+              className="w-8 h-8 pointer-coarse:w-10 pointer-coarse:h-10 rounded-full cursor-pointer border border-border bg-card"
               title="Color personalizado"
+              aria-label="Color personalizado"
             />
             <span className="text-xs text-navy-500 font-mono">{brandColor}</span>
           </div>
@@ -156,11 +168,11 @@ export default function Branding() {
           <div className="grid grid-cols-1 gap-4">
             <label className="block text-sm text-navy-700">
               Nombre
-              <Input className="mt-1" readOnly value={organization.name} />
+              <Input className="mt-1 !bg-canvas !text-navy-500" readOnly value={organization.name} />
             </label>
             <label className="block text-sm text-navy-700">
               NIT
-              <Input className="mt-1" readOnly value={organization.nit} />
+              <Input className="mt-1 !bg-canvas !text-navy-500" readOnly value={organization.nit} />
             </label>
             <label className="block text-sm text-navy-700">
               Dirección

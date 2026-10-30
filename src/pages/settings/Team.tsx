@@ -177,7 +177,7 @@ export default function Team() {
                 )}
 
                 {m.id === currentUser?.id && (
-                  <span className="text-xs text-navy-400 shrink-0">Tú</span>
+                  <span className="text-xs text-navy-500 shrink-0">Tú</span>
                 )}
               </li>
             ))}

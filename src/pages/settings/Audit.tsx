@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Badge, Button, Card, formatDateTime } from '../../components/ui'
+import { Badge, Button, Card, Input, Select, TableSkeleton, formatDateTime } from '../../components/ui'
 
 type AuditLog = {
   id: number
@@ -93,43 +93,38 @@ export default function Audit() {
   }, [page, filterEntity, filterAction, filterUser])
 
   return (
-    <div className="space-y-5 max-w-3xl">
-      <h2 className="font-semibold text-navy-700">Registro de auditoría</h2>
-      <p className="text-sm text-navy-500">
-        Historial inmutable de acciones críticas realizadas en el CRM.
-      </p>
+    <div className="space-y-5 max-w-4xl">
+      <div>
+        <h2 className="font-semibold text-navy-700">Registro de auditoría</h2>
+        <p className="text-sm text-navy-500 mt-0.5">
+          Historial inmutable de acciones críticas realizadas en el CRM.
+        </p>
+      </div>
 
       {/* Filtros */}
       <Card className="p-4">
         <div className="flex flex-wrap gap-3">
-          <select
-            className="text-sm border border-border-light rounded-md px-3 py-1.5 bg-white text-navy-700"
+          <Select
+            aria-label="Módulo"
             value={filterEntity}
-            onChange={(e) => setFilterEntity(e.target.value)}
-          >
-            <option value="">Todos los módulos</option>
-            {Object.entries(ENTITY_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
+            onChange={setFilterEntity}
+            options={[{ value: '', label: 'Todos los módulos' }, ...Object.entries(ENTITY_LABELS).map(([value, label]) => ({ value, label }))]}
+          />
 
-          <select
-            className="text-sm border border-border-light rounded-md px-3 py-1.5 bg-white text-navy-700"
+          <Select
+            aria-label="Acción"
             value={filterAction}
-            onChange={(e) => setFilterAction(e.target.value)}
-          >
-            <option value="">Todas las acciones</option>
-            {Object.entries(ACTION_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
+            onChange={setFilterAction}
+            options={[{ value: '', label: 'Todas las acciones' }, ...Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label }))]}
+          />
 
-          <input
-            type="text"
+          <Input
+            type="search"
+            aria-label="Buscar por usuario"
             placeholder="Buscar por usuario…"
             value={filterUser}
             onChange={(e) => setFilterUser(e.target.value)}
-            className="text-sm border border-border-light rounded-md px-3 py-1.5 bg-white text-navy-700 w-48"
+            className="w-full sm:w-56"
           />
         </div>
       </Card>
@@ -137,25 +132,25 @@ export default function Audit() {
       {/* Tabla */}
       <Card className="overflow-hidden">
         {loading && logs.length === 0 ? (
-          <p className="p-6 text-sm text-navy-500 text-center">Cargando registros…</p>
+          <table role="status" aria-label="Cargando registros" className="w-full text-sm"><tbody><TableSkeleton columns={5} rows={5} /></tbody></table>
         ) : logs.length === 0 ? (
           <p className="p-6 text-sm text-navy-500 text-center">Sin registros para los filtros seleccionados.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b border-border-light">
+              <thead className="bg-canvas border-b border-border-light">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-navy-500 whitespace-nowrap">Fecha y hora</th>
-                  <th className="text-left px-4 py-3 font-medium text-navy-500">Usuario</th>
-                  <th className="text-left px-4 py-3 font-medium text-navy-500">Acción</th>
-                  <th className="text-left px-4 py-3 font-medium text-navy-500">Módulo</th>
-                  <th className="text-left px-4 py-3 font-medium text-navy-500">Registro</th>
+                  <th scope="col" className="text-left px-4 py-3 font-medium text-navy-500 whitespace-nowrap">Fecha y hora</th>
+                  <th scope="col" className="text-left px-4 py-3 font-medium text-navy-500">Usuario</th>
+                  <th scope="col" className="text-left px-4 py-3 font-medium text-navy-500">Acción</th>
+                  <th scope="col" className="text-left px-4 py-3 font-medium text-navy-500">Módulo</th>
+                  <th scope="col" className="text-left px-4 py-3 font-medium text-navy-500">Registro</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
                 {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-navy-500 whitespace-nowrap font-mono text-xs">
+                  <tr key={log.id} className="hover:bg-canvas">
+                    <td className="px-4 py-3 text-navy-500 whitespace-nowrap text-xs tabular-nums">
                       {formatDateTime(log.created_at)}
                     </td>
                     <td className="px-4 py-3 text-navy-700">
@@ -166,7 +161,7 @@ export default function Audit() {
                         {ACTION_LABELS[log.action] ?? log.action}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-navy-600">
+                    <td className="px-4 py-3 text-navy-700">
                       {ENTITY_LABELS[log.entity_type] ?? log.entity_type}
                     </td>
                     <td className="px-4 py-3 text-navy-700 max-w-xs truncate">

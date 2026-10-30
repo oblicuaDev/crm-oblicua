@@ -12,9 +12,7 @@ export const OUTCOME_COLORS: Record<StageOutcome, string> = {
 }
 export const OUTCOME_LABELS: Record<StageOutcome, string> = { won: 'Ganados', open: 'En proceso', lost: 'Perdidos' }
 
-/** Serie única (ventas por producto): índigo de la marca. */
-export const SERIES_COLOR = '#4824e4'
-
+// Serie única (ventas por producto): cssColor('link-500'), el acento de la marca.
 // Ejes y fondo del cursor: cssColor('navy-500') y cssColor('canvas') (src/lib/theme.ts),
 // para que sigan el modo claro u oscuro.
 

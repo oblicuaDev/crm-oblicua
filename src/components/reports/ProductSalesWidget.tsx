@@ -1,7 +1,7 @@
 import { cop } from '../ui'
 import { HorizontalBarChart } from './HorizontalBarChart'
 import { ReportWidget } from './ReportWidget'
-import { SERIES_COLOR } from './chartTheme'
+import { cssColor, useTheme } from '../../lib/theme'
 import type { ProductSales } from '../../lib/salesReportRepository'
 
 // Más de 8 barras se vuelven ilegibles: el resto se agrupa en «Otros» (la tabla los muestra todos).
@@ -9,16 +9,19 @@ const TOP = 8
 
 /** Ventas por producto o servicio: subtotal (antes de IVA) de las líneas de las facturas del periodo. */
 export function ProductSalesWidget({ products, loading, error }: { products: ProductSales[]; loading: boolean; error: string }) {
+  // El color de la serie es el acento de enlaces del tema: en modo oscuro se aclara para contrastar.
+  useTheme()
+  const seriesColor = cssColor('link-500')
   const top = products.slice(0, TOP)
   const rest = products.slice(TOP)
   const bars = [
     ...top.map((product) => ({
-      key: product.productId ?? `linea:${product.name}`, label: product.name, value: product.subtotal, color: SERIES_COLOR,
+      key: product.productId ?? `linea:${product.name}`, label: product.name, value: product.subtotal, color: seriesColor,
       details: [`${product.invoices} ${product.invoices === 1 ? 'factura' : 'facturas'} · cantidad ${product.quantity.toLocaleString('es-CO')}`,
         `Con IVA ${cop.format(product.total)}`],
     })),
     ...(rest.length ? [{
-      key: 'otros', label: `Otros (${rest.length})`, value: rest.reduce((sum, product) => sum + product.subtotal, 0), color: SERIES_COLOR,
+      key: 'otros', label: `Otros (${rest.length})`, value: rest.reduce((sum, product) => sum + product.subtotal, 0), color: seriesColor,
       details: [`Con IVA ${cop.format(rest.reduce((sum, product) => sum + product.total, 0))}`],
     }] : []),
   ]
