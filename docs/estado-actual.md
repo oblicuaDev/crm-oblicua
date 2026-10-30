@@ -942,6 +942,8 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 - `20261114090000_invoice_presets.sql` — `invoice_presets` (ajustes preestablecidos de facturas, varios por cuenta y uno predeterminado; los cambian los administradores), `set_default_invoice_preset`, `invoices.preset_id` e `invoices.document_fields`, y `save_invoice` con el ajuste.
 - `20261115090000_enforce_record_permissions.sql` — hace cumplir en RLS los permisos de ver, crear, editar y eliminar contactos, empresas y negocios (`oblicua_private.record_permission`), también en sus valores, cronología, adjuntos y archivos; `superadmin` y `admin` tienen todo. Quien solo ve lo suyo no puede ceder un registro.
 - `20261116090000_user_view_filters.sql` — `user_view_filters`: filtros adicionales por usuario y por vista (pestaña «Todos»/«Mis») de contactos, empresas y negocios; propietario y fecha de creación son fijos.
+- `20261117090000_search_custom_fields.sql` — los buscadores de lista también buscan en campos abiertos (texto, multilínea, número y solo dígitos, incluidos los personalizados) y en el valor de negocios; índices de trigramas (`pg_trgm`) y `custom_value_matches`. Desde 3 caracteres en campos personalizados.
+- `20261118090000_user_table_columns.sql` — `user_table_columns`: columnas adicionales de la tabla por usuario y tipo de registro (botón «+» de las cabeceras).
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -960,7 +962,7 @@ npm run test:integrations
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation record_permissions user_view_filters task_progress google_calendar google_calendar_sync task_reassign task_notifications \
+         task_isolation record_permissions user_view_filters user_table_columns search_custom_fields task_progress google_calendar google_calendar_sync task_reassign task_notifications \
          product_catalog invoice_module invoice_presets webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done

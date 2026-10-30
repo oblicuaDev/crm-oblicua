@@ -14,3 +14,18 @@ export async function saveViewFilters(organizationId: string, userId: string, vi
   )
   if (error) throw error
 }
+
+/** Columnas agregadas a la tabla de un tipo de registro por el usuario en sesión (RLS). */
+export async function loadTableColumns(objectType: string): Promise<string[]> {
+  const { data, error } = await supabase.from('user_table_columns').select('field_ids').eq('object_type', objectType).maybeSingle()
+  if (error) throw error
+  return (data?.field_ids as string[] | undefined) ?? []
+}
+
+export async function saveTableColumns(organizationId: string, userId: string, objectType: string, fieldIds: string[]) {
+  const { error } = await supabase.from('user_table_columns').upsert(
+    { user_id: userId, organization_id: organizationId, object_type: objectType, field_ids: fieldIds },
+    { onConflict: 'user_id,object_type' },
+  )
+  if (error) throw error
+}

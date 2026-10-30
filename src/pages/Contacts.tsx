@@ -34,7 +34,7 @@ export default function Contacts() {
   return <RecordListPage
     objectType="contact" title="Contactos" subtitle="Personas vinculadas a tu empresa." plural="contactos" allLabel="Todos los contactos" mineLabel="Mis contactos"
     addLabel="Agregar contactos" ownerLabel="Propietario del contacto"
-    searchPlaceholder="Buscar por nombre, correo o teléfono"
+    searchPlaceholder="Buscar en todos los campos"
     columns={columns}
     emptyMessage="Aún no hay contactos. Agrega el primero para comenzar."
     renderCreate={(open, onClose) => <NewContactDrawer open={open} onClose={onClose} />}

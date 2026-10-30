@@ -471,11 +471,13 @@ export function Tooltip({ label, children, side = 'top' }: { label: string; chil
  * flechas, Inicio y Fin recorren las opciones; Escape y Tab lo cierran y el
  * foco vuelve al botón que lo abrió. El botón y la posición los pone quien lo usa.
  */
-export function Menu({ open, onClose, className = '', children }: {
+export function Menu({ open, onClose, className = '', style, children }: {
   open: boolean
   onClose: () => void
   /** Posición y ancho, p. ej. «right-0 top-11 w-48». */
   className?: string
+  /** Coordenadas, cuando el menú debe salir de un contenedor con scroll («!fixed»). */
+  style?: React.CSSProperties
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -506,7 +508,7 @@ export function Menu({ open, onClose, className = '', children }: {
 
   return <>
     <div className="fixed inset-0 z-10" onClick={onClose} />
-    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={onKeyDown}
+    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={onKeyDown} style={style}
       className={`absolute z-20 focus:outline-none bg-card border border-border-light rounded-lg shadow-lg py-1 text-left animate-[fade-in_0.12s_ease-out] ${className}`}>
       {children}
     </div>

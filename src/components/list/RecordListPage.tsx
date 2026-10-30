@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useRecordList } from '../../hooks/useRecordData'
 import type { ListQuery, RecordOf } from '../../lib/recordQueries'
 import { Button, Card, Input, Menu, MenuItem, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, Tooltip, type SortOption, type SortState } from '../ui'
 import { FilterIcon, PlusIcon } from '../icons'
-import { useViewFilters } from '../../hooks/useViewFilters'
+import { useTableColumns, useViewFilters } from '../../hooks/useViewFilters'
 import type { CustomField } from '../../types'
 
 export type ListColumn<T> = {
@@ -76,7 +76,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   /** Vista alternativa (p. ej. tablero) con la misma consulta; reemplaza la tabla. */
   alternateView?: (query: ListQuery, openPreview: (id: string) => void) => ReactNode
 }) {
-  const { users, fieldsFor, recordOf, currentUser, effectivePermissions } = useCrm()
+  const { users, fieldsFor, valuesFor, recordOf, currentUser, effectivePermissions } = useCrm()
   const [tab, setTab] = useState<ListTab>(() => readTab(objectType))
   function changeTab(next: ListTab) {
     setTab(next)
@@ -112,6 +112,10 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const viewFilters = useViewFilters(`${objectType}:${tab}`)
   const addedFields = viewFilters.fieldIds.map((id) => closedFields.find((field) => field.id === id)).filter((field): field is CustomField => Boolean(field))
   const availableFields = closedFields.filter((field) => !viewFilters.fieldIds.includes(field.id))
+  // Las columnas por defecto son fijas; el resto las agrega cada usuario por tipo de registro.
+  const tableColumns = useTableColumns(objectType)
+  const addedColumns = tableColumns.fieldIds.map((id) => fieldsFor(objectType).find((field) => field.id === id)).filter((field): field is CustomField => Boolean(field))
+  const availableColumns = fieldsFor(objectType).filter((field) => !tableColumns.fieldIds.includes(field.id))
   const activeCount = addedFields.filter((field) => filters[field.key]).length + [ownerFilter, dateFrom, dateTo].filter(Boolean).length
   const [page, setPage] = useState(1)
   // Cualquier cambio de búsqueda, filtros u orden vuelve a la primera página.
@@ -217,12 +221,26 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
         {columns.map((column, index) => column.sortable || column.key === 'createdAt'
           ? <SortableHeader key={column.key} label={column.label} column={column.key} sort={sort} onSort={setSort} className={index === 0 ? stickyFirst : ''} />
           : <th key={column.key} scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${index === 0 ? stickyFirst : ''}`}>{column.label}</th>)}
+        {addedColumns.map((field) => <th key={field.id} scope="col" className="group/col py-3 px-4 font-medium whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5">{field.label}
+            <button type="button" onClick={() => { void tableColumns.save(tableColumns.fieldIds.filter((id) => id !== field.id)) }}
+              aria-label={`Quitar columna ${field.label}`} title="Quitar columna"
+              className="text-base leading-none opacity-0 group-hover/col:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>
+          </span>
+        </th>)}
+        <th scope="col" className="py-2 px-3 w-12"><AddColumnButton fields={availableColumns} hasFields={fieldsFor(objectType).length > 0}
+          onAdd={(field) => { void tableColumns.save([...tableColumns.fieldIds, field.id]) }} /></th>
       </tr></thead><tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>
-        {loading && pageRows.length === 0 && <TableSkeleton columns={columns.length} />}
+        {loading && pageRows.length === 0 && <TableSkeleton columns={columns.length + addedColumns.length + 1} />}
         {pageRows.map((record) => <tr key={record.id} className={`group border-b border-border-light last:border-0 hover:bg-canvas ${previewId === record.id ? 'bg-canvas' : ''}`}>
         {columns.map((column, index) => <td key={column.key} className={`whitespace-nowrap ${column.className ?? 'py-3 px-4 text-navy-700'} ${index === 0 ? `${stickyFirst} group-hover:bg-canvas ${previewId === record.id ? '!bg-canvas' : ''}` : ''}`}>
           {column.render(record, { openPreview: () => setPreviewId(record.id) })}
         </td>)}
+        {addedColumns.map((field) => {
+          const value = fieldDisplay(field, valuesFor(objectType, record.id)[field.key])
+          return <td key={field.id} className="whitespace-nowrap py-3 px-4 text-navy-700"><span className="block max-w-64 truncate" title={value}>{value}</span></td>
+        })}
+        <td aria-hidden="true" />
       </tr>)}</tbody></table>
       {loading && pageRows.length === 0 && <p role="status" className="sr-only">Cargando {plural}…</p>}
       {!loading && list.total === 0 && <div className="p-8 text-center text-sm text-navy-500">
@@ -238,6 +256,37 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     {renderImport(importing, () => setImporting(false))}
     {renderPreview(previewId, () => setPreviewId(null))}
   </div>
+}
+
+/** Valor de un campo personalizado en una celda. */
+function fieldDisplay(field: CustomField, value: string | undefined) {
+  if (!value) return '—'
+  if (field.type === 'checkbox') return value === 'true' ? 'Sí' : 'No'
+  return value
+}
+
+/** Botón «+» de las cabeceras. El menú es fijo para que el scroll de la tabla no lo recorte. */
+function AddColumnButton({ fields, hasFields, onAdd }: {
+  fields: CustomField[]
+  hasFields: boolean
+  onAdd: (field: CustomField) => void
+}) {
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const MENU_WIDTH = 256
+  function toggle() {
+    if (position || !button.current) { setPosition(null); return }
+    const box = button.current.getBoundingClientRect()
+    setPosition({ top: box.bottom + 4, left: Math.max(8, box.right - MENU_WIDTH) })
+  }
+  return <>
+    <Tooltip label="Agregar columna" side="bottom"><button ref={button} type="button" onClick={toggle} aria-label="Agregar columna" aria-haspopup="menu" aria-expanded={Boolean(position)}
+      className="w-7 h-7 rounded-full border border-border bg-card text-navy-700 hover:bg-canvas flex items-center justify-center"><PlusIcon /></button></Tooltip>
+    <Menu open={Boolean(position)} onClose={() => setPosition(null)} style={position ?? undefined} className="!fixed w-64 max-h-72 overflow-y-auto font-normal">
+      {fields.map((field) => <MenuItem key={field.id} onClick={() => { setPosition(null); onAdd(field) }}>{field.label}</MenuItem>)}
+      {fields.length === 0 && <p className="px-3 py-2 text-sm text-navy-500">{hasFields ? 'Ya agregaste todas las columnas disponibles.' : 'No hay campos personalizados para agregar.'}</p>}
+    </Menu>
+  </>
 }
 
 /** Contador «1–50 de 120» y páginas de una lista paginada en la base. */

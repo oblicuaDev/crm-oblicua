@@ -80,7 +80,7 @@ export default function Deals() {
     objectType="deal" title="Negocios" subtitle="Oportunidades de venta y la etapa en la que avanzan." plural="negocios" allLabel="Todos los negocios" mineLabel="Mis negocios"
     addLabel="Agregar negocios" ownerLabel="Propietario del negocio"
     baseQuery={{ pipelineId: activePipeline || undefined }} error={configError}
-    searchPlaceholder="Buscar por nombre del negocio"
+    searchPlaceholder="Buscar en todos los campos"
     columns={columns}
     emptyMessage={pipelines.length ? 'Aún no hay negocios. Agrega el primero para comenzar.' : 'Configura un pipeline para empezar a crear negocios.'}
     toolbarExtra={toolbar}
