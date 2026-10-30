@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { fetchRolePermissions } from '../lib/permissionsRepository'
+import { fetchMyPermissions } from '../lib/userPermissionsRepository'
 import { useAuth } from './AuthContext'
 import { archiveActivity, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
 import {
@@ -99,6 +100,8 @@ type CrmState = {
   bumpInvoices: () => void
   quotes: Quote[]
   rolePermissions: Record<Role, PermissionSet>
+  /** Permisos efectivos del usuario actual: override individual o permisos del rol. */
+  effectivePermissions: PermissionSet
   currentUser: User
   /* auth */
   logout: () => Promise<void>
@@ -184,12 +187,21 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [customValues, setCustomValues] = useState<CustomValues>({})
   const [rolePermissions, setRolePermissions] =
     useState<Record<Role, PermissionSet>>(seedRolePermissions)
+  const [effectivePermissions, setEffectivePermissions] =
+    useState<PermissionSet>(seedRolePermissions.sales)
 
   // Al entrar solo se carga la configuración de la cuenta, no sus registros.
   useEffect(() => {
     if (!organization) return
     let cancelled = false
-    void Promise.all([loadCustomFields(organization.id), loadPipelines(organization.id), loadTaskTypes(organization.id), loadProducts(organization.id), fetchRolePermissions()]).then(([fields, module, types, catalog, perms]) => {
+    void Promise.all([
+      loadCustomFields(organization.id),
+      loadPipelines(organization.id),
+      loadTaskTypes(organization.id),
+      loadProducts(organization.id),
+      fetchRolePermissions(),
+      fetchMyPermissions(),
+    ]).then(([fields, module, types, catalog, perms, myOverride]) => {
       if (cancelled) return
       setCustomFields(fields)
       setPipelines(module.pipelines)
@@ -197,6 +209,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setTaskTypes(types)
       setProducts(catalog)
       setRolePermissions(perms)
+      const role = profile?.role
+      const roleDefault = role && role !== 'superadmin' ? perms[role as Role] : perms.admin
+      setEffectivePermissions(myOverride ?? roleDefault)
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')
@@ -957,6 +972,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setQuoteStatus,
       quotesForDeal,
       rolePermissions,
+      effectivePermissions,
       currentUser,
       logout,
       addActivity,
@@ -1004,7 +1020,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
       comments, addComment, updateComment, deleteComment, commentsFor,
       products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
-      rolePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
+      rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
