@@ -71,6 +71,12 @@ create policy user_permissions_write on public.user_permissions for all to authe
         and p.role in ('superadmin', 'admin')
         and p.deleted_at is null
     )
+    -- El usuario al que se le asignan permisos debe ser de la misma organización
+    and exists (
+      select 1 from public.profiles target
+      where target.id = user_permissions.user_id
+        and target.organization_id = user_permissions.organization_id
+    )
   );
 
 commit;
