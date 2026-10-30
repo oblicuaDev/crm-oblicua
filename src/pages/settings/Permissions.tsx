@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, Button, Card, Select } from '../../components/ui'
-import type { ObjectType, Permission, PermissionSet, Role } from '../../types'
+import { Button, Card, Select } from '../../components/ui'
+import type { ObjectPermission, ObjectType, PermissionSet, Role, ScopeLevel } from '../../types'
 import {
   type RolePermissionsMap,
   fetchRolePermissions,
@@ -21,23 +21,143 @@ const objectLabels: Record<ObjectType, string> = {
   deal:    'Negocios',
 }
 
-const permissionOptions: { value: Permission; label: string }[] = [
-  { value: 'none',   label: 'Sin acceso' },
-  { value: 'view',   label: 'Ver' },
-  { value: 'edit',   label: 'Ver y editar' },
-  { value: 'delete', label: 'Ver, editar y eliminar' },
+const scopeOptions: { value: ScopeLevel; label: string }[] = [
+  { value: 'none', label: 'Sin acceso' },
+  { value: 'own',  label: 'Solo los propios' },
+  { value: 'all',  label: 'Todos' },
 ]
+
+function ObjectRow({
+  label,
+  perm,
+  disabled,
+  onChange,
+}: {
+  label: string
+  perm: ObjectPermission
+  disabled: boolean
+  onChange: (patch: Partial<ObjectPermission>) => void
+}) {
+  return (
+    <tr className="border-b border-border-light last:border-0">
+      <td className="py-2.5 px-3 text-navy-700 font-medium text-sm w-28">{label}</td>
+      <td className="py-2.5 px-3">
+        <Select
+          value={perm.viewScope}
+          onChange={(v) => onChange({ viewScope: v as ScopeLevel })}
+          options={scopeOptions}
+          disabled={disabled}
+        />
+      </td>
+      <td className="py-2.5 px-3 text-center">
+        <input
+          type="checkbox"
+          disabled={disabled}
+          checked={perm.canCreate}
+          onChange={(e) => onChange({ canCreate: e.target.checked })}
+          className="h-4 w-4 rounded border-border-light accent-link-500 cursor-pointer disabled:cursor-default"
+        />
+      </td>
+      <td className="py-2.5 px-3">
+        <Select
+          value={perm.editScope}
+          onChange={(v) => onChange({ editScope: v as ScopeLevel })}
+          options={scopeOptions}
+          disabled={disabled}
+        />
+      </td>
+      <td className="py-2.5 px-3">
+        <Select
+          value={perm.deleteScope}
+          onChange={(v) => onChange({ deleteScope: v as ScopeLevel })}
+          options={scopeOptions}
+          disabled={disabled}
+        />
+      </td>
+    </tr>
+  )
+}
+
+function RoleCard({
+  role,
+  perm,
+  disabled,
+  onChange,
+}: {
+  role: Role
+  perm: PermissionSet
+  disabled: boolean
+  onChange: (patch: Partial<PermissionSet>) => void
+}) {
+  const objects = Object.keys(objectLabels) as ObjectType[]
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="px-4 py-3 border-b border-border-light bg-gray-50 flex items-center justify-between">
+        <h3 className="font-semibold text-navy-700">{roleLabels[role]}</h3>
+        <div className="flex items-center gap-4 text-sm text-navy-500">
+          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              disabled={disabled}
+              checked={perm.canManageTeam}
+              onChange={(e) => onChange({ canManageTeam: e.target.checked })}
+              className="h-4 w-4 rounded border-border-light accent-link-500 cursor-pointer disabled:cursor-default"
+            />
+            Administrar equipo
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              disabled={disabled}
+              checked={perm.canExport}
+              onChange={(e) => onChange({ canExport: e.target.checked })}
+              className="h-4 w-4 rounded border-border-light accent-link-500 cursor-pointer disabled:cursor-default"
+            />
+            Exportar datos
+          </label>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border-light text-left text-navy-400 text-xs">
+              <th className="py-2 px-3 font-medium w-28">Módulo</th>
+              <th className="py-2 px-3 font-medium">Ver</th>
+              <th className="py-2 px-3 font-medium text-center">Crear</th>
+              <th className="py-2 px-3 font-medium">Editar</th>
+              <th className="py-2 px-3 font-medium">Eliminar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {objects.map((obj) => (
+              <ObjectRow
+                key={obj}
+                label={objectLabels[obj]}
+                perm={perm[obj]}
+                disabled={disabled}
+                onChange={(patch) =>
+                  onChange({ [obj]: { ...perm[obj], ...patch } } as Partial<PermissionSet>)
+                }
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
 
 function Permissions() {
   const { profile } = useAuth()
   const isSuperadmin = profile?.role === 'superadmin'
 
-  const [perms,    setPerms]    = useState<RolePermissionsMap>(defaultPermissions)
-  const [loading,  setLoading]  = useState(true)
-  const [dirty,    setDirty]    = useState(false)
-  const [saving,   setSaving]   = useState(false)
-  const [error,    setError]    = useState('')
-  const [success,  setSuccess]  = useState(false)
+  const [perms,   setPerms]   = useState<RolePermissionsMap>(defaultPermissions)
+  const [loading, setLoading] = useState(true)
+  const [dirty,   setDirty]   = useState(false)
+  const [saving,  setSaving]  = useState(false)
+  const [error,   setError]   = useState('')
+  const [success, setSuccess] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -53,8 +173,8 @@ function Permissions() {
 
   useEffect(() => { void load() }, [load])
 
-  function set(role: Role, key: keyof PermissionSet, value: never) {
-    setPerms((prev) => ({ ...prev, [role]: { ...prev[role], [key]: value } }))
+  function update(role: Role, patch: Partial<PermissionSet>) {
+    setPerms((prev) => ({ ...prev, [role]: { ...prev[role], ...patch } }))
     setDirty(true)
     setSuccess(false)
   }
@@ -74,17 +194,15 @@ function Permissions() {
     }
   }
 
-  const roles = Object.keys(roleLabels) as Role[]
-
   if (loading) return <p className="text-sm text-navy-500">Cargando permisos…</p>
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold text-navy-700">Permisos por rol</h2>
-          <p className="text-sm text-navy-500">
-            Define qué puede hacer cada rol sobre cada tipo de objeto.
+          <p className="text-sm text-navy-500 mt-0.5">
+            Define qué puede hacer cada rol: qué ve, si puede crear, editar (todos o solo los propios) y eliminar.
             {!isSuperadmin && ' Solo el superadministrador puede editarlos.'}
           </p>
         </div>
@@ -104,61 +222,22 @@ function Permissions() {
 
       {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border-light text-left text-navy-500">
-              <th className="py-2.5 px-3 font-medium">Rol</th>
-              {(Object.keys(objectLabels) as ObjectType[]).map((o) => (
-                <th key={o} className="py-2.5 px-3 font-medium">{objectLabels[o]}</th>
-              ))}
-              <th className="py-2.5 px-3 font-medium">Administrar equipo</th>
-              <th className="py-2.5 px-3 font-medium">Exportar</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.map((role) => (
-              <tr key={role} className="border-b border-border-light last:border-0">
-                <td className="py-2.5 px-3">
-                  <p className="font-medium text-navy-700">{roleLabels[role]}</p>
-                </td>
-                {(Object.keys(objectLabels) as ObjectType[]).map((obj) => (
-                  <td key={obj} className="py-2.5 px-3">
-                    <Select
-                      value={perms[role][obj as ObjectType]}
-                      onChange={(v) => set(role, obj as keyof PermissionSet, v as never)}
-                      options={permissionOptions}
-                      disabled={!isSuperadmin}
-                    />
-                  </td>
-                ))}
-                <td className="py-2.5 px-3">
-                  <button
-                    type="button"
-                    disabled={!isSuperadmin}
-                    onClick={() => set(role, 'canManageTeam', !perms[role].canManageTeam as never)}
-                  >
-                    <Badge tone={perms[role].canManageTeam ? 'success' : 'neutral'}>
-                      {perms[role].canManageTeam ? 'Permitido' : 'Bloqueado'}
-                    </Badge>
-                  </button>
-                </td>
-                <td className="py-2.5 px-3">
-                  <button
-                    type="button"
-                    disabled={!isSuperadmin}
-                    onClick={() => set(role, 'canExport', !perms[role].canExport as never)}
-                  >
-                    <Badge tone={perms[role].canExport ? 'success' : 'neutral'}>
-                      {perms[role].canExport ? 'Permitido' : 'Bloqueado'}
-                    </Badge>
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      <div className="text-xs text-navy-400 grid grid-cols-4 gap-2 px-1">
+        <span><strong className="text-navy-500">Ver:</strong> quién puede ver los registros</span>
+        <span><strong className="text-navy-500">Crear:</strong> si puede agregar nuevos</span>
+        <span><strong className="text-navy-500">Editar:</strong> todos los registros o solo los propios</span>
+        <span><strong className="text-navy-500">Eliminar:</strong> todos los registros o solo los propios</span>
+      </div>
+
+      {(Object.keys(roleLabels) as Role[]).map((role) => (
+        <RoleCard
+          key={role}
+          role={role}
+          perm={perms[role]}
+          disabled={!isSuperadmin}
+          onChange={(patch) => update(role, patch)}
+        />
+      ))}
     </div>
   )
 }

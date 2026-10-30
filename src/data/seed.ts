@@ -19,10 +19,30 @@ export const users: User[] = [
   { id: 'u4', name: 'Rocio Quintero', initials: 'RQ', email: 'rocio@oblicua.co', role: 'sales', active: false, jobTitle: 'Ejecutiva comercial', phone: '+57 (314) 2233445' },
 ]
 
+const fullAccess = { viewScope: 'all' as const, canCreate: true, editScope: 'all' as const, deleteScope: 'all' as const }
+
 export const rolePermissions: Record<Role, PermissionSet> = {
-  admin: { contact: 'delete', company: 'delete', deal: 'delete', canManageTeam: true, canExport: true },
-  manager: { contact: 'edit', company: 'edit', deal: 'delete', canManageTeam: false, canExport: true },
-  sales: { contact: 'edit', company: 'view', deal: 'edit', canManageTeam: false, canExport: false },
+  admin: {
+    contact: fullAccess,
+    company: fullAccess,
+    deal:    fullAccess,
+    canManageTeam: true,
+    canExport: true,
+  },
+  manager: {
+    contact: { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'none' },
+    company: { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'none' },
+    deal:    { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'all'  },
+    canManageTeam: false,
+    canExport: true,
+  },
+  sales: {
+    contact: { viewScope: 'all', canCreate: true,  editScope: 'own',  deleteScope: 'none' },
+    company: { viewScope: 'all', canCreate: false, editScope: 'none', deleteScope: 'none' },
+    deal:    { viewScope: 'all', canCreate: true,  editScope: 'own',  deleteScope: 'none' },
+    canManageTeam: false,
+    canExport: false,
+  },
 }
 
 export const companies: Company[] = [

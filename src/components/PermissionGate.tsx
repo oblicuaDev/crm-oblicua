@@ -22,7 +22,7 @@ export default function PermissionGate({
   if (!role || role === 'superadmin' || role === 'admin') return <>{children}</>
 
   const perm = rolePermissions[role as 'manager' | 'sales']?.[object]
-  if (!perm || perm === 'none') return <Navigate to="/" replace />
+  if (!perm || perm.viewScope === 'none') return <Navigate to="/" replace />
 
   return <>{children}</>
 }

@@ -32,6 +32,7 @@ import type {
   Pipeline,
   PipelineStage,
   StageOutcome,
+  ObjectPermission,
   PermissionSet,
   Product,
   Quote,
@@ -141,7 +142,7 @@ type CrmState = {
   removeStage: (id: string) => Promise<void>
   moveDeal: (dealId: string, stageId: string) => Promise<void>
   updateUser: (id: string, patch: Partial<User>) => void
-  setRolePermission: (role: Role, key: keyof PermissionSet, value: never) => void
+  setRolePermission: (role: Role, patch: Partial<PermissionSet & { contact: ObjectPermission; company: ObjectPermission; deal: ObjectPermission }>) => void
   addQuote: (q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => string
   updateQuote: (id: string, patch: Partial<Quote>) => void
   deleteQuote: (id: string) => void
@@ -593,8 +594,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setRolePermission = useCallback(
-    (role: Role, key: keyof PermissionSet, value: never) => {
-      setRolePermissions((prev) => ({ ...prev, [role]: { ...prev[role], [key]: value } }))
+    (role: Role, patch: Partial<PermissionSet>) => {
+      setRolePermissions((prev) => ({ ...prev, [role]: { ...prev[role], ...patch } }))
     },
     [],
   )
