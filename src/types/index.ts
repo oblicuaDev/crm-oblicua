@@ -285,6 +285,16 @@ export type CustomField = {
   required: boolean
   description?: string
   createdAt: string
+  /** Sin grupo se muestra en «Información clave». */
+  groupId?: string
+}
+
+/** Grupo de campos personalizados: una caja de la columna izquierda de la ficha. */
+export type CustomFieldGroup = {
+  id: string
+  objectType: ObjectType
+  name: string
+  position: number
 }
 
 /** Valores de campos personalizados: `${objectType}:${recordId}` -> { fieldKey: valor } */

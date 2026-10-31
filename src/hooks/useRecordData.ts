@@ -23,11 +23,8 @@ export function useRecordTimeline(type: AssociableType, id: string) {
   const [error, setError] = useState('')
   const [pages, setPages] = useState(1)
 
-  // Trae los adjuntos que muestran las notas y las actividades de adjunto de la página.
-  const attachmentsOf = (activities: Activity[]) => loadAttachmentsFor(
-    activities.filter((a) => a.type === 'note').map((a) => a.id),
-    activities.filter((a) => a.type === 'attachment' && a.relatedId).map((a) => a.relatedId!),
-  )
+  // Trae los adjuntos que muestran las notas de la página.
+  const attachmentsOf = (activities: Activity[]) => loadAttachmentsFor(activities.filter((a) => a.type === 'note').map((a) => a.id), [])
 
   // Primera carga y recargas: conserva las páginas que el usuario ya abrió.
   useEffect(() => {

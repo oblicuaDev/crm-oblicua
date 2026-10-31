@@ -15,6 +15,7 @@ import {
   TaskSetupError, addAssignees, archiveAssignees, archiveTask, createTask, deriveTaskProgress, loadTaskTypes, loadTasksByIds, setOwnPart, updateTask,
   type NewTask, type TaskPatch,
 } from '../lib/taskRepository'
+import { archiveFieldGroup, createFieldGroup, loadFieldGroups, renameFieldGroup as saveFieldGroupName, updateFieldGroupOf } from '../lib/fieldGroupRepository'
 import { archiveProduct, createProduct, loadProducts, updateProduct, type ProductInput } from '../lib/productRepository'
 import { createCompany, importCompanies as importCompanyRows, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
@@ -27,6 +28,7 @@ import type {
   Company,
   Contact,
   CustomField,
+  CustomFieldGroup,
   CustomValues,
   Deal,
   ObjectType,
@@ -156,6 +158,12 @@ type CrmState = {
   deleteCustomField: (id: string) => Promise<void>
   setCustomValue: (objectType: ObjectType, id: string, key: string, value: string) => Promise<void>
   fieldsFor: (objectType: ObjectType) => CustomField[]
+  fieldGroupsFor: (objectType: ObjectType) => CustomFieldGroup[]
+  addFieldGroup: (objectType: ObjectType, name: string) => Promise<void>
+  renameFieldGroup: (id: string, name: string) => Promise<void>
+  /** Sus campos vuelven a «Información clave». */
+  removeFieldGroup: (id: string) => Promise<void>
+  setFieldGroup: (fieldId: string, groupId: string | undefined) => Promise<void>
   valuesFor: (objectType: ObjectType, id: string) => Record<string, string>
   /* lookups */
   objectLabel: (type: ObjectType, id: string) => string
@@ -184,6 +192,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [invoiceVersion, setInvoiceVersion] = useState(0)
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [customFields, setCustomFields] = useState<CustomField[]>([])
+  const [fieldGroups, setFieldGroups] = useState<CustomFieldGroup[]>([])
   const [customValues, setCustomValues] = useState<CustomValues>({})
   const [rolePermissions, setRolePermissions] =
     useState<Record<Role, PermissionSet>>(seedRolePermissions)
@@ -196,14 +205,16 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     void Promise.all([
       loadCustomFields(organization.id),
+      loadFieldGroups(organization.id),
       loadPipelines(organization.id),
       loadTaskTypes(organization.id),
       loadProducts(organization.id),
       fetchRolePermissions(),
       fetchMyPermissions(),
-    ]).then(([fields, module, types, catalog, perms, myOverride]) => {
+    ]).then(([fields, groups, module, types, catalog, perms, myOverride]) => {
       if (cancelled) return
       setCustomFields(fields)
+      setFieldGroups(groups)
       setPipelines(module.pipelines)
       setStages(module.stages)
       setTaskTypes(types)
@@ -906,6 +917,31 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [customFields],
   )
 
+  const fieldGroupsFor = useCallback((objectType: ObjectType) => fieldGroups.filter((group) => group.objectType === objectType), [fieldGroups])
+
+  const addFieldGroup = useCallback(async (objectType: ObjectType, name: string) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const position = fieldGroups.filter((group) => group.objectType === objectType).length
+    const created = await createFieldGroup(organization.id, currentUserId, objectType, name, position)
+    setFieldGroups((prev) => [...prev, created])
+  }, [organization, currentUserId, fieldGroups])
+
+  const renameFieldGroup = useCallback(async (id: string, name: string) => {
+    await saveFieldGroupName(id, name)
+    setFieldGroups((prev) => prev.map((group) => (group.id === id ? { ...group, name: name.trim() } : group)))
+  }, [])
+
+  const removeFieldGroup = useCallback(async (id: string) => {
+    await archiveFieldGroup(id, currentUserId)
+    setFieldGroups((prev) => prev.filter((group) => group.id !== id))
+    setCustomFields((prev) => prev.map((field) => (field.groupId === id ? { ...field, groupId: undefined } : field)))
+  }, [currentUserId])
+
+  const setFieldGroup = useCallback(async (fieldId: string, groupId: string | undefined) => {
+    await updateFieldGroupOf(fieldId, groupId ?? null)
+    setCustomFields((prev) => prev.map((field) => (field.id === fieldId ? { ...field, groupId } : field)))
+  }, [])
+
   const valuesFor = useCallback(
     (objectType: ObjectType, id: string) => customValues[`${objectType}:${id}`] ?? {},
     [customValues],
@@ -1009,6 +1045,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       deleteCustomField,
       setCustomValue,
       fieldsFor,
+      fieldGroupsFor,
+      addFieldGroup,
+      renameFieldGroup,
+      removeFieldGroup,
+      setFieldGroup,
       valuesFor,
       objectLabel,
       userById,
@@ -1023,7 +1064,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
       moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
-      deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,
+      deleteCustomField, setCustomValue, fieldsFor, fieldGroupsFor, addFieldGroup, renameFieldGroup, removeFieldGroup, setFieldGroup, valuesFor, objectLabel, userById,
     ],
   )
 
