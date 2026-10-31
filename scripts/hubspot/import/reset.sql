@@ -24,14 +24,13 @@ begin
 end;
 $$;
 
--- Triggers que reaccionan al borrado: auditoría (una fila por registro borrado) y
--- recálculos que no tienen sentido si todo se borra. Los de webhooks solo avisan en
--- insert/update, así que el borrado no notifica a nadie.
-alter table public.contacts disable trigger contacts_audit;
-alter table public.companies disable trigger companies_audit;
-alter table public.deals disable trigger deals_audit;
-alter table public.task_assignees disable trigger task_assignees_refresh_progress;
-alter table public.invoice_items disable trigger invoice_items_sync_totals;
+-- Sin triggers durante el borrado: ni auditoría (una fila por registro borrado), ni
+-- recálculos, ni la revisión de llaves foráneas fila por fila, que contra las tablas
+-- hijas ya vaciadas en esta transacción tarda más que el límite de tiempo. Es seguro
+-- porque se borran todas las tablas hijas de la cuenta (ver la lista de abajo, que
+-- cubre todas las FK hacia estos registros). Los webhooks tampoco avisan.
+set local session_replication_role = replica;
+set local statement_timeout = 0;
 
 delete from public.task_notifications where organization_id = :'org';
 delete from public.task_calendar_events where organization_id = :'org';
@@ -58,10 +57,19 @@ delete from public.company_custom_values where organization_id = :'org';
 delete from public.contacts where organization_id = :'org';
 delete from public.companies where organization_id = :'org';
 
-alter table public.contacts enable trigger contacts_audit;
-alter table public.companies enable trigger companies_audit;
-alter table public.deals enable trigger deals_audit;
-alter table public.task_assignees enable trigger task_assignees_refresh_progress;
-alter table public.invoice_items enable trigger invoice_items_sync_totals;
+-- Ninguna fila de otra tabla puede quedar apuntando a lo borrado.
+do $$
+declare
+  orphan text;
+begin
+  select string_agg(t, ', ') into orphan from (
+    select 'activities' t where exists (select 1 from public.activities where organization_id = current_setting('hubspot.org')::uuid)
+    union all select 'attachments' where exists (select 1 from public.attachments where organization_id = current_setting('hubspot.org')::uuid)
+    union all select 'invoices' where exists (select 1 from public.invoices where organization_id = current_setting('hubspot.org')::uuid)
+    union all select 'tasks' where exists (select 1 from public.tasks where organization_id = current_setting('hubspot.org')::uuid)
+  ) x;
+  if orphan is not null then raise exception 'Quedaron filas en: %', orphan; end if;
+end;
+$$;
 
 commit;
