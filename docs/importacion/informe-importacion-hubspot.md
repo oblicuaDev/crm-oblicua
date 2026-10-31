@@ -1,6 +1,6 @@
 # Informe de importación de HubSpot
 
-Generado: 2026-10-31T05:12:40.213Z. Empresa destino: `27e4acb2-c8a1-43ad-884e-6f3345f791b0`.
+Generado: 2026-10-31T11:51:43.807Z. Empresa destino: `27e4acb2-c8a1-43ad-884e-6f3345f791b0`.
 
 - Registros importados que no existen en su tabla: **0** (debe ser 0).
 - Diferencias en la muestra: **0** de 560 comparaciones (20 registros por objeto).
@@ -48,7 +48,7 @@ Todo registro de HubSpot queda en `hubspot_archive.records`, se haya cargado o n
 - Archivos en Storage: 7.215 adjuntos y 0 en el bucket del archivo histórico.
 - Actividades de adjunto creadas por el CRM al registrar archivos: 6.648.
 - Negocios con al menos un contacto: 35.580 de 42.303.
-- Contactos asignados a un usuario del CRM distinto del de importación: 4.615.
+- Contactos asignados a un usuario del CRM distinto del de importación: 4.616.
 
 ## Muestra campo por campo
 
@@ -59,7 +59,7 @@ Todo registro de HubSpot queda en `hubspot_archive.records`, se haya cargado o n
 | Contactos | nombre | 20 | 0 | 0 |
 | Contactos | apellido | 20 | 0 | 0 |
 | Contactos | correo | 20 | 0 | 0 |
-| Contactos | teléfono | 6 | 14 | 0 |
+| Contactos | teléfono | 12 | 8 | 0 |
 | Contactos | cédula | 20 | 0 | 0 |
 | Contactos | fecha de creación | 20 | 0 | 0 |
 | Contactos | adjuntos | 20 | 0 | 0 |
@@ -68,7 +68,7 @@ Todo registro de HubSpot queda en `hubspot_archive.records`, se haya cargado o n
 | Negocios | nombre | 20 | 0 | 0 |
 | Negocios | valor | 20 | 0 | 0 |
 | Negocios | etapa | 20 | 0 | 0 |
-| Negocios | contactos asociados | 4 | 16 | 0 |
+| Negocios | contactos asociados | 1 | 19 | 0 |
 | Negocios | correo del asesor | 20 | 0 | 0 |
 | Notas | texto | 20 | 0 | 0 |
 | Notas | fecha | 20 | 0 | 0 |
