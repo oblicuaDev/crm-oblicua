@@ -22,6 +22,7 @@
     "hubspot:users": "node scripts/hubspot/import/users.mjs",
     "hubspot:upload": "node scripts/hubspot/import/upload.mjs",
     "hubspot:load": "node scripts/hubspot/import/load.mjs",
+    "hubspot:load-remote": "node scripts/hubspot/import/load-remote.mjs",
     "hubspot:verify": "node scripts/hubspot/import/verify.mjs",
     "hubspot:prune": "node scripts/hubspot/import/prune.mjs",
     "hubspot:reassign": "node scripts/hubspot/import/reassign.mjs",
