@@ -12,12 +12,13 @@ import { CalendarIcon, ChatIcon, ClockIcon, MoreIcon, PhoneIcon } from '../icons
 import type { Attachment } from '../../lib/attachments'
 import { useRecordsById } from '../../hooks/useRecordData'
 import ImportRecordsModal from '../ImportRecordsModal'
+import CustomFields from '../CustomFields'
 import { TIMELINE_IMPORT } from '../../lib/timelineImport'
 import type { ActivityTarget } from '../../lib/activityRepository'
 
 /**
  * Piezas compartidas de las fichas a tres columnas (contactos, empresas…):
- * acciones, caja «Acerca de», cronología y cajas de asociaciones.
+ * acciones, caja «Información clave», cronología y cajas de asociaciones.
  */
 
 export type Related = { id: string; title: string; subtitle?: string; to?: string }
@@ -298,14 +299,27 @@ export function ActivityTimeline({ objectType, objectId, description }: {
 }
 
 
-/** Caja desplegable «Acerca de» de la columna izquierda. */
-export function AboutCard({ children }: { children: ReactNode }) {
+/** Caja desplegable de la columna izquierda. */
+function FieldsCard({ title, children }: { title: string; children: ReactNode }) {
   return <Card className="overflow-hidden"><details open className="group">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
-      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span><span>Acerca de</span>
+      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span><span>{title}</span>
     </summary>
     <div className="px-4 pb-4 space-y-3">{children}</div>
   </details></Card>
+}
+
+/** Campos base y personalizados sin grupo. */
+export function AboutCard({ children }: { children: ReactNode }) {
+  return <FieldsCard title="Información clave">{children}</FieldsCard>
+}
+
+/** Una caja por cada grupo de campos con campos (Configuración → Campos). */
+export function FieldGroupCards({ objectType, objectId }: { objectType: 'contact' | 'company' | 'deal'; objectId: string }) {
+  const { fieldGroupsFor, fieldsFor } = useCrm()
+  const fields = fieldsFor(objectType)
+  return <>{fieldGroupsFor(objectType).filter((group) => fields.some((field) => field.groupId === group.id)).map((group) =>
+    <FieldsCard key={group.id} title={group.name}><CustomFields objectType={objectType} objectId={objectId} groupId={group.id} hideEmpty /></FieldsCard>)}</>
 }
 
 /** Rejilla de la ficha: izquierda (datos), centro (cronología), derecha (asociaciones). */

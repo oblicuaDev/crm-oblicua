@@ -8,7 +8,7 @@ import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
-import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { AboutCard, FieldGroupCards, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime, RecordSkeleton } from '../../components/ui'
 import { useRecord } from '../../hooks/useRecordData'
 
@@ -38,8 +38,9 @@ export default function ContactDetail() {
           <div><p className="text-xs text-navy-500 mb-0.5">Propietario del contacto</p><RecordOwnerSelect objectType="contact" recordId={contact.id} className="w-full" inline /></div>
           <div><p className="text-xs text-navy-500">Fecha de creación</p><p className="text-sm text-navy-700">{formatDate(contact.createdAt)}</p></div>
           <div><p className="text-xs text-navy-500">Fecha de última actividad</p><p className="text-sm text-navy-700">{contact.lastActivityAt ? formatDateTime(contact.lastActivityAt) : '—'}</p></div>
-          <CustomFields objectType="contact" objectId={contact.id} hideEmpty />
+          <CustomFields objectType="contact" objectId={contact.id} groupId={null} hideEmpty />
         </AboutCard>
+        <FieldGroupCards objectType="contact" objectId={contact.id} />
       </>}
       center={<ActivityTimeline objectType="contact" objectId={contact.id} description="Notas y actividades relacionadas con este contacto." />}
       right={<>

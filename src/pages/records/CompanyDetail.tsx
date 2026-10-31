@@ -8,7 +8,7 @@ import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
-import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { AboutCard, FieldGroupCards, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime, RecordSkeleton } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 import { useRecord } from '../../hooks/useRecordData'
@@ -37,8 +37,9 @@ export default function CompanyDetail() {
           <div><p className="text-xs text-navy-500 mb-0.5">Propietario de la empresa</p><RecordOwnerSelect objectType="company" recordId={company.id} className="w-full" inline /></div>
           <div><p className="text-xs text-navy-500">Fecha de creación</p><p className="text-sm text-navy-700">{formatDate(company.createdAt)}</p></div>
           <div><p className="text-xs text-navy-500">Fecha de última actividad</p><p className="text-sm text-navy-700">{company.lastActivityAt ? formatDateTime(company.lastActivityAt) : '—'}</p></div>
-          <CustomFields objectType="company" objectId={company.id} hideEmpty />
+          <CustomFields objectType="company" objectId={company.id} groupId={null} hideEmpty />
         </AboutCard>
+        <FieldGroupCards objectType="company" objectId={company.id} />
       </>}
       center={<ActivityTimeline objectType="company" objectId={company.id} description="Notas y actividades relacionadas con esta empresa." />}
       right={<>

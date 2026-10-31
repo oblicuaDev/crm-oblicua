@@ -9,7 +9,7 @@ import RecordAttachments from '../../components/record/RecordAttachments'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
-import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
+import { AboutCard, FieldGroupCards, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
 import { Avatar, Card, cop, RecordSkeleton } from '../../components/ui'
 import { companyInitials } from '../../lib/initials'
 import { quoteTotals } from '../../types'
@@ -43,8 +43,9 @@ export default function DealDetail() {
         </Card>
         <AboutCard>
           <DealFields deal={deal} />
-          <CustomFields objectType="deal" objectId={deal.id} hideEmpty />
+          <CustomFields objectType="deal" objectId={deal.id} groupId={null} hideEmpty />
         </AboutCard>
+        <FieldGroupCards objectType="deal" objectId={deal.id} />
       </>}
       center={<ActivityTimeline objectType="deal" objectId={deal.id} description="Notas y actividades relacionadas con este negocio." />}
       right={<>

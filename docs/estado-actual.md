@@ -76,7 +76,7 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Pieza | Archivo | Qué hace |
 | --- | --- | --- |
 | Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, pestañas «Todos»/«Mis», fila de filtros (propietario y fecha de creación fijos; el botón «+» agrega campos cerrados, guardados por usuario y vista en `user_view_filters`), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
-| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
+| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard` («Información clave»), `FieldGroupCards` (una caja por grupo de campos), `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
 | Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp, tarea); `ENABLED_ACTIONS` dice cuáles están activas y la acción solo se habilita si quien la usa pasa su manejador |
 | Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
 | Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo |
@@ -945,6 +945,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 - `20261117090000_search_custom_fields.sql` — los buscadores de lista también buscan en campos abiertos (texto, multilínea, número y solo dígitos, incluidos los personalizados) y en el valor de negocios; índices de trigramas (`pg_trgm`) y `custom_value_matches`. Desde 3 caracteres en campos personalizados.
 - `20261118090000_user_table_columns.sql` — `user_table_columns`: columnas adicionales de la tabla por usuario y tipo de registro (botón «+» de las cabeceras).
 - `20261118100000_user_table_column_order.sql` — orden de las columnas por usuario y tipo de registro (arrastre desde la cabecera; la primera queda fija).
+- `20261119090000_custom_field_groups.sql` — grupos de campos por cuenta y objeto (`custom_field_groups`, `custom_fields.group_id`); cada grupo es una caja de la ficha y los campos sin grupo van en «Información clave». Los grupos de cada cuenta son datos, no código.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -963,7 +964,7 @@ npm run test:integrations
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation record_permissions user_view_filters user_table_columns search_custom_fields task_progress google_calendar google_calendar_sync task_reassign task_notifications \
+         task_isolation record_permissions user_view_filters user_table_columns custom_field_groups search_custom_fields task_progress google_calendar google_calendar_sync task_reassign task_notifications \
          product_catalog invoice_module invoice_presets webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
