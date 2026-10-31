@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
+import { readCookie, writeCookie } from '../lib/cookies'
 import { Avatar, Menu, MenuItem } from '../components/ui'
 import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
@@ -23,25 +24,14 @@ function useIsDesktop() {
 }
 
 const SIDEBAR_COOKIE = 'crm-sidebar-collapsed'
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365
-
-function saveSidebarCollapsed(collapsed: boolean) {
-  const secure = location.protocol === 'https:' ? '; Secure' : ''
-  document.cookie = `${SIDEBAR_COOKIE}=${collapsed ? '1' : '0'}; Max-Age=${ONE_YEAR_SECONDS}; Path=/; SameSite=Lax${secure}`
-}
 
 /** Preferencia guardada en la cookie; adopta la que ya estaba en este navegador. */
 function readSidebarCollapsed() {
-  const saved = document.cookie.split('; ').find((item) => item.startsWith(`${SIDEBAR_COOKIE}=`))
-  if (saved) {
-    // Cada entrada renueva el plazo: la preferencia solo vence tras un año sin usar la app.
-    const collapsed = saved.endsWith('=1')
-    saveSidebarCollapsed(collapsed)
-    return collapsed
-  }
+  const saved = readCookie(SIDEBAR_COOKIE)
+  if (saved) return saved === '1'
   try {
     const previous = localStorage.getItem(SIDEBAR_COOKIE) === '1'
-    saveSidebarCollapsed(previous)
+    writeCookie(SIDEBAR_COOKIE, previous ? '1' : '0')
     return previous
   } catch { return false }
 }
@@ -90,7 +80,7 @@ function AppLayout() {
   function toggleCollapsed() {
     const next = !collapsed
     setCollapsed(next)
-    saveSidebarCollapsed(next)
+    writeCookie(SIDEBAR_COOKIE, next ? '1' : '0')
   }
 
   // El menú replegado solo aplica a la barra fija; el panel móvil siempre muestra los nombres.

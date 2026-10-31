@@ -1,3 +1,4 @@
+import { usePageSize } from '../../hooks/usePageSize'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
@@ -10,7 +11,6 @@ import { useInvoiceList, usePointsOfSale, useSalesByOwner } from '../../hooks/us
 import type { InvoiceQuery } from '../../lib/invoiceRepository'
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from '../../types'
 
-const PAGE_SIZE = 50
 type SortKey = NonNullable<InvoiceQuery['sort']>
 const SORT_OPTIONS: SortOption<SortKey>[] = [
   { value: 'number', label: 'Número', kind: 'text' },
@@ -93,6 +93,7 @@ export default function Invoices() {
   const [showReport, setShowReport] = useState(false)
   const [sort, setSort] = useState<SortState<SortKey>>({ key: 'issueDate', direction: 'desc' })
   const [page, setPage] = useState(1)
+  const { pageSize, changePageSize } = usePageSize('invoice', () => setPage(1))
 
   const query: InvoiceQuery = {
     search: debouncedSearch || undefined,
@@ -106,7 +107,7 @@ export default function Invoices() {
   const [lastSignature, setLastSignature] = useState(signature)
   if (signature !== lastSignature) { setLastSignature(signature); setPage(1) }
 
-  const list = useInvoiceList(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
+  const list = useInvoiceList(query, (page - 1) * pageSize, pageSize)
   const loading = list.loading && list.signature !== signature
   const report = useSalesByOwner(issued.from, issued.to)
   const reportTotals = report.rows.reduce((acc, row) => ({ count: acc.count + row.invoiceCount, total: acc.total + row.total, paid: acc.paid + row.paidTotal }), { count: 0, total: 0, paid: 0 })
@@ -222,7 +223,7 @@ export default function Invoices() {
       </p>}
       {loading && list.invoices.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando facturas…</p>}
     </Card>
-    <Pagination total={list.total} shown={list.invoices.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / PAGE_SIZE)))}
-      pageSize={PAGE_SIZE} plural="facturas" onPage={setPage} />
+    <Pagination total={list.total} shown={list.invoices.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / pageSize)))}
+      pageSize={pageSize} plural="facturas" onPage={setPage} onPageSize={changePageSize} />
   </div>
 }

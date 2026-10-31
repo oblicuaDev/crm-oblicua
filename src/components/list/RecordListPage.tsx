@@ -6,6 +6,7 @@ import type { ListQuery, RecordOf } from '../../lib/recordQueries'
 import { Button, Card, Input, Menu, MenuItem, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, Tooltip, type SortOption, type SortState } from '../ui'
 import { FilterIcon, PlusIcon } from '../icons'
 import { useTableColumns, useViewFilters } from '../../hooks/useViewFilters'
+import { PAGE_SIZES, usePageSize } from '../../hooks/usePageSize'
 import type { CustomField } from '../../types'
 
 export type ListColumn<T> = {
@@ -16,8 +17,6 @@ export type ListColumn<T> = {
   render: (record: T, tools: { openPreview: () => void }) => ReactNode
   className?: string
 }
-
-const PAGE_SIZE = 50
 
 type ListTab = 'all' | 'mine'
 function readTab(objectType: string): ListTab {
@@ -34,11 +33,11 @@ function optionsFor(field: CustomField) {
   }))]
 }
 
-/** Números de página visibles: primera, última y vecinas de la actual, con huecos (null). */
-function pageWindow(current: number, total: number): (number | null)[] {
-  const pages = new Set([1, total, current - 1, current, current + 1].filter((n) => n >= 1 && n <= total))
-  const sorted = [...pages].sort((a, b) => a - b)
-  return sorted.flatMap((n, i) => (i > 0 && n - sorted[i - 1] > 1 ? [null, n] : [n]))
+/** Hasta 11 páginas seguidas alrededor de la actual. */
+const VISIBLE_PAGES = 11
+function pageWindow(current: number, total: number) {
+  const first = Math.max(1, Math.min(current - Math.floor(VISIBLE_PAGES / 2), total - VISIBLE_PAGES + 1))
+  return Array.from({ length: Math.min(VISIBLE_PAGES, total) }, (_, index) => first + index)
 }
 
 /**
@@ -137,6 +136,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   }
   const activeCount = addedFields.filter((field) => filters[field.key]).length + [ownerFilter, dateFrom, dateTo].filter(Boolean).length
   const [page, setPage] = useState(1)
+  const { pageSize, changePageSize } = usePageSize(objectType, () => setPage(1))
   // Cualquier cambio de búsqueda, filtros u orden vuelve a la primera página.
   const filterSignature = JSON.stringify([tab, debouncedSearch, filters, viewFilters.fieldIds, sort, ownerFilter, dateFrom, dateTo, baseQuery])
   const [lastSignature, setLastSignature] = useState(filterSignature)
@@ -168,10 +168,10 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
     setDateTo('')
   }
 
-  const list = useRecordList(objectType, query, (page - 1) * PAGE_SIZE, PAGE_SIZE, !alternateView)
+  const list = useRecordList(objectType, query, (page - 1) * pageSize, pageSize, !alternateView)
   const loading = list.loading && list.signature !== JSON.stringify(query)
   const error = extraError || list.error
-  const totalPages = Math.max(1, Math.ceil(list.total / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(list.total / pageSize))
   const currentPage = Math.min(page, totalPages)
   const pageRows = list.ids.map((id) => recordOf(objectType, id)).filter((record): record is RecordOf<O> => Boolean(record))
   const hasQuery = Boolean(debouncedSearch) || activeCount > 0
@@ -289,7 +289,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
           : <Button variant="primary" size="sm" className="mt-3" onClick={() => setCreating(true)}>Crear nuevo</Button>}
       </div>}
     </Card>
-    <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={PAGE_SIZE} plural={plural} onPage={setPage} />
+    <Pagination total={list.total} shown={pageRows.length} page={currentPage} pageSize={pageSize} plural={plural} onPage={setPage} onPageSize={changePageSize} />
     </>}
     {renderCreate(creating, () => setCreating(false))}
     {renderImport(importing, () => setImporting(false))}
@@ -329,7 +329,7 @@ function AddColumnButton({ fields, hasFields, onAdd }: {
 }
 
 /** Contador «1–50 de 120» y páginas de una lista paginada en la base. */
-export function Pagination({ total, shown, page, pageSize, plural, onPage }: {
+export function Pagination({ total, shown, page, pageSize, plural, onPage, onPageSize }: {
   total: number
   /** Filas de la página actual. */
   shown: number
@@ -337,19 +337,26 @@ export function Pagination({ total, shown, page, pageSize, plural, onPage }: {
   pageSize: number
   plural: string
   onPage: (page: number) => void
+  /** Sin él no se ofrece elegir la cantidad por página. */
+  onPageSize?: (size: number) => void
 }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const firstIndex = (page - 1) * pageSize
-  return <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-navy-500">
-    <p>{total === 0 ? `0 ${plural}` : `${firstIndex + 1}–${firstIndex + shown} de ${total} ${plural}`}</p>
-    {totalPages > 1 && <nav aria-label={`Paginación de ${plural}`} className="ml-auto flex items-center gap-1">
-      <Button size="sm" disabled={page === 1} onClick={() => onPage(page - 1)}>‹ Anterior</Button>
-      {pageWindow(page, totalPages).map((number, index) => number === null
-        ? <span key={`gap-${index}`} className="px-1">…</span>
-        : <button key={number} type="button" onClick={() => onPage(number)} aria-current={number === page ? 'page' : undefined}
-          className={`min-w-8 h-8 px-2 rounded-full text-sm ${number === page ? 'bg-selected text-selected-text' : 'text-navy-700 hover:bg-card border border-transparent hover:border-border-light'}`}>{number}</button>)}
-      <Button size="sm" disabled={page === totalPages} onClick={() => onPage(page + 1)}>Siguiente ›</Button>
-    </nav>}
+  const pageLink = 'inline-flex items-center gap-1.5 px-1.5 py-1 font-semibold text-navy-700 hover:text-link-600 disabled:font-medium disabled:text-navy-300'
+  // El contador a la izquierda y el espacio simétrico a la derecha dejan el paginado centrado.
+  return <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 mt-3 text-sm text-navy-500">
+    <p className="text-center lg:text-left">{total === 0 ? `0 ${plural}` : `${firstIndex + 1}–${firstIndex + shown} de ${total} ${plural}`}</p>
+    <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2">
+      {totalPages > 1 && <nav aria-label={`Paginación de ${plural}`} className="flex flex-wrap items-center justify-center gap-1">
+        <button type="button" disabled={page === 1} onClick={() => onPage(page - 1)} className={pageLink}><span aria-hidden="true">‹</span> Anterior</button>
+        {pageWindow(page, totalPages).map((number) => <button key={number} type="button" onClick={() => onPage(number)} aria-current={number === page ? 'page' : undefined}
+          className={`min-w-8 h-8 px-2 rounded-lg border text-sm font-semibold text-navy-700 ${number === page ? 'border-border bg-canvas' : 'border-transparent hover:bg-card hover:border-border-light'}`}>{number}</button>)}
+        <button type="button" disabled={page === totalPages} onClick={() => onPage(page + 1)} className={pageLink}>Siguiente <span aria-hidden="true">›</span></button>
+      </nav>}
+      {onPageSize && <Select value={String(pageSize)} onChange={(value) => onPageSize(Number(value))} aria-label="Registros por página"
+        className="!border-transparent !bg-transparent !py-1 font-semibold hover:!border-border-light sm:ml-2"
+        options={PAGE_SIZES.map((size) => ({ value: String(size), label: `${size} por página` }))} />}
+    </div>
   </div>
 }
 

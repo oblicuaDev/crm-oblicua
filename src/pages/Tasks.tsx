@@ -1,3 +1,4 @@
+import { usePageSize } from '../hooks/usePageSize'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
@@ -12,7 +13,6 @@ import { useTaskList } from '../hooks/useTasks'
 import type { TaskDue, TaskQuery } from '../lib/taskRepository'
 import type { Task, TaskStatus } from '../types'
 
-const PAGE_SIZE = 50
 type SortKey = NonNullable<TaskQuery['sort']>
 const SORT_OPTIONS: SortOption<SortKey>[] = [
   { value: 'title', label: 'Tarea', kind: 'text' },
@@ -51,6 +51,7 @@ export default function Tasks() {
   const [sort, setSort] = useState<SortState<SortKey>>({ key: 'dueAt', direction: 'asc' })
   const [creating, setCreating] = useState(false)
   const [page, setPage] = useState(1)
+  const { pageSize, changePageSize } = usePageSize('task', () => setPage(1))
 
   const query: TaskQuery = {
     search: debouncedSearch || undefined,
@@ -66,7 +67,7 @@ export default function Tasks() {
   const [lastSignature, setLastSignature] = useState(signature)
   if (signature !== lastSignature) { setLastSignature(signature); setPage(1) }
 
-  const list = useTaskList(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
+  const list = useTaskList(query, (page - 1) * pageSize, pageSize)
   const loading = list.loading && list.signature !== signature
   const rows = list.ids.map((id) => taskOf(id)).filter((task): task is Task => Boolean(task))
   const activeCount = [status !== 'todo' ? 'status' : '', typeId, scope === 'all' ? assigneeId : '', due].filter(Boolean).length
@@ -166,8 +167,8 @@ export default function Tasks() {
       </p>}
       {loading && rows.length === 0 && <p role="status" className="sr-only">Cargando tareas…</p>}
     </Card>
-    <Pagination total={list.total} shown={rows.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / PAGE_SIZE)))}
-      pageSize={PAGE_SIZE} plural="tareas" onPage={setPage} />
+    <Pagination total={list.total} shown={rows.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / pageSize)))}
+      pageSize={pageSize} plural="tareas" onPage={setPage} onPageSize={changePageSize} />
 
     {creating && <TaskFormDrawer open onClose={() => setCreating(false)} onCreated={(id) => openTask(id)} />}
     <TaskDrawer taskId={openId} onClose={() => openTask(null)} />
