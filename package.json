@@ -16,6 +16,7 @@
     "hubspot:files": "node scripts/hubspot/files.mjs",
     "hubspot:export": "node scripts/hubspot/export.mjs",
     "hubspot:clear": "node scripts/hubspot/import/clear.mjs",
+    "hubspot:reset": "node scripts/hubspot/import/reset.mjs",
     "hubspot:compress": "node scripts/hubspot/import/compress.mjs",
     "hubspot:transform": "node scripts/hubspot/import/transform.mjs",
     "hubspot:users": "node scripts/hubspot/import/users.mjs",

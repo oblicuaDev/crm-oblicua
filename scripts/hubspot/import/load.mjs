@@ -14,7 +14,7 @@ const LOAD_DIR = '.import/carga'
 
 // Columnas y tipos de cada CSV, en el mismo orden que transform.mjs.
 const STAGE = {
-  custom_fields: 'id uuid, object_type text, field_key text, label text, field_type text, options text[], description text',
+  custom_fields: 'id uuid, object_type text, field_key text, label text, field_type text, options text[], description text, group_name text, admin_only boolean',
   contacts: 'id uuid, hubspot_id text, first_name text, last_name text, email text, phone text, owner_email text, created_at timestamptz, updated_at timestamptz',
   companies: 'id uuid, hubspot_id text, name text, domain text, owner_email text, created_at timestamptz, updated_at timestamptz',
   custom_values: 'object_type text, record_id uuid, field_key text, value text',
@@ -31,7 +31,7 @@ const STAGE = {
   products: 'id uuid, hubspot_id text, name text, code text, description text, unit_price numeric, tax_rate numeric, created_at timestamptz, updated_at timestamptz',
   invoices: 'id uuid, hubspot_id text, number text, status text, issue_date date, due_date date, paid_on date, owner_email text, contact_id uuid, company_id uuid, notes text, client_document text, client_contact_info text, seller_name text, point_of_sale text, created_at timestamptz, updated_at timestamptz',
   invoice_items: 'id uuid, hubspot_id text, invoice_id uuid, product_id uuid, position integer, name text, description text, quantity numeric, unit_price numeric, discount_pct numeric, tax_rate numeric, created_at timestamptz',
-  attachments: 'id uuid, file_id text, contact_id uuid, company_id uuid, deal_id uuid, activity_id uuid, bucket text, object_path text, file_name text, mime_type text, size_bytes bigint, upload_mode text, source_file text, owner_email text, created_at timestamptz',
+  attachments: 'id uuid, file_id text, contact_id uuid, company_id uuid, deal_id uuid, activity_id uuid, bucket text, object_path text, file_name text, mime_type text, size_bytes bigint, upload_mode text, source_file text, owner_email text, created_at timestamptz, field_key text',
   archive: 'object_type text, hubspot_id text, properties jsonb, associations jsonb, crm_table text, crm_id uuid, status text, reason text',
   adjustments: 'object_type text, hubspot_id text, field text, rule text, original_value text',
 }

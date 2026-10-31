@@ -136,6 +136,7 @@ function Fields() {
                     <Badge tone={f.required ? 'warning' : 'neutral'}>
                       {f.required ? 'Sí' : 'No'}
                     </Badge>
+                    {f.adminOnly && <span className="ml-1"><Badge tone="info">Solo administradores</Badge></span>}
                   </td>
                   <td className="py-2.5 px-4 text-navy-500">{formatDate(f.createdAt)}</td>
                   <td className="py-2.5 px-4 text-right">
@@ -279,6 +280,7 @@ function NewFieldModal({
   const [type, setType] = useState<FieldType>('text')
   const [description, setDescription] = useState('')
   const [required, setRequired] = useState(false)
+  const [adminOnly, setAdminOnly] = useState(false)
   const [optionsText, setOptionsText] = useState('')
   const [groupId, setGroupId] = useState('')
   const [saving, setSaving] = useState(false)
@@ -289,6 +291,7 @@ function NewFieldModal({
     setType('text')
     setDescription('')
     setRequired(false)
+    setAdminOnly(false)
     setOptionsText('')
     setGroupId('')
   }
@@ -361,6 +364,13 @@ function NewFieldModal({
             Campo obligatorio
           </label>
         )}
+        <label className="flex items-start gap-2 text-sm text-navy-700">
+          <input type="checkbox" checked={adminOnly} onChange={(e) => setAdminOnly(e.target.checked)} className="mt-0.5 rounded border-border" />
+          <span>
+            Solo administradores
+            <span className="block text-xs text-navy-500">Lo ven y editan solo el superadministrador y los administradores. No sale en búsquedas, API ni webhooks.</span>
+          </span>
+        </label>
 
         <div className="flex justify-end gap-2">
           <Button
@@ -393,6 +403,7 @@ function NewFieldModal({
                 key,
                 type,
                 required: type !== 'file' && required,
+                adminOnly,
                 groupId: groupId || undefined,
                 description: description.trim() || undefined,
                 options: type === 'select' ? [...new Set(options)] : undefined,

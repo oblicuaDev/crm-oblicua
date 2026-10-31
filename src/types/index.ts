@@ -288,6 +288,8 @@ export type CustomField = {
   createdAt: string
   /** Sin grupo se muestra en «Información clave». */
   groupId?: string
+  /** Campo y valores visibles solo para superadministrador y administradores (la base lo exige). */
+  adminOnly?: boolean
 }
 
 /** Grupo de campos personalizados: una caja de la columna izquierda de la ficha. */

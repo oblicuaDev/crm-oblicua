@@ -39,7 +39,8 @@ const FREE_DOMAIN_RE = new RegExp('^(gmail|googlemail|yahoo|ymail|rocketmail|hot
   + ')\\.[a-z]{2,6}(\\.[a-z]{2})?$')
 const FREE_DOMAINS = new Set(['une.net.co', 'etb.net.co', 'emcali.net.co', 'epm.net.co', 'telmex.net.co',
   'cable.net.co', 'colomsat.net.co', 'prodigy.net.mx', 'terra.com.br', 'terra.com.co'])
-// Propiedades de HubSpot que guardan archivos: se importan como adjuntos, no como campos.
+// Propiedades de HubSpot que guardan archivos: cada archivo es un adjunto del registro,
+// enlazado al campo de tipo «Archivos» con la misma clave (p. ej. la «Carpeta digital»).
 const FILE_PROPERTIES = {
   contacts: ['foto_del_pasaporte'],
   deals: ['archivo_asesoria_premium', 'comprobante_de_pago', 'formularios_del_pais', 'otros_documentos', 'soporte_pago_aranceles'],
@@ -54,6 +55,12 @@ const LEAD_STATUS = {
   ATTEMPTED_TO_CONTACT: 'Intento de contacto', CONNECTED: 'Conectado', BAD_TIMING: 'Mal momento',
 }
 const TASK_PRIORITY = { HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja', NONE: 'Ninguna' }
+const DEAL_TYPE = { newbusiness: 'Cliente nuevo', existingbusiness: 'Cliente existente' }
+const DEAL_PRIORITY = { high: 'Alta', medium: 'Media', low: 'Baja' }
+// Solo administradores: el CRM los oculta al resto y no salen en API, webhooks ni búsqueda.
+const ADMIN_ONLY_PROPERTIES = new Set(['contrasena_del_cliente'])
+// Caja de la ficha donde va un campo nuevo (si el CRM ya lo tiene, se respeta el suyo).
+const FIELD_GROUPS = { contact: 'Datos Visa Fácil', company: 'Datos Visa Fácil', deal: 'Datos Visa Fácil' }
 
 const org = process.argv[process.argv.indexOf('--org') + 1]
 if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(org ?? '')) {
@@ -220,7 +227,8 @@ await rm(LOAD_DIR, { recursive: true, force: true })
 await mkdir(LOAD_DIR, { recursive: true })
 
 const T = {
-  customFields: new Table('custom_fields', ['id', 'object_type', 'field_key', 'label', 'field_type', 'options', 'description']),
+  customFields: new Table('custom_fields', ['id', 'object_type', 'field_key', 'label', 'field_type', 'options', 'description',
+    'group_name', 'admin_only']),
   contacts: new Table('contacts', ['id', 'hubspot_id', 'first_name', 'last_name', 'email', 'phone', 'owner_email', 'created_at', 'updated_at']),
   companies: new Table('companies', ['id', 'hubspot_id', 'name', 'domain', 'owner_email', 'created_at', 'updated_at']),
   values: new Table('custom_values', ['object_type', 'record_id', 'field_key', 'value']),
@@ -242,7 +250,7 @@ const T = {
   invoiceItems: new Table('invoice_items', ['id', 'hubspot_id', 'invoice_id', 'product_id', 'position', 'name', 'description',
     'quantity', 'unit_price', 'discount_pct', 'tax_rate', 'created_at']),
   attachments: new Table('attachments', ['id', 'file_id', 'contact_id', 'company_id', 'deal_id', 'activity_id', 'bucket',
-    'object_path', 'file_name', 'mime_type', 'size_bytes', 'upload_mode', 'source_file', 'owner_email', 'created_at']),
+    'object_path', 'file_name', 'mime_type', 'size_bytes', 'upload_mode', 'source_file', 'owner_email', 'created_at', 'field_key']),
   archive: new Table('archive', ['object_type', 'hubspot_id', 'properties', 'associations', 'crm_table', 'crm_id', 'status', 'reason']),
   adjustments: new Table('adjustments', ['object_type', 'hubspot_id', 'field', 'rule', 'original_value']),
 }
@@ -268,8 +276,8 @@ async function archive(object, record, crmTable, crmId, reason = null) {
 // Las propiedades personalizadas de HubSpot conservan su nombre interno. El tipo se
 // confirma con los datos: si un valor no cabe en el tipo previsto, el campo pasa a texto.
 const fieldDefinitions = new Map()
-function defineField(objectType, key, label, type, options = [], description = null) {
-  fieldDefinitions.set(`${objectType}|${key}`, { objectType, key, label, type, options, description })
+function defineField(objectType, key, label, type, options = [], description = null, { group = FIELD_GROUPS[objectType], adminOnly = false } = {}) {
+  fieldDefinitions.set(`${objectType}|${key}`, { objectType, key, label, type, options, description, group, adminOnly })
 }
 const CRM_OBJECT = { contacts: 'contact', companies: 'company', deals: 'deal' }
 
@@ -277,7 +285,7 @@ function planCustomFields(object, sample) {
   const properties = Array.isArray(inventory.customProperties?.[object]) ? inventory.customProperties[object] : []
   const plans = []
   for (const property of properties) {
-    if (property.name === 'contrasena_del_cliente' || FILE_PROPERTIES[object]?.includes(property.name)) continue
+    if (FILE_PROPERTIES[object]?.includes(property.name)) continue
     const labels = property.optionValues ?? {}
     const values = sample.map((record) => record.properties[property.name]).filter((value) => !blank(value)).map(String)
     let type = 'text'
@@ -292,7 +300,7 @@ function planCustomFields(object, sample) {
     } else if (values.some((v) => v.length > 255 || v.includes('\n'))) type = 'textarea'
     plans.push({ property, type, options: type === 'select' ? options : [], labels })
     defineField(CRM_OBJECT[object], property.name, property.label.slice(0, 120), type, type === 'select' ? options : [],
-      `Propiedad «${property.name}» de HubSpot.`)
+      `Propiedad «${property.name}» de HubSpot.`, { adminOnly: ADMIN_ONLY_PROPERTIES.has(property.name) })
   }
   return plans
 }
@@ -346,6 +354,23 @@ defineField('contact', 'correos_adicionales', 'Correos adicionales', 'text')
 defineField('contact', 'documento_de_identidad', 'Documento de identidad', 'digits')
 defineField('contact', 'valor_original_hubspot', 'Valores originales de HubSpot', 'textarea', [],
   'Valores de HubSpot que se recortaron o reemplazaron al importar.')
+for (const [object, keys] of Object.entries(FILE_PROPERTIES)) {
+  const properties = Array.isArray(inventory.customProperties?.[object]) ? inventory.customProperties[object] : []
+  for (const key of keys) {
+    const label = properties.find((property) => property.name === key)?.label ?? key
+    defineField(CRM_OBJECT[object], key, label.slice(0, 120), 'file', [], `Archivos de la propiedad «${key}» de HubSpot.`,
+      { group: object === 'deals' ? 'Carpeta digital' : FIELD_GROUPS[CRM_OBJECT[object]] })
+  }
+}
+// Pestaña «Información» del contacto: propiedades estándar de HubSpot (en «Información clave»).
+const CONTACT_INFO = [['company', 'empresa', 'Nombre de la empresa'], ['address', 'direccion', 'Dirección'],
+  ['city', 'ciudad', 'Ciudad'], ['zip', 'codigo_postal', 'Código postal'], ['state', 'estado_region', 'Estado o región']]
+for (const [, key, label] of CONTACT_INFO) defineField('contact', key, label, 'text', [], null, { group: null })
+// Caja «Acerca de este objeto» del negocio.
+defineField('deal', 'ultimo_contacto', 'Último contacto', 'date', [], null, { group: 'Acerca de este objeto' })
+defineField('deal', 'tipo_de_negocio', 'Tipo de negocio', 'select', Object.values(DEAL_TYPE), null, { group: 'Acerca de este objeto' })
+defineField('deal', 'prioridad', 'Prioridad', 'select', Object.values(DEAL_PRIORITY), null, { group: 'Acerca de este objeto' })
+defineField('deal', 'motivo_de_cierres_perdidos', 'Motivo de cierres perdidos', 'textarea', [], null, { group: 'Acerca de este objeto' })
 defineField('deal', 'fecha_de_cierre', 'Fecha de cierre', 'date')
 defineField('deal', 'moneda', 'Moneda', 'select', ['COP', 'USD'])
 defineField('deal', 'contacto_por_nombre', 'Contacto vinculado por nombre', 'checkbox', [],
@@ -428,6 +453,7 @@ for (const record of contacts) {
   if (mobile && mobile !== phone) await addValue('contact', id, 'telefono_movil', mobile)
   await addValue('contact', id, 'correos_adicionales', clean(p.hs_additional_emails).replaceAll(';', ', '))
   await addValue('contact', id, 'valor_original_hubspot', originals.join('\n'))
+  for (const [property, key] of CONTACT_INFO) await addValue('contact', id, key, clean(p[property]))
   await addCustomValues('contacts', record, id, contactPlans)
   await archive('contacts', record, 'contacts', id)
 
@@ -523,6 +549,14 @@ for (const record of deals) {
   await addValue('deal', id, 'propietario_hubspot', ownerLabel(p.hubspot_owner_id))
   await addValue('deal', id, 'fecha_de_cierre', localDate(p.closedate))
   await addValue('deal', id, 'moneda', currency || null)
+  await addValue('deal', id, 'ultimo_contacto', localDate(p.notes_last_contacted))
+  // Las opciones del CRM son fijas: un valor desconocido queda en los ajustes, no en el campo.
+  for (const [property, key, labels] of [['dealtype', 'tipo_de_negocio', DEAL_TYPE], ['hs_priority', 'prioridad', DEAL_PRIORITY]]) {
+    if (blank(p[property])) continue
+    if (labels[p[property]]) await addValue('deal', id, key, labels[p[property]])
+    else await adjust('deals', record.id, property, 'valor sin opción en el CRM', p[property])
+  }
+  await addValue('deal', id, 'motivo_de_cierres_perdidos', clean(p.closed_lost_reason))
   await addCustomValues('deals', record, id, dealPlans)
 
   const linkedContacts = (record.associations?.contacts ?? []).filter((contactId) => contactIds.has(contactId))
@@ -886,6 +920,8 @@ for (const reference of fileReferences) {
     mime_type: mode === 'zip' ? 'application/zip' : (MIME[extension] ?? 'application/octet-stream'),
     size_bytes: size, upload_mode: mode, source_file: sourceFile, owner_email: null,
     created_at: createdAt,
+    // Solo los archivos que van al registro (no los de una actividad ni al archivo histórico).
+    field_key: FILE_PROPERTIES[reference.objeto]?.includes(reference.propiedad) && !activityId && mode !== 'archive' ? reference.propiedad : null,
   }
   if (mode !== 'direct') await adjust(reference.objeto, reference.hubspot_id, reference.propiedad,
     mode === 'zip' ? `formato .${extension} no admitido: se adjunta dentro de un .zip` : !target ? 'sin registro destino: archivo histórico' : 'más de 20 MB: archivo histórico', file.file_id)
@@ -899,7 +935,7 @@ for (const definition of fieldDefinitions.values()) {
     id: idFor('custom_field', `${definition.objectType}:${definition.key}`), object_type: definition.objectType,
     field_key: definition.key, label: definition.label, field_type: definition.type,
     options: definition.options.map((option) => `"${option.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`),
-    description: definition.description,
+    description: definition.description, group_name: definition.group ?? null, admin_only: definition.adminOnly,
   })
 }
 

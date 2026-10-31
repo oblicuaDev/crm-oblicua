@@ -7,15 +7,18 @@ import { OUT_DIR, describe, hubspot } from './client.mjs'
 
 const RAW_DIR = `${OUT_DIR}/raw`
 
-// Propiedades que nunca se descargan, aunque estén en el inventario.
-const EXCLUDED_PROPERTIES = new Set(['contrasena_del_cliente'])
+// Propiedades que nunca se descargan, aunque estén en el inventario. «Contraseña del
+// cliente» sí se descarga: en el CRM va a un campo solo para administradores.
+const EXCLUDED_PROPERTIES = new Set()
 
 const ACTIVITY_ASSOCIATIONS = ['contacts', 'companies', 'deals']
 
 const OBJECTS = {
   contacts: {
     properties: ['firstname', 'lastname', 'email', 'phone', 'mobilephone', 'hubspot_owner_id', 'createdate',
-      'lastmodifieddate', 'lifecyclestage', 'hs_lead_status', 'hs_additional_emails'],
+      'lastmodifieddate', 'lifecyclestage', 'hs_lead_status', 'hs_additional_emails',
+      // Pestaña «Información» de la ficha del contacto.
+      'company', 'address', 'city', 'zip', 'state'],
     associations: ['companies'],
   },
   companies: {
@@ -24,7 +27,9 @@ const OBJECTS = {
   },
   deals: {
     properties: ['dealname', 'amount', 'deal_currency_code', 'pipeline', 'dealstage', 'hubspot_owner_id',
-      'createdate', 'closedate', 'lastmodifieddate'],
+      'createdate', 'closedate', 'lastmodifieddate',
+      // Caja «Acerca de este objeto» de la ficha del negocio.
+      'notes_last_contacted', 'dealtype', 'hs_priority', 'closed_lost_reason'],
     associations: ['contacts', 'companies'],
   },
   leads: {
