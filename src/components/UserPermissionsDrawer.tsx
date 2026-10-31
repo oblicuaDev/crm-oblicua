@@ -22,6 +22,19 @@ const scopeOptions: { value: ScopeLevel; label: string }[] = [
   { value: 'all',  label: 'Todos' },
 ]
 
+// Etiquetas cortas para la tabla compacta del drawer
+const scopeShort: Record<ScopeLevel, string> = {
+  none: 'Ninguno',
+  own:  'Propios',
+  all:  'Todos',
+}
+
+const scopeOptionsShort: { value: ScopeLevel; label: string }[] = [
+  { value: 'none', label: 'Ninguno' },
+  { value: 'own',  label: 'Propios' },
+  { value: 'all',  label: 'Todos' },
+]
+
 function ObjectRow({
   label,
   perm,
@@ -33,15 +46,15 @@ function ObjectRow({
 }) {
   return (
     <tr className="border-b border-border-light last:border-0">
-      <td className="py-2.5 px-3 text-sm font-medium text-navy-700 w-28">{label}</td>
-      <td className="py-2.5 px-3">
+      <td className="py-2 px-2 text-sm font-medium text-navy-700 w-24">{label}</td>
+      <td className="py-2 px-1">
         <Select
           value={perm.viewScope}
           onChange={(v) => onChange({ viewScope: v as ScopeLevel })}
-          options={scopeOptions}
+          options={scopeOptionsShort}
         />
       </td>
-      <td className="py-2.5 px-3 text-center">
+      <td className="py-2 px-1 text-center">
         <input
           type="checkbox"
           checked={perm.canCreate}
@@ -49,18 +62,18 @@ function ObjectRow({
           className="h-4 w-4 rounded border-border-light accent-link-500 cursor-pointer"
         />
       </td>
-      <td className="py-2.5 px-3">
+      <td className="py-2 px-1">
         <Select
           value={perm.editScope}
           onChange={(v) => onChange({ editScope: v as ScopeLevel })}
-          options={scopeOptions}
+          options={scopeOptionsShort}
         />
       </td>
-      <td className="py-2.5 px-3">
+      <td className="py-2 px-1">
         <Select
           value={perm.deleteScope}
           onChange={(v) => onChange({ deleteScope: v as ScopeLevel })}
-          options={scopeOptions}
+          options={scopeOptionsShort}
         />
       </td>
     </tr>
@@ -194,15 +207,15 @@ export default function UserPermissionsDrawer({
             <p className="text-xs font-medium text-navy-500 uppercase tracking-wide mb-2">
               {mode === 'role' ? 'Vista previa (solo lectura)' : 'Permisos personalizados'}
             </p>
-            <div className="border border-border-light rounded-lg overflow-hidden">
+            <div className="border border-border-light rounded-lg overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-gray-50 border-b border-border-light text-xs text-navy-400">
-                    <th className="py-2 px-3 text-left font-medium w-28">Módulo</th>
-                    <th className="py-2 px-3 text-left font-medium">Ver</th>
-                    <th className="py-2 px-3 text-center font-medium">Crear</th>
-                    <th className="py-2 px-3 text-left font-medium">Editar</th>
-                    <th className="py-2 px-3 text-left font-medium">Eliminar</th>
+                    <th className="py-2 px-2 text-left font-medium w-24">Módulo</th>
+                    <th className="py-2 px-2 text-left font-medium">Ver</th>
+                    <th className="py-2 px-2 text-center font-medium">Crear</th>
+                    <th className="py-2 px-2 text-left font-medium">Editar</th>
+                    <th className="py-2 px-2 text-left font-medium">Elim.</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -210,11 +223,11 @@ export default function UserPermissionsDrawer({
                     mode === 'role'
                       ? (
                         <tr key={obj} className="border-b border-border-light last:border-0">
-                          <td className="py-2.5 px-3 text-sm font-medium text-navy-700">{objectLabels[obj]}</td>
-                          <td className="py-2.5 px-3 text-sm text-navy-500">{scopeOptions.find(o => o.value === displayPerms[obj].viewScope)?.label}</td>
-                          <td className="py-2.5 px-3 text-center text-sm text-navy-500">{displayPerms[obj].canCreate ? '✓' : '—'}</td>
-                          <td className="py-2.5 px-3 text-sm text-navy-500">{scopeOptions.find(o => o.value === displayPerms[obj].editScope)?.label}</td>
-                          <td className="py-2.5 px-3 text-sm text-navy-500">{scopeOptions.find(o => o.value === displayPerms[obj].deleteScope)?.label}</td>
+                          <td className="py-2 px-2 text-sm font-medium text-navy-700">{objectLabels[obj]}</td>
+                          <td className="py-2 px-2 text-sm text-navy-500">{scopeShort[displayPerms[obj].viewScope]}</td>
+                          <td className="py-2 px-2 text-center text-sm text-navy-500">{displayPerms[obj].canCreate ? '✓' : '—'}</td>
+                          <td className="py-2 px-2 text-sm text-navy-500">{scopeShort[displayPerms[obj].editScope]}</td>
+                          <td className="py-2 px-2 text-sm text-navy-500">{scopeShort[displayPerms[obj].deleteScope]}</td>
                         </tr>
                       )
                       : (

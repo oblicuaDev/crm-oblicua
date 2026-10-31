@@ -171,7 +171,7 @@ export default function Team() {
                     <button
                       type="button"
                       onClick={() => setPermTarget(m)}
-                      className="text-xs text-link-500 hover:text-link-700 whitespace-nowrap"
+                      className="text-xs text-link-500 hover:text-link-700 whitespace-nowrap border-0 bg-transparent focus:outline-none"
                     >
                       Editar permisos
                     </button>
