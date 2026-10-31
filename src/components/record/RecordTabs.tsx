@@ -30,7 +30,7 @@ function customValue(field: CustomField, stored: string | undefined) {
 function RecordInfo({ objectType, objectId, items }: { objectType: AssociableType; objectId: string; items: InfoItem[] }) {
   const { fieldsFor, valuesFor } = useCrm()
   const values = valuesFor(objectType, objectId)
-  const rows = [...items, ...fieldsFor(objectType).filter((field) => !field.groupId)
+  const rows = [...items, ...fieldsFor(objectType).filter((field) => !field.groupId && field.type !== 'file')
     .map((field) => ({ label: field.label, value: customValue(field, values[field.key]) }))]
   return <section aria-label="Información clave">
     <h2 className="text-lg font-semibold text-navy-700 mb-4">Información clave</h2>

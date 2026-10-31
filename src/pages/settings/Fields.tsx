@@ -350,15 +350,17 @@ function NewFieldModal({
           />
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-navy-700">
-          <input
-            type="checkbox"
-            checked={required}
-            onChange={(e) => setRequired(e.target.checked)}
-            className="rounded border-border"
-          />
-          Campo obligatorio
-        </label>
+        {type !== 'file' && (
+          <label className="flex items-center gap-2 text-sm text-navy-700">
+            <input
+              type="checkbox"
+              checked={required}
+              onChange={(e) => setRequired(e.target.checked)}
+              className="rounded border-border"
+            />
+            Campo obligatorio
+          </label>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button
@@ -390,7 +392,7 @@ function NewFieldModal({
                 label: label.trim(),
                 key,
                 type,
-                required,
+                required: type !== 'file' && required,
                 groupId: groupId || undefined,
                 description: description.trim() || undefined,
                 options: type === 'select' ? [...new Set(options)] : undefined,

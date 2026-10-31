@@ -26,7 +26,7 @@ export default function ImportRecordsModal({ open, onClose, objectType, config, 
 }) {
   const { fieldsFor } = useCrm()
   const toast = useToast()
-  const fields = objectType ? fieldsFor(objectType) : []
+  const fields = objectType ? fieldsFor(objectType).filter((field) => field.type !== 'file') : []
   const singular = noun?.singular ?? { contact: 'contacto', company: 'empresa', deal: 'negocio' }[objectType ?? 'contact']
   // Concordancia de género: «contacto creado» / «empresa creada».
   const created = noun?.created ?? (objectType === 'company' ? 'creada' : 'creado')
