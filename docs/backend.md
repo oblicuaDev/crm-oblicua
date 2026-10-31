@@ -27,7 +27,8 @@ El conector MCP no tiene acceso a este proyecto; la CLI sí.
 - El fundador puede actualizar la ruta del logo de su empresa. No puede editar
   otras empresas ni hacer DELETE de organizaciones o perfiles.
 - Storage privado `organization-logos`, 204800 bytes, MIME image/jpeg o
-  image/png. Lectura restringida a la empresa; alta restringida al superadmin.
+  image/png. Lectura restringida a la empresa; suben el superadmin y los admin
+  (`20261121090000_organization_logos_policies.sql`).
   Los objetos se guardan bajo el UUID de empresa. No se conceden políticas de
   UPDATE ni DELETE de archivos; al reemplazar un logo se conserva el anterior.
 - Las URLs firmadas de lectura del logo duran 60 segundos.

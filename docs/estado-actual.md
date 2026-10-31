@@ -975,6 +975,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 - `20261117090000_search_custom_fields.sql` — los buscadores de lista también buscan en campos abiertos (texto, multilínea, número y solo dígitos, incluidos los personalizados) y en el valor de negocios; índices de trigramas (`pg_trgm`) y `custom_value_matches`. Desde 3 caracteres en campos personalizados.
 - `20261118090000_user_table_columns.sql` — `user_table_columns`: columnas adicionales de la tabla por usuario y tipo de registro (botón «+» de las cabeceras).
 - `20261118100000_user_table_column_order.sql` — orden de las columnas por usuario y tipo de registro (arrastre desde la cabecera; la primera queda fija).
+- `20261121090000_organization_logos_policies.sql` — corrige las políticas del bucket `organization-logos`: comparaban la carpeta con `organizations.name` y ningún logo se podía subir ni leer. Ahora la carpeta debe ser la de la cuenta y suben `superadmin` y `admin`.
 - `20261120090000_file_custom_fields.sql` — tipo de campo «Archivos» (`attachments.custom_field_id`: el archivo sigue siendo un adjunto del registro) y `custom_fields.position` para ordenar los campos dentro de su caja.
 - `20261119090000_custom_field_groups.sql` — grupos de campos por cuenta y objeto (`custom_field_groups`, `custom_fields.group_id`); cada grupo es una caja de la ficha y los campos sin grupo van en «Información clave». Los grupos de cada cuenta son datos, no código.
 
@@ -996,7 +997,7 @@ for t in account_registration contact_module contact_owner activities company_mo
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation record_permissions user_view_filters user_table_columns custom_field_groups file_custom_fields search_custom_fields task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module invoice_presets locations_payment_methods webhooks_api visafacil_deal_automation sales_reports report_exports; do
+         product_catalog invoice_module invoice_presets locations_payment_methods organization_logos webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```
