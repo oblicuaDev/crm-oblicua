@@ -16,6 +16,10 @@ function Icon({ children, className = 'w-4 h-4', ...props }: IconProps) {
   )
 }
 
+export function SortIcon(props: IconProps) {
+  return <Icon {...props}><path d="M7 5v14M7 19l-3-3M7 19l3-3M13 6h8M13 12h6M13 18h3" /></Icon>
+}
+
 export function NoteIcon(props: IconProps) {
   return <Icon {...props}><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></Icon>
 }

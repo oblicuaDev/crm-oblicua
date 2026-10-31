@@ -1,3 +1,4 @@
+import { usePageSize } from '../hooks/usePageSize'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
@@ -5,15 +6,20 @@ import { Pagination } from '../components/list/RecordListPage'
 import TaskDrawer from '../components/tasks/TaskDrawer'
 import TaskFormDrawer from '../components/tasks/TaskFormDrawer'
 import { AssigneeStack, DueLabel, MyPartToggle, ProgressBar } from '../components/tasks/TaskParts'
-import { Badge, Button, Card, Input, PageHeader, Select, SortableHeader, TableSkeleton, formatDateTime, type SortState } from '../components/ui'
+import { Badge, Button, Card, Input, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, formatDateTime, type SortOption, type SortState } from '../components/ui'
 import { FilterIcon } from '../components/icons'
 import { recordHit, useRecordsById } from '../hooks/useRecordData'
 import { useTaskList } from '../hooks/useTasks'
 import type { TaskDue, TaskQuery } from '../lib/taskRepository'
 import type { Task, TaskStatus } from '../types'
 
-const PAGE_SIZE = 50
 type SortKey = NonNullable<TaskQuery['sort']>
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { value: 'title', label: 'Tarea', kind: 'text' },
+  { value: 'dueAt', label: 'Vencimiento', kind: 'date' },
+  { value: 'progress', label: 'Progreso', kind: 'number' },
+  { value: 'createdAt', label: 'Fecha de creación', kind: 'date' },
+]
 type Scope = 'mine' | 'all'
 
 function readScope(): Scope {
@@ -45,6 +51,7 @@ export default function Tasks() {
   const [sort, setSort] = useState<SortState<SortKey>>({ key: 'dueAt', direction: 'asc' })
   const [creating, setCreating] = useState(false)
   const [page, setPage] = useState(1)
+  const { pageSize, changePageSize } = usePageSize('task', () => setPage(1))
 
   const query: TaskQuery = {
     search: debouncedSearch || undefined,
@@ -60,7 +67,7 @@ export default function Tasks() {
   const [lastSignature, setLastSignature] = useState(signature)
   if (signature !== lastSignature) { setLastSignature(signature); setPage(1) }
 
-  const list = useTaskList(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
+  const list = useTaskList(query, (page - 1) * pageSize, pageSize)
   const loading = list.loading && list.signature !== signature
   const rows = list.ids.map((id) => taskOf(id)).filter((task): task is Task => Boolean(task))
   const activeCount = [status !== 'todo' ? 'status' : '', typeId, scope === 'all' ? assigneeId : '', due].filter(Boolean).length
@@ -102,6 +109,7 @@ export default function Tasks() {
         className={`inline-flex items-center gap-1.5 ${showFilters || activeCount ? '!border-link-500 !text-link-600' : ''}`}>
         <FilterIcon /> Filtros{activeCount ? ` (${activeCount})` : ''}
       </Button>
+      <SortMenu options={SORT_OPTIONS} sort={sort} onSort={setSort} />
       {(activeCount > 0 || search) && <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
     </div>
     {showFilters && <div id="task-filters" className="flex flex-wrap items-end gap-3 mb-4 rounded-lg border border-border-light bg-card p-3">
@@ -159,8 +167,8 @@ export default function Tasks() {
       </p>}
       {loading && rows.length === 0 && <p role="status" className="sr-only">Cargando tareas…</p>}
     </Card>
-    <Pagination total={list.total} shown={rows.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / PAGE_SIZE)))}
-      pageSize={PAGE_SIZE} plural="tareas" onPage={setPage} />
+    <Pagination total={list.total} shown={rows.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / pageSize)))}
+      pageSize={pageSize} plural="tareas" onPage={setPage} onPageSize={changePageSize} />
 
     {creating && <TaskFormDrawer open onClose={() => setCreating(false)} onCreated={(id) => openTask(id)} />}
     <TaskDrawer taskId={openId} onClose={() => openTask(null)} />

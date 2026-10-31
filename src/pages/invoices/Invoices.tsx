@@ -1,3 +1,4 @@
+import { usePageSize } from '../../hooks/usePageSize'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
@@ -5,13 +6,18 @@ import { Pagination } from '../../components/list/RecordListPage'
 import { InvoiceStatusBadge, RecordLink } from '../../components/invoices/InvoiceParts'
 import { currentMonth } from '../../lib/dateRange'
 import { balanceDue, formatDay } from '../../lib/invoiceDisplay'
-import { Button, Card, Input, PageHeader, SortableHeader, cop, type SortState } from '../../components/ui'
+import { Button, Card, Input, PageHeader, SortMenu, SortableHeader, cop, type SortOption, type SortState } from '../../components/ui'
 import { useInvoiceList, usePointsOfSale, useSalesByOwner } from '../../hooks/useInvoices'
 import type { InvoiceQuery } from '../../lib/invoiceRepository'
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from '../../types'
 
-const PAGE_SIZE = 50
 type SortKey = NonNullable<InvoiceQuery['sort']>
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { value: 'number', label: 'Número', kind: 'text' },
+  { value: 'total', label: 'Cantidad facturada', kind: 'number' },
+  { value: 'issueDate', label: 'Fecha de la factura', kind: 'date' },
+  { value: 'dueDate', label: 'Fecha de vencimiento', kind: 'date' },
+]
 type View = 'all' | 'overdue' | 'upcoming' | 'paid'
 type Range = { from: string; to: string }
 
@@ -87,6 +93,7 @@ export default function Invoices() {
   const [showReport, setShowReport] = useState(false)
   const [sort, setSort] = useState<SortState<SortKey>>({ key: 'issueDate', direction: 'desc' })
   const [page, setPage] = useState(1)
+  const { pageSize, changePageSize } = usePageSize('invoice', () => setPage(1))
 
   const query: InvoiceQuery = {
     search: debouncedSearch || undefined,
@@ -100,7 +107,7 @@ export default function Invoices() {
   const [lastSignature, setLastSignature] = useState(signature)
   if (signature !== lastSignature) { setLastSignature(signature); setPage(1) }
 
-  const list = useInvoiceList(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
+  const list = useInvoiceList(query, (page - 1) * pageSize, pageSize)
   const loading = list.loading && list.signature !== signature
   const report = useSalesByOwner(issued.from, issued.to)
   const reportTotals = report.rows.reduce((acc, row) => ({ count: acc.count + row.invoiceCount, total: acc.total + row.total, paid: acc.paid + row.paidTotal }), { count: 0, total: 0, paid: 0 })
@@ -132,6 +139,7 @@ export default function Invoices() {
 
     <div className="flex flex-wrap items-center gap-x-1 gap-y-2 mb-4">
       <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número o cédula" aria-label="Buscar facturas" className="w-full sm:w-64 sm:mr-2" />
+      <SortMenu options={SORT_OPTIONS} sort={sort} onSort={setSort} />
       {view === 'all' && <FilterChip label="Estado de la factura" value={status ? INVOICE_STATUS_LABELS[status] : undefined} onClear={() => setStatus('')}>
         {(close) => <OptionList value={status} onPick={(value) => { setStatus(value as InvoiceStatus); close() }}
           options={(Object.keys(INVOICE_STATUS_LABELS) as InvoiceStatus[]).map((value) => ({ value, label: INVOICE_STATUS_LABELS[value] }))} />}
@@ -215,7 +223,7 @@ export default function Invoices() {
       </p>}
       {loading && list.invoices.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando facturas…</p>}
     </Card>
-    <Pagination total={list.total} shown={list.invoices.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / PAGE_SIZE)))}
-      pageSize={PAGE_SIZE} plural="facturas" onPage={setPage} />
+    <Pagination total={list.total} shown={list.invoices.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / pageSize)))}
+      pageSize={pageSize} plural="facturas" onPage={setPage} onPageSize={changePageSize} />
   </div>
 }

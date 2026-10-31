@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
+import { readCookie, writeCookie } from '../lib/cookies'
 import { Avatar, Menu, MenuItem } from '../components/ui'
 import GlobalSearch from '../components/GlobalSearch'
 import QuickCreate from '../components/QuickCreate'
@@ -20,6 +21,19 @@ function useIsDesktop() {
     },
     () => window.matchMedia(desktopQuery).matches,
   )
+}
+
+const SIDEBAR_COOKIE = 'crm-sidebar-collapsed'
+
+/** Preferencia guardada en la cookie; adopta la que ya estaba en este navegador. */
+function readSidebarCollapsed() {
+  const saved = readCookie(SIDEBAR_COOKIE)
+  if (saved) return saved === '1'
+  try {
+    const previous = localStorage.getItem(SIDEBAR_COOKIE) === '1'
+    writeCookie(SIDEBAR_COOKIE, previous ? '1' : '0')
+    return previous
+  } catch { return false }
 }
 
 const allNavItems = [
@@ -62,14 +76,11 @@ function AppLayout() {
   }, [navOpen])
   const [logoutError, setLogoutError] = useState('')
   // Preferencia por navegador: el menú arranca desplegado.
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem('crm-sidebar-collapsed') === '1' } catch { return false }
-  })
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
   function toggleCollapsed() {
-    setCollapsed((value) => {
-      try { localStorage.setItem('crm-sidebar-collapsed', value ? '0' : '1') } catch { /* sin almacenamiento */ }
-      return !value
-    })
+    const next = !collapsed
+    setCollapsed(next)
+    writeCookie(SIDEBAR_COOKIE, next ? '1' : '0')
   }
 
   // El menú replegado solo aplica a la barra fija; el panel móvil siempre muestra los nombres.
