@@ -4,16 +4,19 @@ import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
+import RecordTabs from '../../components/record/RecordTabs'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
-import { AboutCard, FieldGroupCards, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { AboutCard, FieldGroupCards, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, formatDate, formatDateTime, RecordSkeleton } from '../../components/ui'
 import { useRecord } from '../../hooks/useRecordData'
+import { useCrm } from '../../context/CrmContext'
 
 export default function ContactDetail() {
   const { id = '' } = useParams()
+  const { userById } = useCrm()
   const { record: contact, loading: contactLoading } = useRecord('contact', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
@@ -42,7 +45,16 @@ export default function ContactDetail() {
         </AboutCard>
         <FieldGroupCards objectType="contact" objectId={contact.id} />
       </>}
-      center={<ActivityTimeline objectType="contact" objectId={contact.id} description="Notas y actividades relacionadas con este contacto." />}
+      center={<RecordTabs objectType="contact" objectId={contact.id} showActivity={Boolean(noteOpen) || taskOpen}
+        description="Notas, llamadas, reuniones y tareas relacionadas con este contacto."
+        info={[
+          { label: 'Nombre', value: `${contact.firstName} ${contact.lastName}` },
+          { label: 'Correo electrónico', value: contact.email || '—' },
+          { label: 'Número telefónico', value: contact.phone || '—' },
+          { label: 'Propietario del contacto', value: userById(contact.ownerId)?.name ?? '—' },
+          { label: 'Fecha de creación', value: formatDate(contact.createdAt) },
+          { label: 'Fecha de última actividad', value: contact.lastActivityAt ? formatDateTime(contact.lastActivityAt) : '—' },
+        ]} />}
       right={<>
         <RecordAssociations sourceType="contact" sourceId={contact.id} targets={['deal', 'contact', 'company']} />
         <RecordTasks objectType="contact" objectId={contact.id} onAdd={() => setTaskOpen(true)} />

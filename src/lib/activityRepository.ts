@@ -27,16 +27,17 @@ function activityFromRow(row: ActivityRow): Activity {
 
 /**
  * Una página de la cronología de un registro, de la más reciente a la más
- * antigua: sus actividades, las asociaciones donde es el «otro lado» y, para
- * un contacto, las reuniones, llamadas y mensajes de WhatsApp en los que participó.
+ * antigua: sus actividades y, para un contacto, las reuniones, llamadas y
+ * mensajes de WhatsApp en los que participó. Sin las actividades que registra
+ * la base al asociar o adjuntar: esos datos están en la columna derecha.
  * Pide una fila de más para saber si quedan otras por cargar.
  */
 export async function loadTimelinePage(objectType: ActivityTarget['objectType'], objectId: string, offset: number, pageSize: number) {
   const { data, error } = await supabase.from('activities').select(COLUMNS)
     .is('deleted_at', null)
+    .not('activity_type', 'in', '(association,attachment)')
     .or([
       `${objectType}_id.eq.${objectId}`,
-      `and(activity_type.eq.association,related_type.eq.${objectType},related_id.eq.${objectId})`,
       ...(objectType === 'contact' ? [`and(activity_type.in.(meeting,call,whatsapp),participant_contact_ids.cs.{${objectId}})`] : []),
     ].join(','))
     .order('created_at', { ascending: false }).order('id', { ascending: false })

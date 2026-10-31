@@ -4,12 +4,13 @@ import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../../lib/richText'
 import { Button, Card, ConfirmDialog, Input, Menu, MenuItem, Skeleton, Tooltip, formatDateTime } from '../ui'
-import { TIMELINE_PAGE_SIZE, useRecordTimeline } from '../../hooks/useRecordData'
-import type { Activity } from '../../types'
+import { TIMELINE_PAGE_SIZE, useRecordLinks, useRecordTimeline } from '../../hooks/useRecordData'
+import { useTasksById } from '../../hooks/useTasks'
+import { formatProgress } from '../../lib/taskDisplay'
+import { TASK_STATUS_LABELS, type Activity, type Task } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
 import { AVAILABLE_ACTIONS } from './actions'
 import { CalendarIcon, ChatIcon, ClockIcon, MoreIcon, PhoneIcon } from '../icons'
-import type { Attachment } from '../../lib/attachments'
 import { useRecordsById } from '../../hooks/useRecordData'
 import ImportRecordsModal from '../ImportRecordsModal'
 import CustomFields from '../CustomFields'
@@ -144,48 +145,6 @@ const activityLabels: Record<Activity['type'], string> = {
   association: 'Asociación', attachment: 'Adjunto',
 }
 
-/** Actividades que registra la base (asociar, adjuntar): no tienen texto ni se eliminan a mano. */
-const isSystemActivity = (activity: Activity) => activity.type === 'association' || activity.type === 'attachment'
-
-const relatedLabels = { contact: 'el contacto', company: 'la empresa', deal: 'el negocio' } as const
-
-/** Nombre y enlace del registro o adjunto de una actividad de sistema. */
-function useRelatedRecord(attachments: Attachment[]) {
-  const { recordOf } = useCrm()
-  // Desde el «otro lado» de una asociación, el registro a mostrar es el destino de la actividad.
-  return (activity: Activity, viewer?: { objectType: string; objectId: string }): { name: string; to?: string; attachment?: Attachment; type?: string } | null => {
-    const fromOtherSide = viewer && activity.type === 'association' && activity.relatedType === viewer.objectType && activity.relatedId === viewer.objectId
-      && !(activity.objectType === viewer.objectType && activity.objectId === viewer.objectId)
-    const type = fromOtherSide ? activity.objectType : activity.relatedType
-    const id = fromOtherSide ? activity.objectId : activity.relatedId
-    if (!id) return null
-    if (type === 'contact') { const c = recordOf('contact', id); return c ? { name: `${c.firstName} ${c.lastName}`, to: `/contacts/${id}`, type } : null }
-    if (type === 'company') { const c = recordOf('company', id); return c ? { name: c.name, to: `/companies/${id}`, type } : null }
-    if (type === 'deal') { const d = recordOf('deal', id); return d ? { name: d.name, to: `/deals/${id}`, type } : null }
-    const attachment = attachments.find((x) => x.id === id)
-    return attachment ? { name: attachment.fileName, attachment } : null
-  }
-}
-
-function SystemActivityBody({ activity, viewer, attachments }: { activity: Activity; viewer: { objectType: string; objectId: string }; attachments: Attachment[] }) {
-  const related = useRelatedRecord(attachments)(activity, viewer)
-  // El otro registro de la asociación se pide por id si aún no se consultó.
-  const otherSide = activity.relatedType === viewer.objectType && activity.relatedId === viewer.objectId
-  const linkedType = otherSide ? activity.objectType : activity.relatedType
-  const linkedId = otherSide ? activity.objectId : activity.relatedId
-  useRecordsById(linkedType === 'contact' || linkedType === 'company' || linkedType === 'deal' ? linkedType : 'contact',
-    activity.type === 'association' && linkedId && (linkedType === 'contact' || linkedType === 'company' || linkedType === 'deal') ? [linkedId] : [])
-  if (activity.type === 'attachment') {
-    return <div className="text-sm text-navy-700 flex flex-wrap items-center gap-2">Adjuntó {related?.attachment
-      ? <AttachmentChip attachment={related.attachment} />
-      : <span className="text-navy-500">un archivo que ya no está disponible</span>}</div>
-  }
-  const what = related?.type && related.type in relatedLabels ? relatedLabels[related.type as keyof typeof relatedLabels] : 'el registro'
-  return <p className="text-sm text-navy-700">Asoció {what} {related?.to
-    ? <Link to={related.to} className="font-medium text-link-600 hover:underline">{related.name}</Link>
-    : <span className="text-navy-500">(registro no disponible)</span>}</p>
-}
-
 /** Título, fecha y hora y participantes de una reunión; cada participante lleva a su ficha. */
 function MeetingDetails({ activity }: { activity: Activity }) {
   const participants = useRecordsById('contact', activity.participantIds ?? []).records
@@ -234,28 +193,60 @@ function TimelineActions({ target }: { target: ActivityTarget }) {
   </div>
 }
 
-/** Cronología de notas y actividades de un registro (contacto o empresa). */
+/** Tarea asociada dentro de la cronología; se gestiona en el módulo de tareas. */
+function TaskEntry({ task }: { task: Task }) {
+  const { taskTypeById, userById } = useCrm()
+  return <details open className="group rounded-lg border border-border-light">
+    <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
+      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
+      <span className="text-sm font-semibold text-navy-700">Tarea de {userById(task.createdBy)?.name ?? 'usuario no disponible'}</span>
+      <time className="ml-auto text-xs text-navy-500">{formatDateTime(task.createdAt)}</time>
+    </summary>
+    <div className="px-4 pb-4">
+      <Link to={`/tasks?task=${task.id}`} className="text-sm font-medium text-link-600 hover:underline">{task.title}</Link>
+      <p className="text-xs text-navy-500 mt-0.5">{[
+        taskTypeById(task.typeId)?.name,
+        task.status === 'done' ? TASK_STATUS_LABELS.done : formatProgress(task.progress),
+        task.dueAt && `vence ${formatDateTime(task.dueAt)}`,
+      ].filter(Boolean).join(' · ')}</p>
+      {task.description && <p className="mt-2 text-sm text-navy-700 whitespace-pre-wrap">{task.description}</p>}
+    </div>
+  </details>
+}
+
+type TimelineEntry = { kind: 'activity'; at: number; activity: Activity } | { kind: 'task'; at: number; task: Task }
+
+/** Cronología de un registro: notas, llamadas, reuniones y tareas, de la más reciente a la más antigua. */
 export function ActivityTimeline({ objectType, objectId, description }: {
   objectType: 'contact' | 'company' | 'deal'
   objectId: string
   description: string
 }) {
-  const { userById } = useCrm()
-  // Carga por registro, de a 20; incluye las asociaciones donde el registro es el «otro lado».
-  const { items: all, attachments, hasMore, loading, loadingMore, error, loadMore } = useRecordTimeline(objectType, objectId)
-  const relatedOf = useRelatedRecord(attachments)
+  const { userById, taskTypeById } = useCrm()
+  // Actividades de a 20; las tareas asociadas se traen todas y se intercalan por fecha.
+  const { items: activities, attachments, hasMore, loading, loadingMore, error, loadMore } = useRecordTimeline(objectType, objectId)
+  const { idsOf } = useRecordLinks(objectType, objectId)
+  const { tasks } = useTasksById(idsOf('task'))
+  // Mientras queden actividades por cargar, una tarea más antigua espera su turno: si no, saldría fuera de orden.
+  const oldest = hasMore && activities.length ? new Date(activities[activities.length - 1].createdAt).getTime() : 0
+  const all: TimelineEntry[] = [
+    ...activities.map((activity) => ({ kind: 'activity' as const, at: new Date(activity.createdAt).getTime(), activity })),
+    ...tasks.map((task) => ({ kind: 'task' as const, at: new Date(task.createdAt).getTime(), task })).filter((entry) => entry.at >= oldest),
+  ].sort((a, b) => b.at - a.at)
   const noteAttachments = (activityId: string) => attachments.filter((a) => a.activityId === activityId)
   const [query, setQuery] = useState('')
   const q = normalizeText(query.trim())
-  // Busca en el texto visible, el asunto, el tipo y el autor de cada actividad.
-  const entries = q ? all.filter((activity) => normalizeText([
-    activity.html ? richTextPlain(activity.body) : activity.body,
-    activity.subject ?? '',
-    activity.title ?? '',
-    activityLabels[activity.type],
-    relatedOf(activity, { objectType, objectId })?.name ?? '',
-    userById(activity.authorId)?.name ?? '',
-  ].join(' ')).includes(q)) : all
+  // Busca en el texto visible, el asunto, el tipo y el autor de cada entrada.
+  const searchable = (entry: TimelineEntry) => entry.kind === 'task'
+    ? [entry.task.title, entry.task.description ?? '', 'Tarea', taskTypeById(entry.task.typeId)?.name ?? '', userById(entry.task.createdBy)?.name ?? '']
+    : [
+      entry.activity.html ? richTextPlain(entry.activity.body) : entry.activity.body,
+      entry.activity.subject ?? '',
+      entry.activity.title ?? '',
+      activityLabels[entry.activity.type],
+      userById(entry.activity.authorId)?.name ?? '',
+    ]
+  const entries = q ? all.filter((entry) => normalizeText(searchable(entry).join(' ')).includes(q)) : all
   return <section className="min-h-[350px]">
     <div className="border-b border-border-light pb-4 mb-4 flex items-start gap-3"><div>
       <h2 className="text-lg font-semibold text-navy-700">Cronología</h2>
@@ -267,27 +258,25 @@ export function ActivityTimeline({ objectType, objectId, description }: {
     {loading && all.length === 0 && <div role="status" aria-label="Cargando cronología" className="space-y-3">
       {[0, 1, 2].map((i) => <div key={i} className="rounded-lg border border-border-light p-4 space-y-2.5"><Skeleton className="h-3.5 w-1/3" /><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-2/3" /></div>)}
     </div>}
-    {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Ninguna actividad de las cargadas coincide con «{query}».{hasMore && ' Carga más para buscar en actividades anteriores.'}</p>}
-    {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><ClockIcon className="w-8 h-8 mx-auto text-navy-300 mb-3" /><p className="text-sm text-navy-500">Todavía no hay notas ni actividades.</p></div>
-      : entries.length > 0 && <ol className="space-y-3">{entries.map((entry) => <li key={entry.id}>
+    {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Nada de lo cargado coincide con «{query}».{hasMore && ' Carga más para buscar en actividades anteriores.'}</p>}
+    {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><ClockIcon className="w-8 h-8 mx-auto text-navy-300 mb-3" /><p className="text-sm text-navy-500">Todavía no hay notas, llamadas, reuniones ni tareas.</p></div>
+      : entries.length > 0 && <ol className="space-y-3">{entries.map((item) => item.kind === 'task' ? <li key={item.task.id}><TaskEntry task={item.task} /></li> : <li key={item.activity.id}>
         <details open className="group rounded-lg border border-border-light">
           <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
             <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
-            <span className="text-sm font-semibold text-navy-700">{entry.type === 'call' || entry.type === 'whatsapp' ? <CallHeading activity={entry} /> : `${activityLabels[entry.type]} de ${userById(entry.authorId)?.name ?? 'usuario no disponible'}`}</span>
-            <time className="ml-auto text-xs text-navy-500">{formatDateTime(entry.createdAt)}</time>
+            <span className="text-sm font-semibold text-navy-700">{item.activity.type === 'call' || item.activity.type === 'whatsapp' ? <CallHeading activity={item.activity} /> : `${activityLabels[item.activity.type]} de ${userById(item.activity.authorId)?.name ?? 'usuario no disponible'}`}</span>
+            <time className="ml-auto text-xs text-navy-500">{formatDateTime(item.activity.createdAt)}</time>
           </summary>
           <div className="px-4 pb-4">
-            {!isSystemActivity(entry) && <ActivityActions activity={entry} />}
-            {isSystemActivity(entry) ? <SystemActivityBody activity={entry} viewer={{ objectType, objectId }} attachments={attachments} /> : <>
-            {entry.type === 'meeting' && <MeetingDetails activity={entry} />}
-            {(entry.type === 'call' || entry.type === 'whatsapp') && <CallDetails activity={entry} author={userById(entry.authorId)?.name ?? 'usuario no disponible'} />}
-            {entry.subject && <p className="text-sm font-medium text-navy-700 mb-1">{entry.subject}</p>}
-            {entry.html
-              ? <div className="text-sm text-navy-700 [&_a]:text-link-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(entry.body) }} />
-              : <p className="text-sm text-navy-700 whitespace-pre-wrap">{entry.body}</p>}
-            </>}
-            {noteAttachments(entry.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
-              {noteAttachments(entry.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
+            <ActivityActions activity={item.activity} />
+            {item.activity.type === 'meeting' && <MeetingDetails activity={item.activity} />}
+            {(item.activity.type === 'call' || item.activity.type === 'whatsapp') && <CallDetails activity={item.activity} author={userById(item.activity.authorId)?.name ?? 'usuario no disponible'} />}
+            {item.activity.subject && <p className="text-sm font-medium text-navy-700 mb-1">{item.activity.subject}</p>}
+            {item.activity.html
+              ? <div className="text-sm text-navy-700 [&_a]:text-link-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(item.activity.body) }} />
+              : <p className="text-sm text-navy-700 whitespace-pre-wrap">{item.activity.body}</p>}
+            {noteAttachments(item.activity.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
+              {noteAttachments(item.activity.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
             </div>}
           </div>
         </details>
@@ -322,7 +311,7 @@ export function FieldGroupCards({ objectType, objectId }: { objectType: 'contact
     <FieldsCard key={group.id} title={group.name}><CustomFields objectType={objectType} objectId={objectId} groupId={group.id} hideEmpty /></FieldsCard>)}</>
 }
 
-/** Rejilla de la ficha: izquierda (datos), centro (cronología), derecha (asociaciones). */
+/** Rejilla de la ficha: izquierda (datos), centro (pestañas), derecha (asociaciones). */
 export function RecordGrid({ back, left, center, right }: { back: ReactNode; left: ReactNode; center: ReactNode; right: ReactNode }) {
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
     {back}

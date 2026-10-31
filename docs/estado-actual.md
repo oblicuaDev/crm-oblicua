@@ -76,7 +76,7 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Pieza | Archivo | Qué hace |
 | --- | --- | --- |
 | Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, pestañas «Todos»/«Mis», fila de filtros (propietario y fecha de creación fijos; el botón «+» agrega campos cerrados, guardados por usuario y vista en `user_view_filters`), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
-| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard` («Información clave»), `FieldGroupCards` (una caja por grupo de campos), `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
+| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard` («Información clave»), `FieldGroupCards` (una caja por grupo de campos); `RecordTabs.tsx` (pestañas de la columna central), `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
 | Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp, tarea); `ENABLED_ACTIONS` dice cuáles están activas y la acción solo se habilita si quien la usa pasa su manejador |
 | Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
 | Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo |
@@ -207,10 +207,11 @@ asociación y registrarla en `PAIRS`.
 **Una asociación = una fila.** Cada par se guarda una sola vez y se lee desde
 ambos lados (no se duplica A→B y B→A). Al crearse, un trigger registra **una
 sola actividad** `association` (destino = un lado, `related_type/related_id` =
-el otro) que la cronología muestra en los dos registros con autor, día y hora,
-y que actualiza la fecha de última actividad de ambos. Los adjuntos subidos
-directamente también quedan como actividad `attachment`. Quitar una asociación
-no borra esa actividad: queda como historial.
+el otro) con autor, día y hora, que actualiza la fecha de última actividad de
+ambos. Los adjuntos subidos directamente también quedan como actividad
+`attachment`. Quitar una asociación no borra esa actividad: queda como
+historial. Estas dos actividades de sistema no se muestran en la cronología:
+las asociaciones y los adjuntos están en la columna derecha de la ficha.
 
 ### Archivos adjuntos
 
@@ -242,7 +243,13 @@ Todas las actividades tienen autor (`created_by`), pertenecen a **un** registro
 cronología y solo su autor las elimina (borrado lógico). Se crean desde las
 acciones rápidas con la misma ventana flotante (`NoteComposer`), con texto
 enriquecido saneado (negrita, cursiva, subrayado, enlaces http/https/mailto) y
-adjuntos. La cronología carga de a 20 con «Ver más».
+adjuntos. La cronología carga de a 20 con «Ver más» e intercala por fecha de
+creación las tareas asociadas al registro.
+
+La columna central de la ficha tiene cuatro pestañas (`components/record/RecordTabs.tsx`)
+y siempre abre en la primera: **Actividad** (la cronología), **Información**
+(«Información clave» a dos columnas, solo lectura), **Ingresos** (montos de negocios creados y ganados, facturas y
+cotizaciones del registro) y **Avanzado** (pendiente).
 
 | Tipo | Campos | Cómo se ve en la cronología |
 | --- | --- | --- |
