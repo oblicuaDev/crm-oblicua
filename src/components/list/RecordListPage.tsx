@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
+import { useAuth } from '../../context/AuthContext'
 import { useRecordList } from '../../hooks/useRecordData'
 import type { ListQuery, RecordOf } from '../../lib/recordQueries'
 import { Button, Card, Drawer, Input, Menu, MenuItem, PageHeader, Select, SortableHeader, TableSkeleton, type SortState } from '../ui'
@@ -68,7 +69,10 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   /** Vista alternativa (p. ej. tablero) con la misma consulta; reemplaza la tabla. */
   alternateView?: (query: ListQuery, openPreview: (id: string) => void) => ReactNode
 }) {
-  const { users, fieldsFor, recordOf } = useCrm()
+  const { users, fieldsFor, recordOf, effectivePermissions } = useCrm()
+  const { profile } = useAuth()
+  const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
+  const canCreate = isAdmin || effectivePermissions[objectType].canCreate
   // Por defecto: más recientes primero.
   const [sort, setSort] = useState<SortState<string>>({ key: 'createdAt', direction: 'desc' })
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -139,13 +143,13 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   const filtersId = `${objectType}-filters`
 
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
-    <PageHeader title={title} subtitle={subtitle} actions={<div className="relative">
+    <PageHeader title={title} subtitle={subtitle} actions={canCreate ? <div className="relative">
       <Button variant="primary" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}>{addLabel} ▾</Button>
       <Menu open={addMenu} onClose={() => setAddMenu(false)} className="right-0 top-11 w-48">
         <MenuItem onClick={() => { setAddMenu(false); setCreating(true) }}>Crear nuevo</MenuItem>
         <MenuItem onClick={() => { setAddMenu(false); setImporting(true) }}>Importar</MenuItem>
       </Menu>
-    </div>} />
+    </div> : undefined} />
     <div className="flex flex-wrap items-center gap-2 mb-3">
       <Input value={search} type="search" onChange={(event) => setSearch(event.target.value)} placeholder={searchPlaceholder} aria-label={`Buscar ${plural}`} className="w-full sm:w-72" />
       <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls={filtersId}

@@ -5,7 +5,6 @@ import {
   fetchInvoiceReport, fetchProductSales, fetchSalesReport,
   type InvoiceReportRow, type ProductSales, type ReportRange, type SalesReportDeal,
 } from '../lib/salesReportRepository'
-import { fetchRolePermissions } from '../lib/permissionsRepository'
 import type { InvoiceStatus } from '../types'
 
 /** Ventas: facturas emitidas y pagadas (los borradores y las anuladas no cuentan). */
@@ -61,22 +60,13 @@ export function useProductSales(filters: ReportFilterValue) {
 }
 
 /**
- * ¿El usuario puede exportar? El superadministrador siempre; los demás según
- * «Exportar» de su rol en Configuración → Permisos (export-reports lo vuelve a
- * comprobar). null mientras se consulta.
+ * ¿El usuario puede exportar? Admin/superadmin siempre; los demás según
+ * su permiso efectivo (override individual o valor del rol).
  */
 export function useCanExport() {
   const { profile } = useAuth()
+  const { effectivePermissions } = useCrm()
   const role = profile?.role
-  const [byRole, setByRole] = useState<{ role: string; allowed: boolean } | null>(null)
-  useEffect(() => {
-    if (!role || role === 'superadmin') return
-    let cancelled = false
-    fetchRolePermissions()
-      .then((permissions) => { if (!cancelled) setByRole({ role, allowed: permissions[role].canExport }) })
-      .catch(() => { if (!cancelled) setByRole({ role, allowed: false }) })
-    return () => { cancelled = true }
-  }, [role])
-  if (role === 'superadmin') return true
-  return byRole && byRole.role === role ? byRole.allowed : null
+  if (!role || role === 'superadmin' || role === 'admin') return true
+  return effectivePermissions.canExport
 }

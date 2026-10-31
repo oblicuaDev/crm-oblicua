@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import AccountGate from '../components/AccountGate'
 import PermissionGate from '../components/PermissionGate'
 import AppLayout from './AppLayout'
-import SettingsLayout, { AdminOnlyRoute } from '../pages/settings/SettingsLayout'
+import SettingsLayout, { AdminOnlyRoute, ManageTeamRoute } from '../pages/settings/SettingsLayout'
 
 /*
  * Todo lo que requiere sesión vive en este módulo, que App carga aparte: el
@@ -80,8 +80,8 @@ export default function ProtectedApp() {
       <Route path="/settings" element={<SettingsLayout />}>
         <Route index element={<Navigate to="/settings/profile" replace />} />
         <Route path="profile" element={<Profile />} />
-        <Route path="team" element={<AdminOnlyRoute><Team /></AdminOnlyRoute>} />
-        <Route path="permissions" element={<AdminOnlyRoute><Permissions /></AdminOnlyRoute>} />
+        <Route path="team" element={<ManageTeamRoute><Team /></ManageTeamRoute>} />
+        <Route path="permissions" element={<ManageTeamRoute><Permissions /></ManageTeamRoute>} />
         <Route path="fields" element={<AdminOnlyRoute><Fields /></AdminOnlyRoute>} />
         <Route path="pipelines" element={<AdminOnlyRoute><Pipelines /></AdminOnlyRoute>} />
         <Route path="products" element={<AdminOnlyRoute><Products /></AdminOnlyRoute>} />

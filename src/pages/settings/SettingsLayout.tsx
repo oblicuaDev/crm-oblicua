@@ -3,24 +3,32 @@ import { NavLink, Outlet, Navigate } from 'react-router-dom'
 import { PageLoading } from '../../layouts/AppLayout'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useCrm } from '../../context/CrmContext'
 
+// adminOnly: solo admin/superadmin  |  teamOnly: admin o canManageTeam
 const allTabs = [
-  { to: '/settings/profile',      label: 'Perfil personal', adminOnly: false },
-  { to: '/settings/team',         label: 'Equipo',          adminOnly: true  },
-  { to: '/settings/permissions',  label: 'Permisos',        adminOnly: true  },
-  { to: '/settings/fields',       label: 'Campos',          adminOnly: true  },
-  { to: '/settings/pipelines',    label: 'Pipelines',       adminOnly: true  },
-  { to: '/settings/products',     label: 'Productos',       adminOnly: true  },
-  { to: '/settings/branding',     label: 'Marca',           adminOnly: true  },
-  { to: '/settings/integrations', label: 'Integraciones',   adminOnly: false },
-  { to: '/settings/webhooks',     label: 'Webhooks y API',  adminOnly: true  },
-  { to: '/settings/audit',        label: 'Auditoría',       adminOnly: true  },
+  { to: '/settings/profile',      label: 'Perfil personal', adminOnly: false, teamOnly: false },
+  { to: '/settings/team',         label: 'Equipo',          adminOnly: false, teamOnly: true  },
+  { to: '/settings/permissions',  label: 'Permisos',        adminOnly: false, teamOnly: true  },
+  { to: '/settings/fields',       label: 'Campos',          adminOnly: true,  teamOnly: false },
+  { to: '/settings/pipelines',    label: 'Pipelines',       adminOnly: true,  teamOnly: false },
+  { to: '/settings/products',     label: 'Productos',       adminOnly: true,  teamOnly: false },
+  { to: '/settings/branding',     label: 'Marca',           adminOnly: true,  teamOnly: false },
+  { to: '/settings/integrations', label: 'Integraciones',   adminOnly: false, teamOnly: false },
+  { to: '/settings/webhooks',     label: 'Webhooks y API',  adminOnly: true,  teamOnly: false },
+  { to: '/settings/audit',        label: 'Auditoría',       adminOnly: true,  teamOnly: false },
 ]
 
 function SettingsLayout() {
   const { profile } = useAuth()
+  const { effectivePermissions } = useCrm()
   const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
-  const tabs = allTabs.filter((t) => !t.adminOnly || isAdmin)
+  const canManageTeam = isAdmin || effectivePermissions.canManageTeam
+  const tabs = allTabs.filter((t) => {
+    if (!t.adminOnly && !t.teamOnly) return true
+    if (t.teamOnly) return canManageTeam
+    return isAdmin
+  })
 
   return (
     <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
@@ -63,6 +71,15 @@ export function AdminOnlyRoute({ children }: { children: React.ReactNode }) {
   const { profile } = useAuth()
   const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
   if (!isAdmin) return <Navigate to="/settings/profile" replace />
+  return <>{children}</>
+}
+
+/** Protege las rutas Equipo y Permisos: accesibles a admin o a quien tenga canManageTeam. */
+export function ManageTeamRoute({ children }: { children: React.ReactNode }) {
+  const { profile } = useAuth()
+  const { effectivePermissions } = useCrm()
+  const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
+  if (!isAdmin && !effectivePermissions.canManageTeam) return <Navigate to="/settings/profile" replace />
   return <>{children}</>
 }
 
