@@ -75,23 +75,23 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
     } finally { setBusy(false) }
   }
 
-  return <Card className="overflow-hidden"><details open className="group">
+  return <Card className="overflow-hidden"><details open className="group card-collapse">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
-      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
+      <span aria-hidden="true" className="text-navy-500 text-xs -rotate-90 group-open:rotate-0">▾</span>
       <span className="whitespace-nowrap">Archivos adjuntos <span className="font-normal text-navy-500">({items.length})</span></span>
       <button type="button" onClick={(event) => { event.preventDefault(); setOpen(true) }}
         className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-link-600 hover:bg-canvas">
         <span className="text-base leading-none">+</span> Agregar
       </button>
     </summary>
-    <div className="px-3 pb-3 space-y-2">
+    <div className="card-collapse-body"><div className="px-3 pb-3 space-y-2">
       {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
       {!loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin archivos adjuntos.</p>}
       {items.map((item) => {
         const canRemove = item.createdBy === currentUser.id || profile?.role === 'superadmin'
         return <AttachmentRow key={item.id} item={item} onOpen={(download) => { void openFile(item, download) }} onRemove={canRemove ? () => setRemoving(item) : undefined} />
       })}
-    </div>
+    </div></div>
     {open && <AttachDrawer objectType={objectType} objectId={objectId} onClose={() => setOpen(false)} />}
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar adjunto" confirmLabel="Quitar"
       message={<>¿Quitar <strong>{removing?.fileName}</strong> de este registro?</>}

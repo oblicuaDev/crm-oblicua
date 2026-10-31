@@ -49,9 +49,9 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
     } finally { setBusy(false) }
   }
 
-  return <Card className="overflow-hidden"><details open className="group">
+  return <Card className="overflow-hidden"><details open className="group card-collapse">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
-      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
+      <span aria-hidden="true" className="text-navy-500 text-xs -rotate-90 group-open:rotate-0">▾</span>
       <span className="whitespace-nowrap">{title} <span className="font-normal text-navy-500">({items.length})</span></span>
       {onAdd && <button type="button" title={`Agregar ${title.toLowerCase()}`}
         onClick={(event) => { event.preventDefault(); onAdd() }}
@@ -59,7 +59,7 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
         <span className="text-base leading-none">+</span> Agregar
       </button>}
     </summary>
-    <div className="px-3 pb-3 space-y-2">
+    <div className="card-collapse-body"><div className="px-3 pb-3 space-y-2">
       {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
       {!loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin registros asociados.</p>}
       {items.map((item) => <div key={item.id} className="group/item relative rounded-md border border-border-light p-2.5 pr-8 hover:bg-canvas">
@@ -68,7 +68,7 @@ export function AssociationCard({ title, items, onAdd, onRemove, loading = false
         {onRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar asociación con ${item.title}`} title="Quitar asociación"
           className="absolute right-1 top-1 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 rounded-full flex items-center justify-center text-navy-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-danger-500">×</button>}
       </div>)}
-    </div>
+    </div></div>
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar asociación" confirmLabel="Quitar"
       message={<>¿Quitar la asociación con <strong>{removing?.title}</strong>? El registro no se elimina.</>}
       onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
@@ -290,11 +290,11 @@ export function ActivityTimeline({ objectType, objectId, description }: {
 
 /** Caja desplegable de la columna izquierda. */
 function FieldsCard({ title, children }: { title: string; children: ReactNode }) {
-  return <Card className="overflow-hidden"><details open className="group">
+  return <Card className="overflow-hidden"><details open className="group card-collapse">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
-      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span><span>{title}</span>
+      <span aria-hidden="true" className="text-navy-500 text-xs -rotate-90 group-open:rotate-0">▾</span><span>{title}</span>
     </summary>
-    <div className="px-4 pb-4 space-y-3">{children}</div>
+    <div className="card-collapse-body"><div className="px-4 pb-4 space-y-3">{children}</div></div>
   </details></Card>
 }
 
