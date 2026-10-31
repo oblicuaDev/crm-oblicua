@@ -114,7 +114,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   // Las columnas por defecto son fijas; el resto las agrega cada usuario por tipo de registro.
   const tableColumns = useTableColumns(objectType)
   const addedColumns = tableColumns.fieldIds.map((id) => fieldsFor(objectType).find((field) => field.id === id)).filter((field): field is CustomField => Boolean(field))
-  const availableColumns = fieldsFor(objectType).filter((field) => !tableColumns.fieldIds.includes(field.id))
+  const availableColumns = fieldsFor(objectType).filter((field) => field.type !== 'file' && !tableColumns.fieldIds.includes(field.id))
   // Orden del usuario; la primera columna es fija y lo que no esté guardado va al final.
   const columnByKey = new Map(columns.map((column) => [column.key, column]))
   const fieldByKey = new Map(addedColumns.map((field) => [`cf:${field.id}`, field]))

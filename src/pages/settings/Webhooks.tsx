@@ -154,7 +154,7 @@ function EndpointDrawer({ endpoint, onClose, onSaved }: { endpoint?: WebhookEndp
   function propertyOptions(object: WebhookObject) {
     const options = [
       ...WEBHOOK_STANDARD_PROPERTIES[object],
-      ...(object === 'product' ? [] : fieldsFor(object).map((field) => ({ value: field.key, label: field.label }))),
+      ...(object === 'product' ? [] : fieldsFor(object).filter((field) => field.type !== 'file').map((field) => ({ value: field.key, label: field.label }))),
     ].map((option) => ({ value: `${object}.${option.value}`, label: option.label }))
     const orphans = form.properties.filter((p) => p.startsWith(`${object}.`) && !options.some((option) => option.value === p))
     return [...options, ...orphans.map((value) => ({ value, label: value.slice(object.length + 1) }))]

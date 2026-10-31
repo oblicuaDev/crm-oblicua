@@ -64,7 +64,7 @@ type CrmState = {
   listVersion: (type: AssociableType) => number
   /** Versión de un registro: cambia cuando se le agregan o quitan notas, asociaciones o adjuntos. */
   revisionOf: (type: LinkableType, id: string) => number
-  addAttachment: (type: AssociableType, id: string, file: File) => Promise<Attachment>
+  addAttachment: (type: AssociableType, id: string, file: File, customFieldId?: string) => Promise<Attachment>
   removeAttachment: (attachment: Attachment) => Promise<void>
   associate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
   dissociate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
@@ -502,9 +502,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     bump([type, id], [targetType, targetId])
   }, [currentUserId, bump, fetchTasks])
 
-  const addAttachment = useCallback(async (type: AssociableType, id: string, file: File) => {
+  const addAttachment = useCallback(async (type: AssociableType, id: string, file: File, customFieldId?: string) => {
     if (!organization) throw new Error('No hay empresa activa')
-    const created = await uploadAttachment(organization.id, currentUserId, type, id, file)
+    const created = await uploadAttachment(organization.id, currentUserId, type, id, file, undefined, customFieldId)
     touchLastActivity(type, id, created.createdAt)
     bump([type, id])
     return created

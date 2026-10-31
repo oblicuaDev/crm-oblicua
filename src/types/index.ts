@@ -263,7 +263,7 @@ export function quoteTotals(quote: Pick<Quote, 'lineItems' | 'taxPct'>) {
   return { listTotal, discount, subtotal, tax, total: subtotal + tax }
 }
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'digits' | 'date' | 'select' | 'checkbox'
+export type FieldType = 'text' | 'textarea' | 'number' | 'digits' | 'date' | 'select' | 'checkbox' | 'file'
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   text: 'Texto de una línea',
@@ -273,6 +273,7 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   date: 'Fecha',
   select: 'Lista desplegable',
   checkbox: 'Casilla de verificación',
+  file: 'Archivos adjuntos',
 }
 
 export type CustomField = {

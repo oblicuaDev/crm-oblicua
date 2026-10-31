@@ -41,7 +41,7 @@ function fieldFromRow(row: FieldRow): CustomField {
 export async function loadCustomFields(organizationId: string) {
   const { data, error } = await supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at,group_id')
     .eq('organization_id', organizationId).in('object_type', ['contact', 'company', 'deal']).is('deleted_at', null)
-    .order('created_at', { ascending: true })
+    .order('position', { ascending: true }).order('created_at', { ascending: true })
   if (error) throw error
   return (data as FieldRow[]).map(fieldFromRow)
 }
