@@ -14,7 +14,9 @@ export function readSupabaseConfig(env) {
     throw new Error('SUPABASE_URL debe ser una URL válida.')
   }
 
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') {
+  // HTTP solo para el stack local de la CLI (supabase start), nunca para un proyecto remoto.
+  const local = parsed.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(parsed.hostname)
+  if ((parsed.protocol !== 'https:' && !local) || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') {
     throw new Error('SUPABASE_URL debe ser el origen HTTPS del proyecto, sin rutas ni credenciales.')
   }
 

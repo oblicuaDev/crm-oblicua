@@ -37,8 +37,9 @@ function Integrations() {
         </Badge>
       </div>
       <p className="text-sm text-navy-500">
-        Las cuentas, perfiles, logos y contactos con sus campos personalizados se guardan en Supabase.
-        Los demás módulos comerciales siguen en memoria y se pierden al recargar.
+        Todos los datos de la cuenta se guardan en Supabase: contactos, empresas, negocios, tareas,
+        facturas, archivos y configuración. Las cotizaciones todavía están en prueba y se pierden al
+        recargar.
       </p>
       {status === 'error' && (
         <p className="text-sm text-danger-500" role="alert">

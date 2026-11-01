@@ -199,6 +199,17 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [effectivePermissions, setEffectivePermissions] =
     useState<PermissionSet>(seedRolePermissions.sales)
 
+  // Los valores personalizados llegan con el id del campo y su clave sale de la
+  // configuración. Una ficha abierta antes de que esta cargara los traducía con
+  // el mapa vacío y los perdía: fetchRecords espera a fieldsReady y lee el mapa
+  // vigente en latestFieldKeys, no el de cuando se agendó la carga.
+  const [fieldsReady] = useState(() => {
+    let resolve!: () => void
+    const promise = new Promise<void>((done) => { resolve = done })
+    return { promise, resolve }
+  })
+  const latestFieldKeys = useRef(new Map<string, string>())
+
   // Al entrar solo se carga la configuración de la cuenta, no sus registros.
   useEffect(() => {
     if (!organization) return
@@ -213,6 +224,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       fetchMyPermissions(),
     ]).then(([fields, groups, module, types, catalog, perms, myOverride]) => {
       if (cancelled) return
+      latestFieldKeys.current = new Map(fields.map((field) => [field.id, field.key]))
+      fieldsReady.resolve()
       setCustomFields(fields)
       setFieldGroups(groups)
       setPipelines(module.pipelines)
@@ -224,12 +237,18 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')
-    }).finally(() => { if (!cancelled) setConfigLoading(false) })
+    }).finally(() => {
+      if (cancelled) return
+      // Sin configuración tampoco hay claves: los valores no se traducen, pero las fichas cargan.
+      fieldsReady.resolve()
+      setConfigLoading(false)
+    })
     void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [organization, currentUser.role])
+  }, [organization, currentUser.role, fieldsReady])
 
   const fieldKeys = useMemo(() => new Map(customFields.map((field) => [field.id, field.key])), [customFields])
+  useEffect(() => { latestFieldKeys.current = fieldKeys }, [fieldKeys])
 
   const putRecords = useCallback(<T extends AssociableType>(type: T, records: RecordOf<T>[]) => {
     if (!records.length) return
@@ -258,7 +277,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const fetchRecords = useCallback(async (type: AssociableType, ids: string[]) => {
     const unique = [...new Set(ids)]
     if (!unique.length) return
-    const { records, values } = await loadRecordsByIds(type, unique, fieldKeys)
+    await fieldsReady.promise
+    const { records, values } = await loadRecordsByIds(type, unique, latestFieldKeys.current)
     putRecords(type, records)
     setCustomValues((prev) => {
       const next = { ...prev }
@@ -275,7 +295,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       }
       return next
     })
-  }, [fieldKeys, putRecords])
+  }, [fieldsReady, putRecords])
 
   // Pedidos de varios componentes en el mismo instante: una consulta por tipo.
   const pending = useRef<Record<AssociableType, Set<string>>>({ contact: new Set(), company: new Set(), deal: new Set() })
