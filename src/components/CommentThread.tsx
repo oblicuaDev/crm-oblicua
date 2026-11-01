@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useCrm } from '../context/CrmContext'
-import { Avatar, Button, Textarea, formatDateTime } from './ui'
+import { Avatar, Button, Textarea } from './ui'
+import { formatDateTime } from '../lib/format'
 
 export default function CommentThread({ activityId }: { activityId: string }) {
   const { commentsFor, addComment, updateComment, deleteComment, currentUser, userById } = useCrm()

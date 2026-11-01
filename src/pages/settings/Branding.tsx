@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useRef, useState } from 'react'
+import { useAuth } from '../../context/useAuth'
 import { supabase } from '../../lib/supabase'
 import { Button, Card, Input } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
@@ -31,7 +31,10 @@ export default function Branding() {
   const fileRef = useRef<HTMLInputElement>(null)
   const toast = useToast()
 
-  useEffect(() => {
+  // Si la empresa cambia (se guardó o se recargó), el formulario toma sus datos.
+  const [syncedOrganization, setSyncedOrganization] = useState(organization)
+  if (organization !== syncedOrganization) {
+    setSyncedOrganization(organization)
     if (organization) {
       setAddress(organization.address       ?? '')
       setPhone(organization.phone           ?? '')
@@ -39,7 +42,7 @@ export default function Branding() {
       setWebsite(organization.website       ?? '')
       setBrandColor(organization.brand_color ?? defaultColor())
     }
-  }, [organization])
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()

@@ -1,31 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import type { ActivityType } from '../types'
 import { SortIcon } from './icons'
-
-export const cop = new Intl.NumberFormat('es-CO', {
-  style: 'currency',
-  currency: 'COP',
-  maximumFractionDigits: 0,
-})
-
-export function formatDate(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-export function formatDateTime(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleString('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
+import { cop } from '../lib/format'
 
 export function Avatar({ initials, size = 'md' }: { initials: string; size?: 'sm' | 'md' | 'lg' }) {
   const dims = {
@@ -131,18 +107,6 @@ export function Select({
   )
 }
 
-export const activityMeta: Record<
-  ActivityType,
-  { label: string; icon: string; tone: 'neutral' | 'info' | 'success' | 'warning' }
-> = {
-  note: { label: 'Nota', icon: '📝', tone: 'warning' },
-  call: { label: 'Llamada', icon: '📞', tone: 'info' },
-  meeting: { label: 'Reunión', icon: '📅', tone: 'success' },
-  email: { label: 'Correo', icon: '✉️', tone: 'neutral' },
-  whatsapp: { label: 'WhatsApp', icon: '💬', tone: 'success' },
-  association: { label: 'Asociación', icon: '🔗', tone: 'neutral' },
-  attachment: { label: 'Adjunto', icon: '📎', tone: 'neutral' },
-}
 
 /**
  * Al abrir un diálogo el foco entra en él (salvo que un campo ya lo haya

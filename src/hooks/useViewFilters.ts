@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { loadTableColumns, loadViewFilters, saveTableColumns, saveViewFilters, type TableColumns } from '../lib/viewFiltersRepository'

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Drawer, Select } from './ui'
 import type { ObjectPermission, ObjectType, PermissionSet, Role, ScopeLevel } from '../types'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useCrm } from '../context/CrmContext'
 import {
   fetchUserPermissions,

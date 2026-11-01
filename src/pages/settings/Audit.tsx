@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Badge, Button, Card, Input, Select, TableSkeleton, formatDateTime } from '../../components/ui'
+import { Badge, Button, Card, Input, Select, TableSkeleton } from '../../components/ui'
+import { formatDateTime } from '../../lib/format'
 
 type AuditLog = {
   id: number
@@ -57,15 +58,20 @@ export default function Audit() {
   const [filterAction, setFilterAction] = useState('')
   const [filterUser,   setFilterUser]   = useState('')
 
-  useEffect(() => {
-    setLogs([])
-    setPage(0)
-    setHasMore(false)
-  }, [filterEntity, filterAction, filterUser])
+  // Un filtro nuevo empieza desde la primera página; lo hace el mismo evento para
+  // que la consulta nunca combine el filtro nuevo con la página anterior.
+  function filter(set: (value: string) => void) {
+    return (value: string) => {
+      set(value)
+      setLogs([])
+      setPage(0)
+      setHasMore(false)
+      setLoading(true)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
 
     async function load() {
       let query = supabase
@@ -81,10 +87,12 @@ export default function Audit() {
       const { data, error } = await query
       if (cancelled) return
       if (error) { setLoading(false); return }
+      // Se pide una fila de más para saber si hay otra página.
       const rows = (data ?? []) as AuditLog[]
-      setLogs((prev) => page === 0 ? rows : [...prev, ...rows])
-      setHasMore(rows.length === PAGE_SIZE + 1)
-      if (rows.length === PAGE_SIZE + 1) rows.pop()
+      const more = rows.length === PAGE_SIZE + 1
+      const pageRows = more ? rows.slice(0, PAGE_SIZE) : rows
+      setLogs((prev) => page === 0 ? pageRows : [...prev, ...pageRows])
+      setHasMore(more)
       setLoading(false)
     }
 
@@ -107,14 +115,14 @@ export default function Audit() {
           <Select
             aria-label="Módulo"
             value={filterEntity}
-            onChange={setFilterEntity}
+            onChange={filter(setFilterEntity)}
             options={[{ value: '', label: 'Todos los módulos' }, ...Object.entries(ENTITY_LABELS).map(([value, label]) => ({ value, label }))]}
           />
 
           <Select
             aria-label="Acción"
             value={filterAction}
-            onChange={setFilterAction}
+            onChange={filter(setFilterAction)}
             options={[{ value: '', label: 'Todas las acciones' }, ...Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label }))]}
           />
 
@@ -123,7 +131,7 @@ export default function Audit() {
             aria-label="Buscar por usuario"
             placeholder="Buscar por usuario…"
             value={filterUser}
-            onChange={(e) => setFilterUser(e.target.value)}
+            onChange={(e) => filter(setFilterUser)(e.target.value)}
             className="w-full sm:w-56"
           />
         </div>
@@ -180,7 +188,7 @@ export default function Audit() {
           <Button
             variant="secondary"
             disabled={loading}
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => { setLoading(true); setPage((p) => p + 1) }}
           >
             {loading ? 'Cargando…' : 'Cargar más'}
           </Button>

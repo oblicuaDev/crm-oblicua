@@ -8,7 +8,8 @@ import RecordListPage, { NameCell, type ListColumn } from '../components/list/Re
 import { COMPANY_IMPORT } from '../lib/recordExcel'
 import { loadCompanyDomains } from '../lib/recordQueries'
 import { companyInitials } from '../lib/initials'
-import { Avatar, formatDateTime } from '../components/ui'
+import { Avatar } from '../components/ui'
+import { formatDateTime } from '../lib/format'
 import type { Company } from '../types'
 
 export default function Companies() {

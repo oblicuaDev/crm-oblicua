@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { loadEnv } from 'vite'
@@ -137,7 +137,7 @@ for (const table of Object.keys(STAGE)) {
       continue
     }
     const record = {}
-    columns.forEach(({ name, type }, i) => {
+    columns.forEach(({ name, type }) => {
       const value = row[header.indexOf(name)] ?? null
       record[name] = value == null ? null
         : type.endsWith('[]') ? pgArray(value)

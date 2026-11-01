@@ -6,7 +6,8 @@ import { useRecordLinks, useRecordsById } from '../../hooks/useRecordData'
 import type { AssociableType } from '../../lib/associationRepository'
 import { formatDay } from '../../lib/invoiceDisplay'
 import { INVOICE_STATUS_LABELS, quoteTotals, type CustomField } from '../../types'
-import { Button, Card, Skeleton, cop } from '../ui'
+import { Button, Card, Skeleton } from '../ui'
+import { cop } from '../../lib/format'
 import { ActivityTimeline } from './RecordParts'
 
 export type InfoItem = { label: string; value: ReactNode }

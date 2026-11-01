@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { productErrorMessage, type ProductInput } from '../../lib/productRepository'
-import { Badge, Button, Card, ConfirmDialog, Drawer, Input, Label, MoneyInput, Textarea, cop } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog, Drawer, Input, Label, MoneyInput, Textarea } from '../../components/ui'
+import { cop } from '../../lib/format'
 import type { Product } from '../../types'
 
 const EMPTY: ProductInput = { name: '', code: '', description: '', unit: 'unidad', unitPrice: 0, taxRate: 0, active: true }

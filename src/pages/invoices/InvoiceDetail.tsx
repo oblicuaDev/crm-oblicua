@@ -14,7 +14,8 @@ import { paymentMethodOptions, usePaymentMethods } from '../../lib/paymentMethod
 import { useRecord } from '../../hooks/useRecordData'
 import { InvoiceStatusBadge, RecordLink, RecordSearchSelect } from '../../components/invoices/InvoiceParts'
 import UserPicker from '../../components/UserPicker'
-import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Select, Textarea, cop, formatDateTime } from '../../components/ui'
+import { Button, Card, ConfirmDialog, Field, Input, Label, Modal, Select, Textarea } from '../../components/ui'
+import { cop, formatDateTime } from '../../lib/format'
 import { InvoiceSummaryCard } from './InvoiceEditor'
 import type { DocumentField, Invoice, InvoiceStatus } from '../../types'
 

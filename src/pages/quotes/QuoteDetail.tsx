@@ -1,19 +1,13 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
-import { Badge, Button, Card, Field, cop, formatDate } from '../../components/ui'
-import { lineTotal, quoteTotals, type QuoteStatus } from '../../types'
+import { Badge, Button, Card, Field } from '../../components/ui'
+import { cop, formatDate } from '../../lib/format'
+import { lineTotal, quoteTotals } from '../../types'
 import { useRecordSearch } from '../../hooks/useRecordData'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import OrganizationLogo from '../../components/OrganizationLogo'
+import { statusTone } from './quoteStatus'
 
-export const statusTone: Record<QuoteStatus, 'neutral' | 'info' | 'success' | 'danger' | 'warning'> =
-  {
-    Borrador: 'neutral',
-    Enviada: 'info',
-    Aceptada: 'success',
-    Rechazada: 'danger',
-    Vencida: 'warning',
-  }
 
 function QuoteDetail() {
   const { id = '' } = useParams()

@@ -4,7 +4,7 @@ import { useRecordLinks } from '../../hooks/useRecordData'
 import { useTasksById } from '../../hooks/useTasks'
 import { TASK_STATUS_LABELS } from '../../types'
 import { AssociationCard } from '../record/RecordParts'
-import { formatDateTime } from '../ui'
+import { formatDateTime } from '../../lib/format'
 import { formatProgress } from '../../lib/taskDisplay'
 
 /** Tareas asociadas a un registro, en la columna de asociaciones de su ficha. */

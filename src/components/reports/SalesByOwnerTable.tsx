@@ -1,4 +1,4 @@
-import { cop } from '../ui'
+import { cop } from '../../lib/format'
 import type { OwnerInvoiceSummary } from '../../lib/salesReportRepository'
 
 /**

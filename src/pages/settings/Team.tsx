@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import {
   type TeamMember,
   fetchTeamMembersAdmin,
@@ -54,19 +54,17 @@ export default function Team() {
 
   const [permTarget, setPermTarget] = useState<TeamMember | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setLoadError('')
-    try {
-      setMembers(await fetchTeamMembersAdmin())
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'No se pudo cargar el equipo.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const fetchMembers = useCallback(() => fetchTeamMembersAdmin()
+    .then((loaded) => { setMembers(loaded); setLoadError('') })
+    .catch((e) => setLoadError(e instanceof Error ? e.message : 'No se pudo cargar el equipo.'))
+    .finally(() => setLoading(false)), [])
 
-  useEffect(() => { void load() }, [load])
+  // Al abrir, loading ya empieza en true; después de cada acción se recarga mostrando la carga.
+  useEffect(() => { void fetchMembers() }, [fetchMembers])
+  function load() {
+    setLoading(true)
+    return fetchMembers()
+  }
 
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault()

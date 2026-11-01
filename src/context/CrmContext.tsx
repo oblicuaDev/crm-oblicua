@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { fetchRolePermissions } from '../lib/permissionsRepository'
 import { fetchMyPermissions } from '../lib/userPermissionsRepository'
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 import { archiveActivity, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
 import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadPipelines,

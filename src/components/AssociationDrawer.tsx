@@ -7,7 +7,8 @@ import { companyInitials } from '../lib/initials'
 import NewCompanyDrawer from './NewCompanyDrawer'
 import NewContactDrawer from './NewContactDrawer'
 import NewDealDrawer from './NewDealDrawer'
-import { Avatar, Button, Drawer, Input, cop } from './ui'
+import { Avatar, Button, Drawer, Input } from './ui'
+import { cop } from '../lib/format'
 import type { RecordOf } from '../lib/recordQueries'
 
 const labels: Record<AssociableType, { singular: string; plural: string }> = {

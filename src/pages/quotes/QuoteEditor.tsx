@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { loadRecordLinks } from '../../lib/associationRepository'
-import { Badge, Button, Card, Input, Label, Select, Textarea, cop } from '../../components/ui'
+import { Badge, Button, Card, Input, Label, Select, Textarea } from '../../components/ui'
+import { cop } from '../../lib/format'
 import { useRecordSearch } from '../../hooks/useRecordData'
 import {
   lineTotal,

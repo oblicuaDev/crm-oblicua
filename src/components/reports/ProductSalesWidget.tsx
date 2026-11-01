@@ -1,4 +1,4 @@
-import { cop } from '../ui'
+import { cop } from '../../lib/format'
 import { HorizontalBarChart } from './HorizontalBarChart'
 import { ReportWidget } from './ReportWidget'
 import { cssColor, useTheme } from '../../lib/theme'

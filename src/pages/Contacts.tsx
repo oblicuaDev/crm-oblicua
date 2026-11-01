@@ -5,7 +5,8 @@ import ContactPreviewDrawer from '../components/ContactPreviewDrawer'
 import RecordOwnerSelect from '../components/RecordOwnerSelect'
 import RecordListPage, { NameCell, type ListColumn } from '../components/list/RecordListPage'
 import { CONTACT_IMPORT } from '../lib/recordExcel'
-import { Avatar, formatDateTime } from '../components/ui'
+import { Avatar } from '../components/ui'
+import { formatDateTime } from '../lib/format'
 import type { Contact } from '../types'
 
 export default function Contacts() {

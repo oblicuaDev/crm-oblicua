@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, type ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { CrmProvider } from '../context/CrmContext'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import AccountGate from '../components/AccountGate'
 import PermissionGate from '../components/PermissionGate'
 import AppLayout from './AppLayout'

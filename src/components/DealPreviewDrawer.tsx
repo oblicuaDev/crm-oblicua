@@ -6,7 +6,8 @@ import DealFields from './DealFields'
 import NoteComposer from './NoteComposer'
 import TaskFormDrawer from './tasks/TaskFormDrawer'
 import { RecordActions } from './record/RecordParts'
-import { Avatar, Drawer, cop } from './ui'
+import { Avatar, Drawer } from './ui'
+import { cop } from '../lib/format'
 import { useRecord } from '../hooks/useRecordData'
 
 export default function DealPreviewDrawer({ dealId, onClose }: { dealId: string | null; onClose: () => void }) {

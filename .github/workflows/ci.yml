@@ -1,0 +1,73 @@
+name: Pruebas
+
+# Revisa cada push y pull request. En main lo llama deploy.yml antes de publicar
+# (workflow_call), por eso aquí no se escucha el push a main.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Lint, tipos, build y pruebas unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v6
+
+      - name: Preparar Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar código
+        run: npm run lint
+
+      # Valores ficticios: el build solo exige su forma; no se publica.
+      - name: Tipos y build
+        run: npm run build
+        env:
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
+
+      - name: Pruebas unitarias
+        run: npm test
+
+  base:
+    name: Migraciones y pruebas de la base
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v6
+
+      - name: Preparar Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Preparar la CLI de Supabase
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Aplica todas las migraciones en una base nueva: si alguna falla, falla aquí.
+      # Storage sí se levanta: las migraciones crean sus buckets.
+      - name: Levantar Supabase local
+        run: supabase start -x studio,realtime,imgproxy,vector,logflare,supavisor,edge-runtime,postgres-meta
+
+      - name: Pruebas de la base
+        run: npm run test:db
+
+      - name: Apagar Supabase
+        if: always()
+        run: supabase stop --no-backup

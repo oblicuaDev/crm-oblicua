@@ -3,7 +3,7 @@ import { useCrm } from '../../context/CrmContext'
 import type { AssociableType, LinkableType } from '../../lib/associationRepository'
 import AssociationDrawer from '../AssociationDrawer'
 import { useRecordLinks, useRecordsById } from '../../hooks/useRecordData'
-import { cop } from '../ui'
+import { cop } from '../../lib/format'
 import { AssociationCard, type Related } from './RecordParts'
 
 const titles: Record<AssociableType, string> = { contact: 'Contactos', company: 'Empresas', deal: 'Negocios' }

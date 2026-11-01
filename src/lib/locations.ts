@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { supabase } from './supabase'
 
 /** Datos de empresa de una sede o de un ajuste preestablecido, tal como salen en el documento. */

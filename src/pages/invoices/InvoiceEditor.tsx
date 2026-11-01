@@ -11,7 +11,8 @@ import { paymentTermLabel, presetFor, useInvoicePresets, type InvoicePreset } fr
 import { useLocations } from '../../lib/locations'
 import { paymentMethodOptions, usePaymentMethods } from '../../lib/paymentMethods'
 import UserPicker from '../../components/UserPicker'
-import { Button, Card, Input, MoneyInput, Select, Textarea, cop } from '../../components/ui'
+import { Button, Card, Input, MoneyInput, Select, Textarea } from '../../components/ui'
+import { cop } from '../../lib/format'
 import type { Invoice, InvoiceItem } from '../../types'
 import { BuildingIcon, UserIcon } from '../../components/icons'
 

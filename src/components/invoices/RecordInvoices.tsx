@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useInvoiceList } from '../../hooks/useInvoices'
 import { INVOICE_STATUS_LABELS } from '../../types'
 import { AssociationCard } from '../record/RecordParts'
-import { cop } from '../ui'
+import { cop } from '../../lib/format'
 import { formatDay } from '../../lib/invoiceDisplay'
 
 /** Facturas de un registro (las 20 más recientes), en la columna de asociaciones de su ficha. */

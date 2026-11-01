@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Button, Card, ConfirmDialog, formatDateTime } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog } from '../../components/ui'
+import { formatDateTime } from '../../lib/format'
 import { useToast } from '../../context/ToastContext'
 import {
   GOOGLE_RESULT_MESSAGES, connectGoogleCalendar, disconnectGoogleCalendar, loadGoogleCalendarStatus, type GoogleCalendarStatus,

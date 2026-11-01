@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
-import { Badge, Button, Card, Input, PageHeader, Select, cop, formatDate } from '../../components/ui'
+import { Badge, Button, Card, Input, PageHeader, Select } from '../../components/ui'
+import { cop, formatDate } from '../../lib/format'
 import { QUOTE_STATUSES, quoteTotals } from '../../types'
-import { statusTone } from './QuoteDetail'
+import { statusTone } from './quoteStatus'
 import { useRecordSearch } from '../../hooks/useRecordData'
 
 function Quotes() {

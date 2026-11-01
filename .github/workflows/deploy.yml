@@ -13,8 +13,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Mismas pruebas que en cada rama (ci.yml): si fallan, no se publica.
+  pruebas:
+    name: Pruebas
+    uses: ./.github/workflows/ci.yml
+
   deploy:
     name: Compilar y subir al servidor
+    needs: pruebas
     runs-on: ubuntu-latest
     steps:
       - name: Obtener código

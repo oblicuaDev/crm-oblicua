@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useCrm } from '../../context/CrmContext'
-import { Badge, Button, Card, ConfirmDialog, Input, Label, Modal, Select, Textarea, formatDate } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog, Input, Label, Modal, Select, Textarea } from '../../components/ui'
+import { formatDate } from '../../lib/format'
 import { FIELD_TYPE_LABELS, type CustomFieldGroup, type FieldType, type ObjectType } from '../../types'
 
 const objectTabs: { value: ObjectType; label: string }[] = [

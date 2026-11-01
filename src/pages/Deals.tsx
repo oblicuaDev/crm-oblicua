@@ -16,7 +16,8 @@ import RecordListPage, { NameCell, type ListColumn } from '../components/list/Re
 import { dealErrorMessage } from '../lib/dealRepository'
 import { dealImportConfig } from '../lib/recordExcel'
 import { companyInitials } from '../lib/initials'
-import { Avatar, Select, Skeleton, Tooltip, cop, formatDateTime } from '../components/ui'
+import { Avatar, Select, Skeleton, Tooltip } from '../components/ui'
+import { cop, formatDateTime } from '../lib/format'
 import type { ListQuery } from '../lib/recordQueries'
 import type { Deal, PipelineStage } from '../types'
 

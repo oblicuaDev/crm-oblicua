@@ -1,5 +1,5 @@
 import { useCrm } from '../../context/CrmContext'
-import { cop } from '../ui'
+import { cop } from '../../lib/format'
 import { HorizontalBarChart } from './HorizontalBarChart'
 import { ReportWidget } from './ReportWidget'
 import { OUTCOME_COLORS, OUTCOME_LABELS, percent } from './chartTheme'

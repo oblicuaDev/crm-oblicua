@@ -1,46 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { browserSessionDeadline, clearBrowserSessionWindow } from '../lib/sessionWindow'
 import { applyBrandColor } from '../lib/theme'
 import type { User } from '../types'
+import { AuthContext, type AccountProfile, type Organization } from './useAuth'
 
-export type AccountProfile = {
-  id: string
-  organization_id: string
-  first_name: string
-  last_name: string
-  job_title: string
-  role: 'superadmin' | 'admin' | 'manager' | 'sales'
-  is_pending: boolean
-  deleted_at: string | null
-}
-
-export type Organization = {
-  id: string
-  name: string
-  nit: string
-  logo_path: string | null
-  brand_color: string | null
-  address: string | null
-  phone: string | null
-  contact_email: string | null
-  website: string | null
-}
-
-type AuthState = {
-  session: Session | null
-  profile: AccountProfile | null
-  organization: Organization | null
-  currentUser: User | null
-  loading: boolean
-  error: string
-  refresh: () => void
-  logout: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthState | null>(null)
+export type { AccountProfile, Organization } from './useAuth'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -148,10 +115,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   } : null
 
   return <AuthContext.Provider value={{ session, profile, organization, currentUser, loading, error, refresh: () => { setLoading(true); setError(''); setRevision((r) => r + 1) }, logout }}>{children}</AuthContext.Provider>
-}
-
-export function useAuth() {
-  const value = useContext(AuthContext)
-  if (!value) throw new Error('useAuth debe usarse dentro de AuthProvider')
-  return value
 }

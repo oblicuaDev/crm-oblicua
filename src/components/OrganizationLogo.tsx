@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
 
 export default function OrganizationLogo({ className = 'w-8 h-8 rounded object-contain shrink-0' }: { className?: string }) {

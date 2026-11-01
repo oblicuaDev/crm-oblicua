@@ -3,7 +3,7 @@ import { itemAmounts } from '../../lib/invoiceRepository'
 import type { InvoiceSettings } from '../../lib/invoiceSettings'
 import type { Invoice } from '../../types'
 import OrganizationLogo from '../OrganizationLogo'
-import { cop } from '../ui'
+import { cop } from '../../lib/format'
 
 export type InvoiceDocumentData = Pick<Invoice, 'number' | 'issueDate' | 'dueDate' | 'items' | 'subtotal' | 'discountTotal' | 'taxTotal' | 'total' | 'notes'> & {
   /** Facturar a: empresa, contacto y su correo. */

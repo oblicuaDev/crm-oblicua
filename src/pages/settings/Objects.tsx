@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useToast } from '../../context/ToastContext'
 import {
   DOCUMENT_FIELDS, MAX_DOCUMENT_FIELDS, archiveInvoicePreset, paymentTermLabel, presetErrorMessage, presetFor, saveInvoicePreset,

@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { NavLink, Outlet, Navigate } from 'react-router-dom'
 import { PageLoading } from '../../layouts/AppLayout'
 import { Link } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 
 const allTabs = [
   { to: '/settings/profile',      label: 'Perfil personal', adminOnly: false },
