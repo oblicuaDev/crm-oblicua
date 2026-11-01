@@ -48,18 +48,40 @@ export function blockedTarget(url: string): string | null {
   try { parsed = new URL(url) } catch { return 'URL inválida' }
   if (parsed.protocol !== 'https:') return 'Solo se envía a URLs https'
   if (parsed.username || parsed.password) return 'La URL no puede llevar usuario ni contraseña'
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  const host = targetHost(parsed)
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return 'Destino de red local no permitido'
+  if (privateAddress(host)) return 'Destino de red privada no permitido'
+  return null
+}
+
+const targetHost = (url: URL) => url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+
+/** Dirección IP local, privada, reservada o de multidifusión. Un nombre de dominio devuelve false. */
+export function privateAddress(host: string) {
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
   if (ipv4) {
     const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
-    if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) {
-      return 'Destino de red privada no permitido'
-    }
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19))
   }
-  if (host.includes(':') && (host === '::1' || host === '::' || /^f[cd]/.test(host) || host.startsWith('fe80') || host.startsWith('::ffff:'))) {
-    return 'Destino de red privada no permitido'
-  }
+  return host.includes(':') && (host === '::1' || host === '::' || /^f[cd]/.test(host) || host.startsWith('fe80') || host.startsWith('ff') || host.startsWith('::ffff:'))
+}
+
+export type ResolveDns = (host: string, type: 'A' | 'AAAA') => Promise<string[]>
+
+/**
+ * Igual que blockedTarget, y además resuelve el dominio: un nombre que apunta a
+ * una IP privada (p. ej. 127.0.0.1.nip.io) tampoco se acepta. `resolve` es
+ * Deno.resolveDns en la función.
+ */
+export async function blockedResolvedTarget(url: string, resolve: ResolveDns): Promise<string | null> {
+  const blocked = blockedTarget(url)
+  if (blocked) return blocked
+  const host = targetHost(new URL(url))
+  if (/^[\d.]+$/.test(host) || host.includes(':')) return null
+  const addresses = (await Promise.all((['A', 'AAAA'] as const).map((type) => resolve(host, type).catch(() => [] as string[])))).flat()
+  if (!addresses.length) return 'No se pudo resolver el dominio'
+  if (addresses.some((address) => privateAddress(address.toLowerCase()))) return 'El dominio apunta a una red privada'
   return null
 }
 

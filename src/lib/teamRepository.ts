@@ -65,7 +65,12 @@ export async function inviteMember(
       redirectTo: `${window.location.origin}/join`,
     },
   })
-  if (error) throw new Error(error.message)
+  if (error) {
+    // Ante un 4xx/5xx, invoke solo dice «non-2xx status code»: el motivo viene en el cuerpo.
+    const context = (error as { context?: Response }).context
+    const body = await context?.json?.().catch(() => null) as { error?: string } | null
+    throw new Error(body?.error ?? error.message)
+  }
 }
 
 export async function updateMemberRole(memberId: string, role: string): Promise<void> {

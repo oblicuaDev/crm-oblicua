@@ -130,16 +130,17 @@ Estilo por defecto inspirado en Oblicua RFID: menú gris oscuro, barra superior
 blanca, fondo gris claro con tarjetas blancas y una sola tipografía (Montserrat).
 Modo oscuro opcional por usuario (botón sol/luna; ver `docs/marca-blanca.md`).
 Sin sombras salvo paneles flotantes. Los logos son `logo-menu.png` (menú) y
-`logo-login.png` (pantallas de acceso) de la marca. El enlace «Crear cuenta» está
-**oculto** en el inicio de sesión por ahora (la ruta `/register` sigue disponible).
+`logo-login.png` (pantallas de acceso) de la marca. No hay registro público:
+`/register` redirige a `/login`.
 
-### Registro y acceso (`/register`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
+### Alta y acceso (`/join`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
 
-El wizard crea usuario, empresa usuaria (nombre + NIT único) y perfil en una
+Solo por invitación (Auth con `enable_signup = false`). `npm run account:create`
+invita al fundador de una empresa nueva y el trigger crea usuario, empresa usuaria (nombre + NIT único) y perfil en una
 sola transacción (trigger `oblicua_register_account`); el fundador queda como
 `superadmin`. Logo JPG/PNG opcional de máx. 200 KB, se sube tras confirmar el
-correo. La sesión dura 30 días desde su inicio (límite del cliente). Hoy toda
-alta pública abre una cuenta nueva: aún no hay invitaciones a una existente.
+correo. La sesión dura 30 días desde su inicio (límite del cliente). Los miembros
+de una empresa existente llegan por la invitación de Configuración → Equipo.
 
 ### Contactos (`/contacts`, `/contacts/:id`)
 

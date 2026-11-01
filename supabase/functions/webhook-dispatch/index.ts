@@ -8,7 +8,7 @@
 // sin seguir redirecciones. La base decide el siguiente estado y los reintentos
 // (complete_webhook_delivery); aquí solo se hace la llamada y se registra el resultado.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
-import { blockedTarget, sameSecret, truncate, webhookHeaders } from '../_shared/integrations.ts'
+import { blockedResolvedTarget, sameSecret, truncate, webhookHeaders } from '../_shared/integrations.ts'
 
 type Claimed = { id: string; url: string; secret: string; event: string; payload: unknown; attempts: number }
 
@@ -30,7 +30,7 @@ async function deliver(admin: ReturnType<typeof createClient>, delivery: Claimed
   const started = Date.now()
   let status: number | null = null
   let body = ''
-  let error: string | null = blockedTarget(delivery.url)
+  let error: string | null = await blockedResolvedTarget(delivery.url, (host, type) => Deno.resolveDns(host, type))
   if (!error) {
     try {
       const payload = JSON.stringify(delivery.payload)

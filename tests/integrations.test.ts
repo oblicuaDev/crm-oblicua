@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import {
-  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedTarget, calendarDay, instant, matchRoute, pageParams, parseContactInput,
-  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseTaskInput, sameSecret, signWebhook,
+  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedResolvedTarget, blockedTarget, calendarDay, instant, matchRoute, pageParams, parseContactInput,
+  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseTaskInput, privateAddress, sameSecret, signWebhook,
   textToHtml, truncate, webhookHeaders,
 } from '../supabase/functions/_shared/integrations.ts'
 
@@ -43,6 +43,27 @@ test('solo se envía a URLs https públicas', () => {
     'https://172.20.0.1/x', 'https://169.254.169.254/latest', 'https://[::1]/x', 'https://servicio.internal/x', 'https://user:pass@example.com/x', 'no es url']) {
     assert.notEqual(blockedTarget(url), null, url)
   }
+})
+
+test('un dominio que resuelve a una red privada tampoco se acepta', async () => {
+  const dns: Record<string, Partial<Record<'A' | 'AAAA', string[]>>> = {
+    'hooks.zapier.com': { A: ['54.86.10.1'], AAAA: ['2600:1f18::1'] },
+    '127.0.0.1.nip.io': { A: ['127.0.0.1'] },
+    'interno.ejemplo.co': { A: ['54.86.10.1', '10.0.0.7'] },
+    'v6.ejemplo.co': { AAAA: ['FD00::1'] },
+  }
+  const resolve = async (host: string, type: 'A' | 'AAAA') => {
+    const records = dns[host]?.[type]
+    if (!records) throw new Error('NXDOMAIN')
+    return records
+  }
+  assert.equal(await blockedResolvedTarget('https://hooks.zapier.com/x', resolve), null)
+  assert.equal(await blockedResolvedTarget('https://8.8.8.8/x', resolve), null)
+  for (const url of ['https://127.0.0.1.nip.io/x', 'https://interno.ejemplo.co/x', 'https://v6.ejemplo.co/x', 'https://no-existe.ejemplo.co/x', 'http://hooks.zapier.com/x']) {
+    assert.notEqual(await blockedResolvedTarget(url, resolve), null, url)
+  }
+  assert.equal(privateAddress('224.0.0.1'), true)
+  assert.equal(privateAddress('8.8.8.8'), false)
 })
 
 test('la respuesta del receptor se recorta para el registro', () => {

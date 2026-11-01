@@ -46,7 +46,7 @@ export default function Login() {
       </form>
       <div className="mt-5 text-sm space-y-3">
         <Link to="/forgot-password" className="block text-link-600">¿Olvidaste tu contraseña?</Link>
-        {/* Registro oculto por ahora; la ruta /register sigue disponible. */}
+        {/* Sin registro público: las cuentas se crean por invitación. */}
       </div>
     </AuthLayout>
   )

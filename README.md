@@ -30,9 +30,12 @@ hacia `index.html`.
 
 ## Cuentas implementadas
 
-- `/register`: wizard de dos pasos con nombre, apellidos, correo, cargo,
-  contraseña y confirmación; luego nombre de empresa, NIT y logo opcional.
-- Registro atómico de usuario, empresa y perfil. El servidor asigna al fundador
+- Sin registro público (`enable_signup = false`): `/register` redirige a `/login`.
+  Una empresa nueva se da de alta con `npm run account:create` (clave de servicio
+  en `SUPABASE_SECRET_KEY`); su fundador recibe una invitación y elige la
+  contraseña en `/reset-password`. Los demás miembros los invita un admin desde
+  Configuración → Equipo y completan su perfil en `/join`.
+- Alta atómica de usuario, empresa y perfil. El servidor asigna al fundador
   el rol `superadmin`; no acepta empresa ni rol elegidos en el cliente.
 - Cada perfil pertenece obligatoriamente a una empresa. Los NIT se normalizan,
   y no se permite duplicar una cuenta agregando o quitando el dígito de
