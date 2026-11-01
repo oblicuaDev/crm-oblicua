@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useInvoiceList } from '../../hooks/useInvoices'
+import { useQuoteList } from '../../hooks/useQuotes'
 import { useRecordLinks, useRecordsById } from '../../hooks/useRecordData'
 import type { AssociableType } from '../../lib/associationRepository'
 import { formatDay } from '../../lib/invoiceDisplay'
-import { INVOICE_STATUS_LABELS, quoteTotals, type CustomField } from '../../types'
+import { INVOICE_STATUS_LABELS, QUOTE_STATUS_LABELS, type CustomField } from '../../types'
 import { Button, Card, Skeleton } from '../ui'
 import { cop } from '../../lib/format'
 import { ActivityTimeline } from './RecordParts'
@@ -68,7 +69,7 @@ const INVOICE_PAGE = 20
 
 /** Montos de los negocios del registro (o del propio negocio) y sus documentos. */
 function RecordRevenue({ objectType, objectId }: { objectType: AssociableType; objectId: string }) {
-  const { stageById, quotes } = useCrm()
+  const { stageById } = useCrm()
   const { idsOf, loading: linksLoading } = useRecordLinks(objectType, objectId)
   const deals = useRecordsById('deal', objectType === 'deal' ? [objectId] : idsOf('deal'))
   const won = deals.records.filter((deal) => stageById(deal.stageId)?.outcome === 'won')
@@ -77,9 +78,9 @@ function RecordRevenue({ objectType, objectId }: { objectType: AssociableType; o
 
   const [invoiceLimit, setInvoiceLimit] = useState(INVOICE_PAGE)
   const invoices = useInvoiceList({ record: { type: objectType, id: objectId }, sort: 'issueDate', desc: true }, 0, invoiceLimit)
-  // Las cotizaciones siguen siendo de prototipo (en memoria).
-  const related = quotes.filter((quote) => (objectType === 'deal' ? quote.dealId : objectType === 'contact' ? quote.contactId : quote.companyId) === objectId)
-  const noDocuments = invoices.invoices.length === 0 && related.length === 0
+  const [quoteLimit, setQuoteLimit] = useState(INVOICE_PAGE)
+  const quotes = useQuoteList({ record: { type: objectType, id: objectId }, sort: 'issueDate', desc: true }, 0, quoteLimit)
+  const noDocuments = invoices.invoices.length === 0 && quotes.quotes.length === 0
 
   return <section aria-label="Ingresos" className="space-y-5">
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -95,12 +96,16 @@ function RecordRevenue({ objectType, objectId }: { objectType: AssociableType; o
         <Button disabled={invoices.loading} onClick={() => setInvoiceLimit((limit) => limit + INVOICE_PAGE)}>{invoices.loading ? 'Cargando…' : 'Ver más facturas'}</Button>
       </div>}
     </div>}
-    {related.length > 0 && <div>
-      <h2 className="text-base font-semibold text-navy-700 mb-2">Cotizaciones <span className="font-normal text-navy-500">({related.length})</span></h2>
-      <ul className="space-y-2">{related.map((quote) => <RevenueRow key={quote.id} to={`/quotes/${quote.id}`} title={quote.title}
-        detail={`${quote.number} · ${quote.status}`} amount={quoteTotals(quote).total} />)}</ul>
+    {quotes.error && <p role="alert" className="text-sm text-danger-500">{quotes.error}</p>}
+    {quotes.quotes.length > 0 && <div>
+      <h2 className="text-base font-semibold text-navy-700 mb-2">Cotizaciones <span className="font-normal text-navy-500">({quotes.total})</span></h2>
+      <ul className="space-y-2">{quotes.quotes.map((quote) => <RevenueRow key={quote.id} to={`/quotes/${quote.id}`} title={quote.title}
+        detail={`${quote.number} · ${QUOTE_STATUS_LABELS[quote.status]} · ${formatDay(quote.issueDate)}`} amount={quote.total} />)}</ul>
+      {quotes.total > quotes.quotes.length && <div className="mt-3 text-center">
+        <Button disabled={quotes.loading} onClick={() => setQuoteLimit((limit) => limit + INVOICE_PAGE)}>{quotes.loading ? 'Cargando…' : 'Ver más cotizaciones'}</Button>
+      </div>}
     </div>}
-    {noDocuments && !invoices.loading && !invoices.error && <p className="py-8 text-center text-sm text-navy-500">Este registro no tiene facturas ni cotizaciones.</p>}
+    {noDocuments && !invoices.loading && !quotes.loading && !invoices.error && !quotes.error && <p className="py-8 text-center text-sm text-navy-500">Este registro no tiene facturas ni cotizaciones.</p>}
   </section>
 }
 

@@ -14,22 +14,23 @@ import { AboutCard, FieldGroupCards, AssociationCard, RecordActions, RecordGrid,
 import { Avatar, Card, RecordSkeleton } from '../../components/ui'
 import { cop, formatDate, formatDateTime } from '../../lib/format'
 import { companyInitials } from '../../lib/initials'
-import { quoteTotals } from '../../types'
+import { QUOTE_STATUS_LABELS } from '../../types'
+import { useQuoteList } from '../../hooks/useQuotes'
 import { useRecord } from '../../hooks/useRecordData'
 
 export default function DealDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const { stageById, pipelineById, quotesForDeal, userById } = useCrm()
+  const { stageById, pipelineById, userById } = useCrm()
   const { record: deal, loading: dealLoading } = useRecord('deal', id)
+  const quotes = useQuoteList({ record: { type: 'deal', id }, sort: 'issueDate', desc: true }, 0, 20, Boolean(id))
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
   if (!deal && dealLoading) return <RecordSkeleton label="Cargando negocio…" />
   if (!deal) return <div className="p-6 text-sm text-navy-500">{'Negocio no encontrado.'} <Link to="/deals" className="text-link-500">Volver a negocios</Link></div>
 
   const stage = stageById(deal.stageId)
-  // Las cotizaciones siguen siendo de prototipo (en memoria).
-  const relatedQuotes: Related[] = quotesForDeal(deal.id).map((q) => ({ id: q.id, title: q.title, subtitle: `${q.number} · ${cop.format(quoteTotals(q).total)} · ${q.status}`, to: `/quotes/${q.id}` }))
+  const relatedQuotes: Related[] = quotes.quotes.map((q) => ({ id: q.id, title: q.title, subtitle: `${q.number} · ${cop.format(q.total)} · ${QUOTE_STATUS_LABELS[q.status]}`, to: `/quotes/${q.id}` }))
 
   return <>
     <RecordGrid

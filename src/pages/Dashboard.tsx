@@ -5,7 +5,8 @@ import { Avatar, Badge, Card, Select } from '../components/ui'
 import { cop, formatDate } from '../lib/format'
 import { AssigneeStack, ProgressBar } from '../components/tasks/TaskParts'
 import { dueState } from '../lib/taskDisplay'
-import { quoteTotals, type Contact, type Task } from '../types'
+import type { Contact, Task } from '../types'
+import { useOpenQuotes } from '../hooks/useQuotes'
 import { useDealStageSummary, useRecordList } from '../hooks/useRecordData'
 import { useTaskList } from '../hooks/useTasks'
 
@@ -26,7 +27,7 @@ const rangeOptions = [
 ]
 
 function Dashboard() {
-  const { quotes, users, currentUser, userById, stages, pipelines, stagesFor, recordOf, taskOf } = useCrm()
+  const { users, currentUser, userById, stages, pipelines, stagesFor, recordOf, taskOf } = useCrm()
   const [range, setRange] = useState('30')
   const [ownerFilter, setOwnerFilter] = useState('all')
 
@@ -36,8 +37,6 @@ function Dashboard() {
     d.setDate(d.getDate() - Number(range))
     return d
   }, [range])
-
-  const byOwner = (ownerId: string) => ownerFilter === 'all' || ownerId === ownerFilter
 
   // Conteos y sumas calculados en la base; de los contactos solo se traen los 6 más recientes.
   const ownerId = ownerFilter === 'all' ? undefined : ownerFilter
@@ -59,10 +58,7 @@ function Dashboard() {
   const boardStages = boardPipeline ? stagesFor(boardPipeline.id) : []
   const pipelineValue = openDeals.amount
   const wonValue = wonDeals.amount
-  const openQuotes = quotes.filter(
-    (q) => byOwner(q.ownerId) && (q.status === 'Borrador' || q.status === 'Enviada'),
-  )
-  const openQuotesValue = openQuotes.reduce((s, q) => s + quoteTotals(q).total, 0)
+  const openQuotes = useOpenQuotes(ownerId)
 
   // Frase del encabezado según lo que hay pendiente para el usuario o el equipo filtrado.
   const subject = ownerFilter === 'all' ? 'El equipo tiene' : ownerFilter === currentUser.id ? 'Tienes' : `${userById(ownerFilter)?.name.split(' ')[0] ?? 'Este usuario'} tiene`
@@ -112,8 +108,8 @@ function Dashboard() {
         />
         <Stat
           label="Cotizaciones abiertas"
-          value={openQuotes.length}
-          sub={cop.format(openQuotesValue)}
+          value={openQuotes.count}
+          sub={cop.format(openQuotes.total)}
           to="/quotes"
         />
         <Stat label="Tareas vencidas" value={overdue.total} tone="danger" to="/tasks" />

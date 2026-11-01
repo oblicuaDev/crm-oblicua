@@ -128,15 +128,16 @@ export type Activity = {
   callDirection?: 'inbound' | 'outbound'
 }
 
-export type QuoteStatus = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Vencida'
+/** Estados fijos de una cotización (migración 20261125090000_quotes_and_comments.sql). */
+export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired'
 
-export const QUOTE_STATUSES: QuoteStatus[] = [
-  'Borrador',
-  'Enviada',
-  'Aceptada',
-  'Rechazada',
-  'Vencida',
-]
+export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
+  draft: 'Borrador',
+  sent: 'Enviada',
+  accepted: 'Aceptada',
+  rejected: 'Rechazada',
+  expired: 'Vencida',
+}
 
 /** Catálogo de productos y servicios de la cuenta, usado en facturas y cotizaciones. */
 export type Product = {
@@ -220,47 +221,33 @@ export type Invoice = {
   items: InvoiceItem[]
 }
 
-export type QuoteLineItem = {
-  id: string
-  productId?: string
-  name: string
-  description?: string
-  quantity: number
-  unitPrice: number
-  /** Descuento porcentual aplicado a la línea. */
-  discountPct: number
-}
-
+/** Cotización guardada en la base; líneas y totales como en las facturas. */
 export type Quote = {
   id: string
   number: string
   title: string
-  dealId: string
+  status: QuoteStatus
+  issueDate: string
+  expiresOn?: string
+  ownerId: string
   contactId?: string
   companyId?: string
-  ownerId: string
-  status: QuoteStatus
-  createdAt: string
-  expiresAt: string
-  lineItems: QuoteLineItem[]
-  /** IVA aplicado al subtotal, en porcentaje. */
-  taxPct: number
+  dealId?: string
+  /** Términos para el cliente (van en el documento). */
   terms?: string
+  /** Notas internas (no van en el documento). */
   notes?: string
+  subtotal: number
+  discountTotal: number
+  taxTotal: number
+  total: number
   sentAt?: string
   decidedAt?: string
-}
-
-export function lineTotal(item: QuoteLineItem) {
-  return item.quantity * item.unitPrice * (1 - item.discountPct / 100)
-}
-
-export function quoteTotals(quote: Pick<Quote, 'lineItems' | 'taxPct'>) {
-  const subtotal = quote.lineItems.reduce((sum, i) => sum + lineTotal(i), 0)
-  const listTotal = quote.lineItems.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0)
-  const discount = listTotal - subtotal
-  const tax = subtotal * (quote.taxPct / 100)
-  return { listTotal, discount, subtotal, tax, total: subtotal + tax }
+  /** Factura creada desde la cotización aceptada. */
+  invoiceId?: string
+  createdBy: string
+  createdAt: string
+  items: InvoiceItem[]
 }
 
 export type FieldType = 'text' | 'textarea' | 'number' | 'digits' | 'date' | 'select' | 'checkbox' | 'file'

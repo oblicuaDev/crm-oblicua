@@ -1,4 +1,4 @@
-// PDF de una factura con el mismo diseño del documento de la app
+// PDF de una factura (o de una cotización) con el mismo diseño del documento de la app
 // (src/components/invoices/InvoiceDocument.tsx): logo y título, empresa,
 // «Facturar a», número y fechas, productos y servicios, totales, comentarios y
 // aviso de impuestos. Carta, Helvetica; varias páginas si hay muchas líneas.
@@ -12,6 +12,8 @@ export type InvoicePdfData = {
   /** Empresa: nombre en negrilla y luego dirección e ID fiscales. */
   company: { name: string; lines: string[] }
   billTo: string[]
+  /** Rótulo del cliente: «Facturar a» (por defecto) o, en cotizaciones, «Cotizar a». */
+  billToLabel?: string
   /** Número, fechas y campos personalizados, en orden. */
   meta: { label: string; value: string }[]
   total: number
@@ -20,6 +22,8 @@ export type InvoicePdfData = {
   discountTotal: number
   taxTotal: number
   notes?: string
+  /** Rótulo de las notas: «Comentarios» (por defecto) o «Términos y condiciones». */
+  notesLabel?: string
   taxNotice: boolean
 }
 
@@ -102,7 +106,7 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Uint8Array
 
   // Facturar a (izquierda) y datos de la factura (derecha).
   const top = y
-  draw('Facturar a', PAGE.margin, y, { font: bold })
+  draw(data.billToLabel ?? 'Facturar a', PAGE.margin, y, { font: bold })
   let left = y - 14
   for (const line of data.billTo) for (const part of wrap(line, 230)) { draw(part, PAGE.margin, left); left -= 14 }
   const labelEnd = 430
@@ -177,7 +181,7 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Uint8Array
   if (data.notes?.trim()) {
     y -= 18
     ensure(30)
-    draw('Comentarios', PAGE.margin, y, { font: bold })
+    draw(data.notesLabel ?? 'Comentarios', PAGE.margin, y, { font: bold })
     y -= 15
     for (const part of wrap(data.notes, RIGHT - PAGE.margin)) { ensure(14); draw(part, PAGE.margin, y); y -= 14 }
   }

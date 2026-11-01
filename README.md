@@ -60,20 +60,13 @@ La confirmación de la primera cuenta se probó con un correo real. La entrega d
 mensajes de recuperación todavía depende del servicio de correo configurado en
 Supabase y queda por probar.
 
-## Módulos comerciales del prototipo
+## Módulos comerciales
 
-Dashboard, contactos, empresas comerciales, negocios con tablero, tareas,
-actividades y comentarios, cotizaciones con productos/descuentos/IVA, búsqueda
-global y campos personalizados.
-
-**Los contactos y sus campos personalizados se guardan en Supabase por empresa.**
-La lista incluye filtros de campos cerrados y la ficha muestra la cronología y
-las asociaciones. Las notas, actividades, empresas comerciales, negocios,
-adjuntos y otros módulos comerciales siguen en memoria o pendientes de
-integración; sus cambios se pierden al recargar. Los datos de `src/data/seed.ts`
-se conservan como referencia del prototipo, sin cargar registros comerciales en
-las cuentas nuevas. Las invitaciones de equipo y la administración persistente
-de permisos aún no están implementadas.
+Dashboard, contactos, empresas, negocios con tablero, tareas, actividades con
+comentarios, cotizaciones, facturas, informes, búsqueda global y campos
+personalizados. Todo se guarda en Supabase por empresa; el estado de cada módulo
+está en `docs/estado-actual.md`. De `src/data/seed.ts` solo se usa la matriz de
+permisos por defecto.
 
 ## Arquitectura
 

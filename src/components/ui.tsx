@@ -266,6 +266,7 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Eliminar',
   busy = false,
+  tone = 'danger',
   onConfirm,
   onCancel,
 }: {
@@ -274,6 +275,8 @@ export function ConfirmDialog({
   message: ReactNode
   confirmLabel?: string
   busy?: boolean
+  /** danger (por defecto) para eliminar o anular; primary para confirmar un cambio que no destruye nada. */
+  tone?: 'danger' | 'primary'
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -283,9 +286,9 @@ export function ConfirmDialog({
         <div className="text-sm text-navy-700">{message}</div>
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onCancel} disabled={busy}>Cancelar</Button>
-          <Button type="button" onClick={onConfirm} disabled={busy}
-            className="!bg-danger-500 hover:!bg-danger-600 !text-white !border-transparent">
-            {busy ? 'Eliminando…' : confirmLabel}
+          <Button type="button" onClick={onConfirm} disabled={busy} variant={tone === 'primary' ? 'primary' : undefined}
+            className={tone === 'danger' ? '!bg-danger-500 hover:!bg-danger-600 !text-white !border-transparent' : undefined}>
+            {busy ? (tone === 'danger' ? 'Eliminando…' : 'Guardando…') : confirmLabel}
           </Button>
         </div>
       </div>

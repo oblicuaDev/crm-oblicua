@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4'
 import {
   ApiError, ROUTE_SCOPES, apiErrorFromDatabase, matchRoute, pageParams, parseContactInput, parseContactPatch, parseDealInput, parseDealSearch,
-  parseInvoiceInput, parseNoteInput, parseTaskInput, type ApiRoute,
+  parseInvoiceInput, parseNoteInput, parseQuoteInput, parseTaskInput, type ApiRoute,
 } from '../_shared/integrations.ts'
 
 /** Vigencia de los enlaces firmados de los adjuntos (segundos): 1 hora por defecto, hasta 7 días con ?expires_in=. */
@@ -159,6 +159,23 @@ async function handle(admin: SupabaseClient, key: KeyContext, route: ApiRoute, r
     }
     case 'getInvoice':
       return [200, { data: await one(admin, key, 'invoice', route.id) }]
+    case 'createQuote': {
+      const input = parseQuoteInput(await readBody(request))
+      return [201, { data: check(await admin.rpc('integration_create_quote', { p_organization_id: org, p_user_id: key.user_id, p_input: input })) }]
+    }
+    case 'listQuotes': {
+      const { limit, offset } = pageParams(url.searchParams)
+      let query = admin.from('quotes').select('id', { count: 'exact' }).eq('organization_id', org).is('deleted_at', null)
+      const params = url.searchParams
+      if (params.get('number')) query = query.ilike('number', escapeLike(params.get('number')!.trim()))
+      if (params.get('status')) query = query.eq('status', params.get('status')!)
+      for (const column of ['contact_id', 'company_id', 'deal_id']) if (params.get(column)) query = query.eq(column, params.get(column)!)
+      const result = await query.order('issue_date', { ascending: false }).order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+      const page = check(result) as { id: string }[]
+      return [200, { data: await objects(admin, key, 'quote', page.map((row) => row.id)), meta: { limit, offset, total: result.count ?? 0 } }]
+    }
+    case 'getQuote':
+      return [200, { data: await one(admin, key, 'quote', route.id) }]
   }
 }
 

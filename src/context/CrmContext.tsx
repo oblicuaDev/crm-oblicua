@@ -24,7 +24,6 @@ import type { ImportRow } from '../lib/recordExcel'
 import { archiveCustomField, createContact, createCustomField, loadCustomFields, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
   Activity,
-  Comment,
   Company,
   Contact,
   CustomField,
@@ -38,8 +37,6 @@ import type {
   ObjectPermission,
   PermissionSet,
   Product,
-  Quote,
-  QuoteStatus,
   Role,
   Task,
   TaskType,
@@ -69,7 +66,6 @@ type CrmState = {
   associate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
   dissociate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
   activities: Activity[]
-  comments: Comment[]
   /* tareas */
   /** Tipos de tarea de la cuenta (base y personalizados), cargados con la configuración. */
   taskTypes: TaskType[]
@@ -100,7 +96,9 @@ type CrmState = {
   /** Cambia al crear, editar o eliminar facturas: listas y cajas se vuelven a consultar. */
   invoiceVersion: number
   bumpInvoices: () => void
-  quotes: Quote[]
+  /** Cambia al guardar, enviar o eliminar cotizaciones: las listas y fichas se recargan. */
+  quoteVersion: number
+  bumpQuotes: () => void
   rolePermissions: Record<Role, PermissionSet>
   /** Permisos efectivos del usuario actual: override individual o permisos del rol. */
   effectivePermissions: PermissionSet
@@ -118,10 +116,6 @@ type CrmState = {
   /** Importa filas de la plantilla de cronología al registro; devuelve cuántas actividades creó. */
   importTimeline: (target: ActivityTarget, rows: ImportRow[], onProgress?: (done: number) => void) => Promise<number>
   deleteActivity: (activity: Activity) => Promise<void>
-  addComment: (activityId: string, body: string) => void
-  updateComment: (id: string, body: string) => void
-  deleteComment: (id: string) => void
-  commentsFor: (activityId: string) => Comment[]
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
   setRecordOwner: (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => Promise<void>
   importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
@@ -148,11 +142,6 @@ type CrmState = {
   moveDeal: (dealId: string, stageId: string) => Promise<void>
   updateUser: (id: string, patch: Partial<User>) => void
   setRolePermission: (role: Role, patch: Partial<PermissionSet & { contact: ObjectPermission; company: ObjectPermission; deal: ObjectPermission }>) => void
-  addQuote: (q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => string
-  updateQuote: (id: string, patch: Partial<Quote>) => void
-  deleteQuote: (id: string) => void
-  setQuoteStatus: (id: string, status: QuoteStatus) => void
-  quotesForDeal: (dealId: string) => Quote[]
   addCustomField: (f: Omit<CustomField, 'id' | 'createdAt'>) => Promise<void>
   updateCustomField: (id: string, patch: Partial<CustomField>) => void
   deleteCustomField: (id: string) => Promise<void>
@@ -187,10 +176,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
-  const [comments, setComments] = useState<Comment[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [invoiceVersion, setInvoiceVersion] = useState(0)
-  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [quoteVersion, setQuoteVersion] = useState(0)
   const [customFields, setCustomFields] = useState<CustomField[]>([])
   const [fieldGroups, setFieldGroups] = useState<CustomFieldGroup[]>([])
   const [customValues, setCustomValues] = useState<CustomValues>({})
@@ -601,38 +589,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     }
   }, [currentUserId, bump, syncLastActivity])
 
-  const addComment = useCallback(
-    (activityId: string, body: string) => {
-      setComments((prev) => [
-        ...prev,
-        {
-          id: `cm${Date.now()}`,
-          activityId,
-          authorId: currentUserId,
-          body,
-          createdAt: new Date().toISOString(),
-        },
-      ])
-    },
-    [currentUserId],
-  )
-
-  const updateComment = useCallback((id: string, body: string) => {
-    setComments((prev) => prev.map((c) => (c.id === id ? { ...c, body } : c)))
-  }, [])
-
-  const deleteComment = useCallback((id: string) => {
-    setComments((prev) => prev.filter((c) => c.id !== id))
-  }, [])
-
-  const commentsFor = useCallback(
-    (activityId: string) =>
-      comments
-        .filter((c) => c.activityId === activityId)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    [comments],
-  )
-
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)))
   }, [])
@@ -846,51 +802,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
 
   const bumpInvoices = useCallback(() => setInvoiceVersion((v) => v + 1), [])
 
-  const addQuote = useCallback((q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => {
-    const id = `q${Date.now()}`
-    setQuotes((prev) => {
-      const next = String(prev.length + 12).padStart(3, '0')
-      return [
-        {
-          ...q,
-          id,
-          number: `COT-2026-${next}`,
-          createdAt: new Date().toISOString().slice(0, 10),
-        },
-        ...prev,
-      ]
-    })
-    return id
-  }, [])
-
-  const updateQuote = useCallback((id: string, patch: Partial<Quote>) => {
-    setQuotes((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)))
-  }, [])
-
-  const deleteQuote = useCallback((id: string) => {
-    setQuotes((prev) => prev.filter((q) => q.id !== id))
-  }, [])
-
-  const setQuoteStatus = useCallback((id: string, status: QuoteStatus) => {
-    const today = new Date().toISOString().slice(0, 10)
-    setQuotes((prev) =>
-      prev.map((q) =>
-        q.id === id
-          ? {
-              ...q,
-              status,
-              sentAt: status === 'Enviada' ? today : q.sentAt,
-              decidedAt: status === 'Aceptada' || status === 'Rechazada' ? today : q.decidedAt,
-            }
-          : q,
-      ),
-    )
-  }, [])
-
-  const quotesForDeal = useCallback(
-    (dealId: string) => quotes.filter((q) => q.dealId === dealId),
-    [quotes],
-  )
+  const bumpQuotes = useCallback(() => setQuoteVersion((v) => v + 1), [])
 
   const addCustomField = useCallback(async (f: Omit<CustomField, 'id' | 'createdAt'>) => {
     if (f.objectType === 'contact' || f.objectType === 'company' || f.objectType === 'deal') {
@@ -994,11 +906,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       associate,
       dissociate,
       activities,
-      comments,
-      addComment,
-      updateComment,
-      deleteComment,
-      commentsFor,
       taskTypes,
       taskTypeById,
       taskOf,
@@ -1019,12 +926,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       removeProduct,
       invoiceVersion,
       bumpInvoices,
-      quotes,
-      addQuote,
-      updateQuote,
-      deleteQuote,
-      setQuoteStatus,
-      quotesForDeal,
+      quoteVersion,
+      bumpQuotes,
       rolePermissions,
       effectivePermissions,
       currentUser,
@@ -1077,8 +980,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [
       users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, customFields,
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
-      comments, addComment, updateComment, deleteComment, commentsFor,
-      products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
+      products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quoteVersion, bumpQuotes,
       rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,

@@ -32,6 +32,9 @@ export const WEBHOOK_EVENT_GROUPS: { label: string; object?: WebhookObject; even
   { label: 'Facturas', events: [
     { value: 'invoice.issued', label: 'Factura emitida' }, { value: 'invoice.paid', label: 'Factura pagada' }, { value: 'invoice.cancelled', label: 'Factura anulada' },
   ] },
+  { label: 'Cotizaciones', events: [
+    { value: 'quote.sent', label: 'Cotización enviada' }, { value: 'quote.accepted', label: 'Cotización aceptada' }, { value: 'quote.rejected', label: 'Cotización rechazada' },
+  ] },
   { label: 'Tareas', events: [{ value: 'task.created', label: 'Tarea creada' }, { value: 'task.completed', label: 'Tarea terminada' }] },
 ]
 
@@ -72,6 +75,8 @@ export const API_SCOPES: { value: string; label: string }[] = [
   { value: 'tasks:write', label: 'Crear tareas' },
   { value: 'invoices:read', label: 'Leer facturas y productos' },
   { value: 'invoices:write', label: 'Registrar facturas' },
+  { value: 'quotes:read', label: 'Leer cotizaciones' },
+  { value: 'quotes:write', label: 'Crear cotizaciones' },
 ]
 
 /** URL base de la API para los servicios externos. */

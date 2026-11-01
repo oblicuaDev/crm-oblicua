@@ -91,15 +91,15 @@ export const truncate = (text: string, max = 2000) => (text.length > max ? `${te
 // ─── API: rutas, errores y validación ─────────────────────────────────────────
 
 export type ApiScope = 'contacts:read' | 'contacts:write' | 'deals:read' | 'deals:write' | 'notes:write' | 'tasks:write'
-  | 'invoices:read' | 'invoices:write'
+  | 'invoices:read' | 'invoices:write' | 'quotes:read' | 'quotes:write'
 
 export type ApiRoute =
   | {
     name: 'listContacts' | 'createContact' | 'listPipelines' | 'createDeal' | 'searchDeals' | 'createNotes' | 'createTask'
-      | 'listProducts' | 'listInvoices' | 'createInvoice'
+      | 'listProducts' | 'listInvoices' | 'createInvoice' | 'listQuotes' | 'createQuote'
     id?: undefined
   }
-  | { name: 'getContact' | 'updateContact' | 'getDeal' | 'updateDeal' | 'listDealAttachments' | 'getInvoice'; id: string }
+  | { name: 'getContact' | 'updateContact' | 'getDeal' | 'updateDeal' | 'listDealAttachments' | 'getInvoice' | 'getQuote'; id: string }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -110,6 +110,7 @@ export const ROUTE_SCOPES: Record<ApiRoute['name'], ApiScope> = {
   createDeal: 'deals:write', updateDeal: 'deals:write',
   createNotes: 'notes:write', createTask: 'tasks:write',
   listProducts: 'invoices:read', listInvoices: 'invoices:read', getInvoice: 'invoices:read', createInvoice: 'invoices:write',
+  listQuotes: 'quotes:read', getQuote: 'quotes:read', createQuote: 'quotes:write',
 }
 
 /** Segmentos fijos que ocupan el lugar del id (POST /v1/deals/search). */
@@ -145,6 +146,7 @@ export function matchRoute(method: string, pathname: string): ApiRoute {
     'GET deals/:id/attachments': 'listDealAttachments',
     'POST notes': 'createNotes', 'POST tasks': 'createTask',
     'GET products': 'listProducts', 'GET invoices': 'listInvoices', 'POST invoices': 'createInvoice', 'GET invoices/:id': 'getInvoice',
+    'GET quotes': 'listQuotes', 'POST quotes': 'createQuote', 'GET quotes/:id': 'getQuote',
   }
   const name = routes[`${method.toUpperCase()} ${path}`]
   if (!name) {
@@ -459,13 +461,35 @@ function optionalId(data: Json, key: string): string | undefined {
   return value
 }
 
+/** Líneas de una factura o cotización: producto (id o código) o bien nombre y precio. */
+function parseItems(data: Json): InvoiceItemInput[] {
+  const items = data.items
+  if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError(422, 'invalid_data', 'items debe tener entre 1 y 100 líneas')
+  return items.map((raw, index) => {
+    const item = object(raw)
+    const parsed: InvoiceItemInput = {
+      product_id: optionalId(item, 'product_id'),
+      product_code: text(item, 'product_code', { max: 60 }),
+      name: text(item, 'name'),
+      description: text(item, 'description', { max: 1000 }),
+      unit: text(item, 'unit', { max: 40 }),
+      quantity: number(item, 'quantity', { min: 0.001, max: 999999999, required: true })!,
+      unit_price: number(item, 'unit_price', { min: 0, max: 9999999999999 }),
+      discount_pct: number(item, 'discount_pct', { min: 0, max: 100 }),
+      tax_rate: number(item, 'tax_rate', { min: 0, max: 100 }),
+    }
+    if (!parsed.product_id && !parsed.product_code && (!parsed.name || parsed.unit_price === undefined)) {
+      throw new ApiError(422, 'invalid_data', `items[${index}]: indica product_id o product_code, o bien name y unit_price`)
+    }
+    return parsed
+  })
+}
+
 /** POST /v1/invoices: borrador con sus líneas y, si se pide, emitida en la misma transacción. */
 export function parseInvoiceInput(body: unknown): InvoiceInput {
   const data = object(body)
   const status = (text(data, 'status', { max: 20 }) ?? 'draft').toLowerCase()
   if (!['draft', 'issued', 'open'].includes(status)) throw new ApiError(422, 'invalid_data', 'status debe ser draft o issued')
-  const items = data.items
-  if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError(422, 'invalid_data', 'items debe tener entre 1 y 100 líneas')
   const input: InvoiceInput = {
     number: text(data, 'number', { max: 40 }),
     status: status === 'draft' ? 'draft' : 'issued',
@@ -480,27 +504,50 @@ export function parseInvoiceInput(body: unknown): InvoiceInput {
     client_contact_info: text(data, 'client_contact_info', { max: 300 }),
     seller_name: text(data, 'seller_name', { max: 120 }),
     point_of_sale: text(data, 'point_of_sale', { max: 120 }),
-    items: items.map((raw, index) => {
-      const item = object(raw)
-      const parsed: InvoiceItemInput = {
-        product_id: optionalId(item, 'product_id'),
-        product_code: text(item, 'product_code', { max: 60 }),
-        name: text(item, 'name'),
-        description: text(item, 'description', { max: 1000 }),
-        unit: text(item, 'unit', { max: 40 }),
-        quantity: number(item, 'quantity', { min: 0.001, max: 999999999, required: true })!,
-        unit_price: number(item, 'unit_price', { min: 0, max: 9999999999999 }),
-        discount_pct: number(item, 'discount_pct', { min: 0, max: 100 }),
-        tax_rate: number(item, 'tax_rate', { min: 0, max: 100 }),
-      }
-      if (!parsed.product_id && !parsed.product_code && (!parsed.name || parsed.unit_price === undefined)) {
-        throw new ApiError(422, 'invalid_data', `items[${index}]: indica product_id o product_code, o bien name y unit_price`)
-      }
-      return parsed
-    }),
+    items: parseItems(data),
   }
   if (!input.contact_id && !input.company_id) throw new ApiError(422, 'invalid_data', 'Indica contact_id o company_id (cliente de la factura)')
   if (input.issue_date && input.due_date && input.due_date < input.issue_date) throw new ApiError(422, 'invalid_data', 'due_date no puede ser anterior a issue_date')
+  return input
+}
+
+// ─── Cotizaciones ─────────────────────────────────────────────────────────────
+
+export type QuoteInput = {
+  title: string
+  /** draft (borrador) o sent (enviada; dispara quote.sent, el correo no lo manda la API). */
+  status: 'draft' | 'sent'
+  issue_date?: string
+  expires_on?: string
+  owner_email?: string
+  contact_id?: string
+  company_id?: string
+  deal_id?: string
+  terms?: string
+  notes?: string
+  items: InvoiceItemInput[]
+}
+
+/** POST /v1/quotes: borrador con sus líneas (el número lo asigna el CRM) y, si se pide, marcada como enviada. */
+export function parseQuoteInput(body: unknown): QuoteInput {
+  const data = object(body)
+  const status = (text(data, 'status', { max: 20 }) ?? 'draft').toLowerCase()
+  if (status !== 'draft' && status !== 'sent') throw new ApiError(422, 'invalid_data', 'status debe ser draft o sent')
+  const input: QuoteInput = {
+    title: text(data, 'title', { required: true })!,
+    status,
+    issue_date: calendarDay(data.issue_date, 'issue_date'),
+    expires_on: calendarDay(data.expires_on, 'expires_on'),
+    owner_email: email(data, 'owner_email'),
+    contact_id: optionalId(data, 'contact_id'),
+    company_id: optionalId(data, 'company_id'),
+    deal_id: optionalId(data, 'deal_id'),
+    terms: text(data, 'terms', { max: 4000 }),
+    notes: text(data, 'notes', { max: 4000 }),
+    items: parseItems(data),
+  }
+  if (!input.contact_id && !input.company_id) throw new ApiError(422, 'invalid_data', 'Indica contact_id o company_id (cliente de la cotización)')
+  if (input.issue_date && input.expires_on && input.expires_on < input.issue_date) throw new ApiError(422, 'invalid_data', 'expires_on no puede ser anterior a issue_date')
   return input
 }
 

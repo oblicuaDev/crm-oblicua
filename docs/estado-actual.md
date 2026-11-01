@@ -98,12 +98,13 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Cronología: notas, reuniones, llamadas, WhatsApp, importación | Funcional | `activities`, `attachments` |
 | Archivos adjuntos | Funcional | `attachments`, Storage `record-attachments` |
 | Campos personalizados y grupos de campos | Funcional (contactos, empresas, negocios) | `custom_fields`, `custom_field_groups` |
-| Dashboard | Parcial: contactos, negocios y tareas reales (conteos y sumas en la base); cotizaciones de prototipo | Mixto |
+| Dashboard | Contactos, negocios, tareas y cotizaciones abiertas (conteos y sumas en la base) | Supabase |
 | Tareas | Funcional: lista, ficha en panel lateral, responsables múltiples, progreso, «mi parte» y asociaciones (falta configurar tipos personalizados desde la interfaz) | `task_types`, `tasks`, `task_assignees`, `task_contacts`, `task_companies`, `task_deals` |
 | Catálogo de productos | Funcional: Configuración → Productos (administradores); se elige en facturas y cotizaciones | `products` |
 | Facturas | Funcional: registro (sin emisión fiscal), estados, relación con clientes y negocios, informe de ventas por asesor | `invoices`, `invoice_items` |
 | Webhooks y API | Funcional: eventos firmados con reintentos y registro; API REST con llaves por cuenta (ver `docs/webhooks-api.md`) | `webhook_endpoints`, `webhook_deliveries`, `api_keys`, `api_request_log` |
-| Cotizaciones, comentarios | Prototipo en memoria (las cotizaciones ya usan el catálogo real) | Se pierden al recargar |
+| Cotizaciones | Funcional: líneas como las facturas, número automático, PDF y envío por correo (`quote-document`), aceptar/rechazar, convertir en factura, webhooks y API | `quotes`, `quote_items`, `quote_sends` |
+| Comentarios de actividades | Funcional: hilo bajo cada nota, llamada, reunión, correo o WhatsApp | `activity_comments` |
 | Equipo y permisos por rol | Funcional: invitaciones, roles y matriz por cuenta, que la RLS hace cumplir en contactos, empresas y negocios | `profiles`, `role_permissions` |
 
 ### Identidad visual
@@ -183,8 +184,8 @@ de una empresa existente llegan por la invitación de Configuración → Equipo.
   una etapa ni un pipeline con negocios activos (lo impide la base).
 - Importación por Excel: pipeline y etapa por **nombre**; la etapa debe
   pertenecer al pipeline de la fila. El propietario es quien importa.
-- Aceptar una cotización (prototipo) mueve el negocio a la etapa «ganado» de su
-  pipeline.
+- Aceptar una cotización mueve su negocio a la etapa «ganado» de su pipeline (si
+  estaba abierto) y deja una nota en su cronología.
 
 ### Asociaciones
 
@@ -260,7 +261,7 @@ llamada, reunión, WhatsApp o tarea desde otra pestaña, la ficha pasa a
 **Actividad**. En **Ingresos**, «creados» suma los negocios asociados (en un
 negocio, él mismo) y «cerrados» solo los de una etapa `won`; cada usuario ve el
 consolidado según sus permisos. Las facturas son las ligadas directamente al
-registro, y las cotizaciones siguen siendo de prototipo.
+registro, igual que las cotizaciones.
 
 | Tipo | Campos | Cómo se ve en la cronología |
 | --- | --- | --- |
@@ -835,9 +836,6 @@ aparecen en formularios de creación, importación, columnas de tabla ni webhook
 - Buscador de la cronología del lado del servidor (hoy busca en las actividades
   ya cargadas).
 - Correo y enviar correo como actividades reales.
-- Cotizaciones usan selectores con los **primeros 200**
-  registros por nombre (prototipo); al hacerlos persistentes deben usar un
-  selector con búsqueda (`useRecordSearch`).
 - La importación de cronología compara correos en minúsculas: un contacto
   guardado con mayúsculas puede no encontrarse.
 

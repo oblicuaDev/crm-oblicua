@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import {
   ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedResolvedTarget, blockedTarget, calendarDay, instant, matchRoute, pageParams, parseContactInput,
-  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseTaskInput, privateAddress, sameSecret, signWebhook,
+  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseQuoteInput, parseTaskInput, privateAddress, sameSecret, signWebhook,
   textToHtml, truncate, webhookHeaders,
 } from '../supabase/functions/_shared/integrations.ts'
 
@@ -240,4 +240,31 @@ test('errores de la base sin detalles internos', () => {
   const internal = apiErrorFromDatabase({ code: 'XX000', message: 'detalle interno' })
   assert.equal(internal.status, 500)
   assert.equal(internal.message, 'Error interno')
+})
+
+test('cotización: rutas y permisos propios, título, cliente y líneas obligatorios', () => {
+  assert.deepEqual(matchRoute('GET', '/functions/v1/crm-api/v1/quotes'), { name: 'listQuotes' })
+  assert.deepEqual(matchRoute('POST', '/v1/quotes'), { name: 'createQuote' })
+  assert.deepEqual(matchRoute('GET', `/v1/quotes/${ID}`), { name: 'getQuote', id: ID })
+  assert.equal(ROUTE_SCOPES.createQuote, 'quotes:write')
+  assert.equal(ROUTE_SCOPES.getQuote, 'quotes:read')
+  apiError(() => matchRoute('PATCH', `/v1/quotes/${ID}`), 405)
+
+  const quote = parseQuoteInput({
+    title: ' Visa familiar ', status: 'SENT', contact_id: ID, expires_on: '2026-12-01', issue_date: '2026-11-01',
+    items: [{ product_code: 'ASE', quantity: 2, discount_pct: 10 }],
+  })
+  assert.equal(quote.title, 'Visa familiar')
+  assert.equal(quote.status, 'sent')
+  assert.equal(quote.items[0].product_code, 'ASE')
+  assert.equal(parseQuoteInput({ title: 'X', company_id: ID, items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] }).status, 'draft')
+  for (const body of [
+    { contact_id: ID, items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+    { title: 'Sin cliente', items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+    { title: 'Sin líneas', contact_id: ID, items: [] },
+    { title: 'Estado', contact_id: ID, status: 'accepted', items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+    { title: 'Fechas', contact_id: ID, issue_date: '2026-11-10', expires_on: '2026-11-01', items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+  ]) {
+    apiError(() => parseQuoteInput(body), 422)
+  }
 })

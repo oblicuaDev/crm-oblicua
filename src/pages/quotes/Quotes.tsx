@@ -1,162 +1,102 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
-import { Badge, Button, Card, Input, PageHeader, Select } from '../../components/ui'
-import { cop, formatDate } from '../../lib/format'
-import { QUOTE_STATUSES, quoteTotals } from '../../types'
-import { statusTone } from './quoteStatus'
-import { useRecordSearch } from '../../hooks/useRecordData'
+import { usePageSize } from '../../hooks/usePageSize'
+import { useQuoteList } from '../../hooks/useQuotes'
+import { Pagination } from '../../components/list/RecordListPage'
+import { RecordLink } from '../../components/invoices/InvoiceParts'
+import { QuoteStatusBadge } from '../../components/quotes/QuoteParts'
+import { Button, Card, Input, PageHeader, Select, SortMenu, SortableHeader, type SortOption, type SortState } from '../../components/ui'
+import { cop } from '../../lib/format'
+import { formatDay } from '../../lib/invoiceDisplay'
+import type { QuoteQuery } from '../../lib/quoteRepository'
+import { QUOTE_STATUS_LABELS, type QuoteStatus } from '../../types'
 
-function Quotes() {
-  const { quotes, users, userById } = useCrm()
-  // Prototipo: opciones de los primeros 200 por nombre (los registros ya no se cargan todos).
-  const companies = useRecordSearch('company', '', 200).records
-  const deals = useRecordSearch('deal', '', 200).records
+type SortKey = NonNullable<QuoteQuery['sort']>
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { value: 'number', label: 'Número', kind: 'text' },
+  { value: 'total', label: 'Total', kind: 'number' },
+  { value: 'issueDate', label: 'Fecha', kind: 'date' },
+  { value: 'expiresOn', label: 'Válida hasta', kind: 'date' },
+]
+
+/** Cotizaciones de la cuenta: búsqueda por número o título, filtros, orden y páginas, todo resuelto en la base. */
+export default function Quotes() {
+  const { users, userById } = useCrm()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [ownerFilter, setOwnerFilter] = useState('all')
-  const [companyFilter, setCompanyFilter] = useState('all')
-  const [dealFilter, setDealFilter] = useState('all')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [search])
+  const [status, setStatus] = useState<'' | QuoteStatus>('')
+  const [ownerId, setOwnerId] = useState('')
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: 'issueDate', direction: 'desc' })
+  const [page, setPage] = useState(1)
+  const { pageSize, changePageSize } = usePageSize('quote', () => setPage(1))
 
-  const filtered = useMemo(
-    () =>
-      quotes
-        .filter((q) => {
-          const s = search.toLowerCase()
-          const matchesSearch =
-            !s || q.title.toLowerCase().includes(s) || q.number.toLowerCase().includes(s)
-          const matchesStatus = statusFilter === 'all' || q.status === statusFilter
-          const matchesOwner = ownerFilter === 'all' || q.ownerId === ownerFilter
-          const matchesCompany = companyFilter === 'all' || q.companyId === companyFilter
-          const matchesDeal = dealFilter === 'all' || q.dealId === dealFilter
-          return matchesSearch && matchesStatus && matchesOwner && matchesCompany && matchesDeal
-        })
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [quotes, search, statusFilter, ownerFilter, companyFilter, dealFilter],
-  )
-
-  const hasFilters =
-    search ||
-    statusFilter !== 'all' ||
-    ownerFilter !== 'all' ||
-    companyFilter !== 'all' ||
-    dealFilter !== 'all'
-
-  function clearFilters() {
-    setSearch('')
-    setStatusFilter('all')
-    setOwnerFilter('all')
-    setCompanyFilter('all')
-    setDealFilter('all')
+  const query: QuoteQuery = {
+    search: debouncedSearch || undefined, status: status || undefined, ownerId: ownerId || undefined,
+    sort: sort.key, desc: sort.direction === 'desc',
   }
+  const signature = JSON.stringify(query)
+  const [lastSignature, setLastSignature] = useState(signature)
+  if (signature !== lastSignature) { setLastSignature(signature); setPage(1) }
 
-  const totalValue = filtered.reduce((sum, q) => sum + quoteTotals(q).total, 0)
+  const list = useQuoteList(query, (page - 1) * pageSize, pageSize)
+  const loading = list.loading && list.signature !== signature
+  const filtered = Boolean(debouncedSearch || status || ownerId)
+  const header = (key: SortKey, label: string, className = '') => <SortableHeader label={label} column={key} sort={sort} onSort={setSort} className={className} />
+  const plain = (label: string, className = '') => <th scope="col" className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>{label}</th>
 
-  return (
-    <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
-      <PageHeader title="Cotizaciones" subtitle="Propuestas enviadas a clientes y su estado."
-        actions={<Button variant="primary" onClick={() => navigate('/quotes/new')}>Crear cotización</Button>} />
+  return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
+    <PageHeader title="Cotizaciones" subtitle="Propuestas para los clientes, su envío y su respuesta."
+      actions={<Button variant="primary" onClick={() => navigate('/quotes/new')}>Crear cotización</Button>} />
 
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          type="search"
-          aria-label="Buscar cotizaciones"
-          placeholder="Buscar por título o número"
-          className="w-full sm:w-60"
-        />
-        <Select
-          aria-label="Estado"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            { value: 'all', label: 'Todos los estados' },
-            ...QUOTE_STATUSES.map((s) => ({ value: s, label: s })),
-          ]}
-        />
-        <Select
-          aria-label="Propietario"
-          value={ownerFilter}
-          onChange={setOwnerFilter}
-          options={[
-            { value: 'all', label: 'Todos los propietarios' },
-            ...users.map((u) => ({ value: u.id, label: u.name })),
-          ]}
-        />
-        <Select
-          aria-label="Empresa"
-          value={companyFilter}
-          onChange={setCompanyFilter}
-          options={[
-            { value: 'all', label: 'Todas las empresas' },
-            ...companies.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-        />
-        <Select
-          aria-label="Negocio"
-          value={dealFilter}
-          onChange={setDealFilter}
-          options={[
-            { value: 'all', label: 'Todos los negocios' },
-            ...deals.map((d) => ({ value: d.id, label: d.name })),
-          ]}
-        />
-        {hasFilters && (
-          <button onClick={clearFilters} className="text-sm text-link-500 hover:text-link-600">
-            Limpiar filtros
-          </button>
-        )}
-      </div>
-
-      <Card className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[640px]">
-          <thead>
-            <tr className="border-b border-border-light text-left text-navy-500">
-              <th className="py-2.5 px-3 font-medium">Número</th>
-              <th className="py-2.5 px-3 font-medium">Título</th>
-              <th className="py-2.5 px-3 font-medium">Negocio</th>
-              <th className="py-2.5 px-3 font-medium">Empresa</th>
-              <th className="py-2.5 px-3 font-medium">Estado</th>
-              <th className="py-2.5 px-3 font-medium text-right">Total</th>
-              <th className="py-2.5 px-3 font-medium">Vence</th>
-              <th className="py-2.5 px-3 font-medium">Propietario</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((q) => (
-              <tr
-                key={q.id}
-                onClick={() => navigate(`/quotes/${q.id}`)}
-                className="border-b border-border-light last:border-0 cursor-pointer hover:bg-canvas"
-              >
-                <td className="py-2.5 px-3 text-navy-700 font-medium">{q.number}</td>
-                <td className="py-2.5 px-3 text-link-500 font-medium">{q.title}</td>
-                <td className="py-2.5 px-3 text-navy-700">
-                  {deals.find((d) => d.id === q.dealId)?.name ?? '—'}
-                </td>
-                <td className="py-2.5 px-3 text-navy-700">
-                  {companies.find((c) => c.id === q.companyId)?.name ?? '—'}
-                </td>
-                <td className="py-2.5 px-3">
-                  <Badge tone={statusTone[q.status]}>{q.status}</Badge>
-                </td>
-                <td className="py-2.5 px-3 text-right text-navy-700">
-                  {cop.format(quoteTotals(q).total)}
-                </td>
-                <td className="py-2.5 px-3 text-navy-700">{formatDate(q.expiresAt)}</td>
-                <td className="py-2.5 px-3 text-navy-700">{userById(q.ownerId)?.name}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-      <p className="text-sm text-navy-500 mt-3">
-        {filtered.length} cotizaciones · {cop.format(totalValue)} en total
-      </p>
+    <div className="flex flex-wrap items-center gap-2 mb-4">
+      <Input value={search} type="search" onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número o título" aria-label="Buscar cotizaciones" className="w-full sm:w-64" />
+      <SortMenu options={SORT_OPTIONS} sort={sort} onSort={setSort} />
+      <Select aria-label="Estado" value={status} onChange={(value) => setStatus(value as '' | QuoteStatus)}
+        options={[{ value: '', label: 'Todos los estados' }, ...(Object.keys(QUOTE_STATUS_LABELS) as QuoteStatus[]).map((value) => ({ value, label: QUOTE_STATUS_LABELS[value] }))]} />
+      <Select aria-label="Asesor" value={ownerId} onChange={setOwnerId}
+        options={[{ value: '', label: 'Todos los asesores' }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />
+      {filtered && <button type="button" onClick={() => { setSearch(''); setStatus(''); setOwnerId('') }} className="text-sm text-link-500 hover:text-link-600">Limpiar filtros</button>}
     </div>
-  )
-}
 
-export default Quotes
+    {list.error && <p role="alert" className="mb-4 rounded-md bg-danger-500/10 px-4 py-3 text-sm text-danger-500">{list.error}</p>}
+    <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[1100px]">
+      <thead><tr className="border-b border-border text-left text-navy-500">
+        {header('number', 'Número')}
+        {plain('Título')}
+        {plain('Estado')}
+        {header('total', 'Total', 'text-right')}
+        {plain('Empresa')}
+        {plain('Contacto')}
+        {plain('Negocio')}
+        {header('issueDate', 'Fecha')}
+        {header('expiresOn', 'Válida hasta')}
+        {plain('Asesor')}
+      </tr></thead>
+      <tbody className={loading ? 'opacity-50 transition-opacity' : undefined}>{list.quotes.map((quote) => <tr key={quote.id} className="border-b border-border-light last:border-0 hover:bg-canvas">
+        <td className="py-3 px-4 whitespace-nowrap"><Link to={`/quotes/${quote.id}`} className="font-semibold text-link-500 hover:text-link-600 hover:underline">{quote.number}</Link></td>
+        <td className="py-3 px-4 text-navy-700 max-w-72 truncate" title={quote.title}>{quote.title}</td>
+        <td className="py-3 px-4"><QuoteStatusBadge quote={quote} /></td>
+        <td className="py-3 px-4 text-right whitespace-nowrap text-navy-700">{cop.format(quote.total)}</td>
+        <td className="py-3 px-4 whitespace-nowrap"><RecordLink type="company" id={quote.companyId} /></td>
+        <td className="py-3 px-4 whitespace-nowrap"><RecordLink type="contact" id={quote.contactId} /></td>
+        <td className="py-3 px-4 whitespace-nowrap"><RecordLink type="deal" id={quote.dealId} /></td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{formatDay(quote.issueDate)}</td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{formatDay(quote.expiresOn)}</td>
+        <td className="py-3 px-4 whitespace-nowrap text-navy-700">{userById(quote.ownerId)?.name ?? '—'}</td>
+      </tr>)}</tbody>
+    </table>
+      {!loading && list.total === 0 && !list.error && <p className="p-8 text-center text-sm text-navy-500">
+        {filtered ? 'No hay cotizaciones que coincidan con los filtros.' : 'Aún no hay cotizaciones. Crea la primera desde aquí o desde un negocio.'}
+      </p>}
+      {loading && list.quotes.length === 0 && <p className="p-8 text-center text-sm text-navy-500">Cargando cotizaciones…</p>}
+    </Card>
+    <Pagination total={list.total} shown={list.quotes.length} page={Math.min(page, Math.max(1, Math.ceil(list.total / pageSize)))}
+      pageSize={pageSize} plural="cotizaciones" onPage={setPage} onPageSize={changePageSize} />
+  </div>
+}

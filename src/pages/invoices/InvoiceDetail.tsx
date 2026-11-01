@@ -174,8 +174,8 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
             </td>
             <td className="py-2.5 px-4 text-right text-navy-700 whitespace-nowrap">{item.quantity.toLocaleString('es-CO')}{item.unit ? ` ${item.unit}` : ''}</td>
             <td className="py-2.5 px-4 text-right text-navy-700 whitespace-nowrap">{cop.format(item.unitPrice)}</td>
-            <td className="py-2.5 px-4 text-right text-navy-700">{item.discountPct ? `${item.discountPct} %` : '—'}</td>
-            <td className="py-2.5 px-4 text-right text-navy-700">{item.taxRate} %</td>
+            <td className="py-2.5 px-4 text-right text-navy-700 whitespace-nowrap">{item.discountPct ? `${item.discountPct} %` : '—'}</td>
+            <td className="py-2.5 px-4 text-right text-navy-700 whitespace-nowrap">{item.taxRate} %</td>
             <td className="py-2.5 px-4 text-right text-navy-700 font-medium whitespace-nowrap">{cop.format(itemAmounts(item).total)}</td>
           </tr>)}</tbody>
         </table></Card>

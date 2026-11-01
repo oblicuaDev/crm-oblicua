@@ -7,6 +7,8 @@ import { Button, Card, ConfirmDialog, Input, Menu, MenuItem, Skeleton, Tooltip }
 import { formatDateTime } from '../../lib/format'
 import { TIMELINE_PAGE_SIZE, useRecordLinks, useRecordTimeline } from '../../hooks/useRecordData'
 import { useTasksById } from '../../hooks/useTasks'
+import { useActivityComments } from '../../hooks/useComments'
+import CommentThread from '../CommentThread'
 import { formatProgress } from '../../lib/taskDisplay'
 import { TASK_STATUS_LABELS, type Activity, type Task } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
@@ -215,6 +217,9 @@ function TaskEntry({ task }: { task: Task }) {
   </details>
 }
 
+/** Actividades que admiten comentarios del equipo (no los registros automáticos de asociaciones o adjuntos). */
+const COMMENTABLE = new Set<Activity['type']>(['note', 'call', 'meeting', 'email', 'whatsapp'])
+
 type TimelineEntry = { kind: 'activity'; at: number; activity: Activity } | { kind: 'task'; at: number; task: Task }
 
 /** Cronología de un registro: notas, llamadas, reuniones y tareas, de la más reciente a la más antigua. */
@@ -235,6 +240,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
     ...tasks.map((task) => ({ kind: 'task' as const, at: new Date(task.createdAt).getTime(), task })).filter((entry) => entry.at >= oldest),
   ].sort((a, b) => b.at - a.at)
   const noteAttachments = (activityId: string) => attachments.filter((a) => a.activityId === activityId)
+  const comments = useActivityComments(activities.filter((activity) => COMMENTABLE.has(activity.type)).map((activity) => activity.id))
   const [query, setQuery] = useState('')
   const q = normalizeText(query.trim())
   // Busca en el texto visible, el asunto, el tipo y el autor de cada entrada.
@@ -279,6 +285,8 @@ export function ActivityTimeline({ objectType, objectId, description }: {
             {noteAttachments(item.activity.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
               {noteAttachments(item.activity.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
             </div>}
+            {COMMENTABLE.has(item.activity.type) && <CommentThread comments={comments.commentsFor(item.activity.id)}
+              onAdd={(body) => comments.add(item.activity.id, body)} onEdit={comments.edit} onRemove={comments.remove} />}
           </div>
         </details>
       </li>)}</ol>}
