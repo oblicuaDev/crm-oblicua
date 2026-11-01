@@ -1,10 +1,11 @@
 name: Pruebas
 
-# Revisa cada push y pull request. En main lo llama deploy.yml antes de publicar
-# (workflow_call), por eso aquí no se escucha el push a main.
+# Corre en a-dev (donde se integra antes de pasar a main), en los pull requests y
+# a mano. En main lo llama deploy.yml antes de publicar (workflow_call). Las demás
+# ramas se mantienen en el mismo commit que a-dev: probarlas sería repetir lo mismo.
 on:
   push:
-    branches-ignore: [main]
+    branches: [a-dev]
   pull_request:
   workflow_call:
   workflow_dispatch:
