@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
+import { useAuth } from '../../context/useAuth'
 import { useRecordList } from '../../hooks/useRecordData'
 import type { ListQuery, RecordOf } from '../../lib/recordQueries'
 import { Button, Card, Input, Menu, MenuItem, PageHeader, Select, SortMenu, SortableHeader, TableSkeleton, Tooltip, type SortOption, type SortState } from '../ui'
@@ -76,6 +77,9 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   alternateView?: (query: ListQuery, openPreview: (id: string) => void) => ReactNode
 }) {
   const { users, fieldsFor, valuesFor, recordOf, currentUser, effectivePermissions } = useCrm()
+  const { profile } = useAuth()
+  const isAdmin = profile?.role === 'superadmin' || profile?.role === 'admin'
+  const canCreate = isAdmin || effectivePermissions[objectType].canCreate
   const [tab, setTab] = useState<ListTab>(() => readTab(objectType))
   function changeTab(next: ListTab) {
     setTab(next)
@@ -182,13 +186,13 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
   }))
 
   return <div className="p-4 sm:p-6 max-w-[1500px] mx-auto">
-    <PageHeader title={title} subtitle={subtitle} actions={<div className="relative">
+    <PageHeader title={title} subtitle={subtitle} actions={canCreate ? <div className="relative">
       <Button variant="primary" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}>{addLabel} ▾</Button>
       <Menu open={addMenu} onClose={() => setAddMenu(false)} className="right-0 top-11 w-48">
         <MenuItem onClick={() => { setAddMenu(false); setCreating(true) }}>Crear nuevo</MenuItem>
         <MenuItem onClick={() => { setAddMenu(false); setImporting(true) }}>Importar</MenuItem>
       </Menu>
-    </div>} />
+    </div> : undefined} />
     <div role="tablist" aria-label={`Vistas de ${plural}`} className="flex overflow-x-auto border-b border-border mb-4">
       {([['all', allLabel], ['mine', mineLabel]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)}
         className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm -mb-px border-b-2 ${tab === value ? 'border-accent-500 text-navy-700 font-medium' : 'border-transparent text-navy-500 hover:text-navy-700'}`}>{label}</button>)}

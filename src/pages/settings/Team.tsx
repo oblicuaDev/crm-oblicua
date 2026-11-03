@@ -8,7 +8,7 @@ import {
   deactivateMember,
   reactivateMember,
 } from '../../lib/teamRepository'
-import { Avatar, Badge, Button, Card, Input, Select } from '../../components/ui'
+import { Avatar, Badge, Button, Card, Drawer, Input, Select } from '../../components/ui'
 import UserPermissionsDrawer from '../../components/UserPermissionsDrawer'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -52,7 +52,8 @@ export default function Team() {
   const [actionBusy,  setActionBusy]  = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
 
-  const [permTarget, setPermTarget] = useState<TeamMember | null>(null)
+  const [permTarget,   setPermTarget]   = useState<TeamMember | null>(null)
+  const [showInvite,   setShowInvite]   = useState(false)
 
   const fetchMembers = useCallback(() => fetchTeamMembersAdmin()
     .then((loaded) => { setMembers(loaded); setLoadError('') })
@@ -83,6 +84,15 @@ export default function Team() {
     } finally {
       setInvBusy(false)
     }
+  }
+
+  function closeInvite() {
+    setShowInvite(false)
+    setInvError('')
+    setInvSuccess(false)
+    setInvEmail('')
+    setInvFirstName('')
+    setInvLastName('')
   }
 
   async function handleRoleChange(memberId: string, newRole: string) {
@@ -129,9 +139,16 @@ export default function Team() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-semibold text-navy-700">Equipo</h2>
-        <p className="text-sm text-navy-500">Gestiona los usuarios que tienen acceso a esta empresa.</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-semibold text-navy-700">Equipo</h2>
+          <p className="text-sm text-navy-500">Gestiona los usuarios que tienen acceso a esta empresa.</p>
+        </div>
+        {isAdmin && (
+          <Button variant="primary" onClick={() => setShowInvite(true)}>
+            + Invitar usuario
+          </Button>
+        )}
       </div>
 
       {loading ? (
@@ -164,12 +181,12 @@ export default function Team() {
                       disabled={actionBusy === m.id}
                       options={EDITABLE_ROLES}
                       onChange={(v) => { void handleRoleChange(m.id, v) }}
-                      className="text-xs h-7 py-0"
+                      className="!text-xs !py-1 !px-2"
                     />
                     <button
                       type="button"
                       onClick={() => setPermTarget(m)}
-                      className="text-xs text-link-500 hover:text-link-700 whitespace-nowrap"
+                      className="text-xs text-link-500 hover:text-link-700 whitespace-nowrap border-0 bg-transparent focus:outline-none"
                     >
                       Editar permisos
                     </button>
@@ -233,44 +250,43 @@ export default function Team() {
         </div>
       )}
 
-      {isAdmin && (
-        <div>
-          <h3 className="text-sm font-semibold text-navy-700 mb-3">Invitar nuevo miembro</h3>
-          <Card className="p-5">
-            <form onSubmit={(e) => { void handleInvite(e) }} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-sm text-navy-700">
-                  Nombre (opcional)
-                  <Input className="mt-1" maxLength={80} value={invFirstName} onChange={(e) => setInvFirstName(e.target.value)} />
-                </label>
-                <label className="block text-sm text-navy-700">
-                  Apellidos (opcional)
-                  <Input className="mt-1" maxLength={80} value={invLastName} onChange={(e) => setInvLastName(e.target.value)} />
-                </label>
-              </div>
-              <label className="block text-sm text-navy-700">
-                Correo electrónico
-                <Input className="mt-1" type="email" required value={invEmail} onChange={(e) => setInvEmail(e.target.value)} />
-              </label>
-              <label className="block text-sm text-navy-700">
-                Rol
-                <Select className="mt-1" value={invRole} options={EDITABLE_ROLES} onChange={setInvRole} />
-              </label>
-              {invError   && <p role="alert"  className="text-sm text-danger-500">{invError}</p>}
-              {invSuccess && <p role="status" className="text-sm text-success-600">Invitación enviada. El usuario recibirá un correo para completar su registro.</p>}
-              <Button type="submit" variant="primary" disabled={invBusy}>
-                {invBusy ? 'Enviando…' : 'Enviar invitación'}
-              </Button>
-            </form>
-          </Card>
-        </div>
-      )}
-
-      {!isAdmin && (
-        <p className="text-sm text-navy-500">
-          Solo los administradores pueden invitar nuevos miembros.
-        </p>
-      )}
+      {/* Drawer para invitar usuario */}
+      <Drawer
+        open={showInvite}
+        title="Invitar nuevo miembro"
+        onClose={closeInvite}
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            <Button variant="secondary" onClick={closeInvite}>Cancelar</Button>
+            <Button variant="primary" form="invite-form" type="submit" disabled={invBusy}>
+              {invBusy ? 'Enviando…' : 'Enviar invitación'}
+            </Button>
+          </div>
+        }
+      >
+        <form id="invite-form" onSubmit={(e) => { void handleInvite(e) }} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-sm text-navy-700">
+              Nombre (opcional)
+              <Input className="mt-1" maxLength={80} value={invFirstName} onChange={(e) => setInvFirstName(e.target.value)} />
+            </label>
+            <label className="block text-sm text-navy-700">
+              Apellidos (opcional)
+              <Input className="mt-1" maxLength={80} value={invLastName} onChange={(e) => setInvLastName(e.target.value)} />
+            </label>
+          </div>
+          <label className="block text-sm text-navy-700">
+            Correo electrónico
+            <Input className="mt-1" type="email" required value={invEmail} onChange={(e) => setInvEmail(e.target.value)} />
+          </label>
+          <label className="block text-sm text-navy-700">
+            Rol
+            <Select className="mt-1" value={invRole} options={EDITABLE_ROLES} onChange={setInvRole} />
+          </label>
+          {invError   && <p role="alert"  className="text-sm text-danger-500">{invError}</p>}
+          {invSuccess && <p role="status" className="text-sm text-success-600">Invitación enviada. El usuario recibirá un correo para completar su registro.</p>}
+        </form>
+      </Drawer>
 
       <UserPermissionsDrawer
         member={permTarget}
