@@ -20,10 +20,12 @@ y cómo se ejecuta y verifica la carga. La exportación está descrita en
 |---|---|---|---|
 | 1. Inventario y descarga | `hubspot:inventory`, `hubspot:extract`, `hubspot:files` | HubSpot (lectura) | No |
 | 0. Borrar datos de prueba (opcional) | `hubspot:clear -- --org <empresa> [--confirmar]` | Postgres y Storage | Sí, solo antes de importar |
+| 0. Volver a importar | `hubspot:reset -- --org <empresa> [--confirmar]` | Postgres | Sí: borra los registros, no Storage ni la configuración |
 | 2. Compresión de archivos | `hubspot:compress` | No (usa Docker) | No |
 | 3. Transformación | `hubspot:transform -- --org <empresa>` | No | No |
 | 4. Subida de archivos | `hubspot:upload -- --org <empresa>` | Storage | Solo Storage |
 | 5. Carga | `hubspot:load -- --org <empresa> --owner <usuario>` | Postgres | Sí: registros en una transacción, archivo histórico en lotes |
+| 5. Carga sin el pooler | `hubspot:load-remote -- --org <empresa> --owner <usuario> [--archivo-base <archive.csv>]` | Storage (HTTPS) y Postgres | Igual que `hubspot:load` |
 | 6. Verificación | `hubspot:verify -- --org <empresa>` | Postgres | No |
 | 7. Limpieza de Storage | `hubspot:prune -- --org <empresa> [--confirmar]` | Postgres y Storage | Solo Storage |
 
@@ -37,6 +39,13 @@ y cómo se ejecuta y verifica la carga. La exportación está descrita en
 - **0 · Borrar datos de prueba:** sin `--confirmar` solo muestra qué borraría. Conserva usuarios,
   pipelines, campos personalizados, tipos de tarea y webhooks, y se niega si la empresa ya tiene
   datos importados.
+- **0 · Volver a importar** (`reset.sql`): borra contactos, empresas, negocios, actividades,
+  tareas, facturas, productos, adjuntos y sus relaciones. Conserva usuarios, configuración (campos y
+  sus cajas, pipelines, sedes, métodos de pago, ajustes de factura), el archivo histórico (la carga lo
+  actualiza) y los archivos de Storage (los ids y rutas son deterministas, así que la carga los
+  vuelve a enlazar y `hubspot:upload` solo sube los nuevos). Borra con
+  `session_replication_role = replica`: sin auditoría ni revisión de llaves foráneas fila por fila,
+  que superaba el tiempo límite. Los webhooks no avisan de un borrado.
 - **4 · Subida:** primero lista lo que ya está en Storage y solo envía lo que falta, con 3 subidas
   en paralelo; con más, la API de Storage agota sus conexiones («Too many connections»).
 - **5 · Carga** (`scripts/hubspot/import/load.sql`): los registros del CRM entran en una
@@ -49,6 +58,17 @@ y cómo se ejecuta y verifica la carga. La exportación está descrita en
   - si la empresa ya tiene datos, reutiliza empresas con el mismo dominio, productos con el mismo
     nombre o código, pipelines, etapas y campos personalizados con la misma clave. Si un campo
     existe con otro tipo, la carga se detiene.
+- **5 · Carga sin el pooler** (`load-remote.mjs`): convierte los CSV en NDJSON, los sube a
+  Storage (`hubspot-archive/_carga/…`) y la base los descarga con la extensión `http` dentro de la
+  red de Supabase; luego ejecuta el mismo `load.sql` y borra los archivos temporales. Sirve cuando el
+  Session pooler va lento (el 2026-10-30 llegaban 9 KB/s: 500 MB eran más de 15 horas; así tardó 5
+  minutos). Con `--archivo-base` solo envía las filas del archivo histórico que cambiaron frente a la
+  carga anterior.
+- **Campos:** la carga respeta los campos que ya tiene la cuenta (etiqueta, tipo, caja y orden) y
+  solo crea los que faltan, en la caja que indica la transformación. Las listas reciben las opciones
+  nuevas que traiga HubSpot. Los archivos de una propiedad de archivo van a su campo de tipo
+  «Archivos». «Contraseña del cliente» va a un campo solo para administradores
+  (`20261123090000_admin_only_custom_fields.sql`).
 - Durante la carga se pausan los disparadores que no corresponden a datos históricos: webhooks,
   notificaciones de tareas, calendario de Google, asociación automática por dominio y actividades
   de «asociación». La última actividad de contactos, empresas y negocios se calcula al final con
@@ -131,3 +151,27 @@ registro importado falta en su tabla y la muestra no tiene diferencias en 560 co
   carga pasó al esquema por lotes descrito arriba. La carga final tardó 13 minutos.
 - **Conexión:** el rol `postgres` tiene `statement_timeout` de 2 minutos; la carga lo desactiva
   solo en su sesión. Enviar los 490 MB de CSV por el Session pooler toma unos 10 minutos.
+
+## Segunda carga en producción (2026-10-30/31)
+
+Se volvió a importar todo para tomar la estructura nueva de campos del CRM (cajas de la ficha,
+«Carpeta digital», «Foto del pasaporte») y los datos de HubSpot al día. La descarga del 2026-10-28
+quedó en `.import/respaldo/2026-10-28/`.
+
+- **Descarga:** completa, con las propiedades estándar de la ficha (empresa, dirección, ciudad,
+  código postal y estado del contacto; último contacto, tipo de negocio, prioridad y motivo de cierre
+  perdido del negocio) y «Contraseña del cliente». Desde el 28 había 35 contactos, 5 negocios, 213
+  notas, 71 tareas y 39 facturas nuevos, y 113 archivos nuevos.
+- **Archivos:** 6.648 quedaron en su campo (5.848 fotos del pasaporte y 800 en la Carpeta digital);
+  557 son adjuntos de actividades. No se volvió a subir ninguno de los anteriores.
+- **Usuarios** (exportación de usuarios de HubSpot del 2026-10-29, que el cliente dio como
+  referencia de quién está activo): los 20 usuarios activos de HubSpot quedan activos con su correo
+  de HubSpot (10 pasaron del correo corporativo al de Gmail). Los usuarios corporativos que son la
+  misma persona quedaron como alias en `usuarios-a-crear.csv` (Esteban Riaño, Antonio Marín, Karen
+  Riaño —también los de felipegomez@—, Valentina Bautista, Maria Pgonzalez, Juan Latorre). Andrés
+  Latorre, Juan Arboleda (soporte@oblicua.co) y Julie Ibarra (proyectos@oblicua.co) son
+  superadministradores. Los 29 asesores históricos quedaron desactivados: sus registros conservan su
+  nombre como propietario.
+- **Carga:** con `hubspot:load-remote`, 5 minutos. Verificación: 0 registros faltantes y 0
+  diferencias en la muestra.
+

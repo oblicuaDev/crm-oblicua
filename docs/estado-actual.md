@@ -1,6 +1,6 @@
 # Estado actual del CRM
 
-**Corte: 26 de octubre de 2026 · rama `main`.** Este documento resume qué
+**Corte: 30 de octubre de 2026 · rama `correcciones-vistas-cne`.** Este documento resume qué
 está construido, cómo funciona, el esquema de datos y las reglas de trabajo del
 proyecto. Los archivos de `supabase/migrations/` son la fuente de verdad del
 esquema; `supabase/tests/` contiene las pruebas que lo verifican.
@@ -75,11 +75,11 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 
 | Pieza | Archivo | Qué hace |
 | --- | --- | --- |
-| Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, fila de filtros (propietario, fecha de creación, campos cerrados hasta 6 + «Más filtros» Y/O), orden por columnas (`sortable`, la clave es la que entiende `list_records`), paginación de 50 **en la base**, menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
-| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard`, `ActivityTimeline` (con buscador, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard` |
+| Lista | `components/list/RecordListPage.tsx` (`Pagination` también se usa en tareas) | Búsqueda, pestañas «Todos»/«Mis», fila de filtros (propietario y fecha de creación fijos; el botón «+» agrega campos cerrados, guardados por usuario y vista en `user_view_filters`), botón «Ordenar por» y orden por columnas (`sortable`, la clave es la que entiende `list_records`), columnas adicionales con «+» y reordenables arrastrando (por usuario y tipo de registro), búsqueda también en campos abiertos, paginación centrada de 25, 50 o 100 **en la base** (el tamaño se recuerda en una cookie por tipo de registro), menú «Agregar» (crear/importar), vista previa, vista alternativa (tablero) que recibe la misma consulta |
+| Ficha | `components/record/RecordParts.tsx` | `RecordGrid` (3 columnas), `RecordActions`, `AboutCard` («Información clave»), `FieldGroupCards` (una caja por grupo de campos); `RecordTabs.tsx` (pestañas de la columna central), `ActivityTimeline` (con buscador, tareas intercaladas, acciones por actividad y menú «Acciones» → importar cronología), `AssociationCard`. Las cajas de las columnas izquierda y derecha se despliegan con animación (`.card-collapse` en `index.css`) |
 | Acciones rápidas | `components/record/actions.ts` | Orden único para ficha, vista previa y tarjetas del tablero: primero las que funcionan (nota, llamada, reunión, WhatsApp, tarea); `ENABLED_ACTIONS` dice cuáles están activas y la acción solo se habilita si quien la usa pasa su manejador |
 | Propietario | `components/RecordOwnerSelect.tsx` + `UserPicker.tsx` | Selector con búsqueda; modo `inline` sin borde |
-| Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo |
+| Campos personalizados | `components/CustomFields.tsx`, `CustomFieldsForm.tsx`, `lib/customFields.ts` | Edición en línea y en formularios, según el tipo del campo; los de tipo «Archivos» usan `FileFields` (`components/record/RecordAttachments.tsx`) y solo existen en la ficha |
 | Notas y actividades | `components/NoteComposer.tsx` | Ventana flotante arrastrable con `kind`: `note`, `meeting`, `call` o `whatsapp`; texto enriquecido saneado (`lib/richText.ts`) y adjuntos |
 | Importación | `components/ImportRecordsModal.tsx` + `lib/recordExcel.ts` | Plantilla y lectura de Excel **en el navegador** (el archivo no se sube). Columnas opcionales, listas desplegables y una validación asíncrona contra la base (`resolve`); sirve también para la cronología (`lib/timelineImport.ts`) |
 | Tareas | `components/tasks/` (`TaskFormDrawer`, `TaskDrawer`, `TaskParts`, `RecordTasks`), `lib/taskRepository.ts`, `lib/taskDisplay.ts`, `hooks/useTasks.ts` | Formulario de crear/editar, ficha en panel lateral, barra de progreso, casilla «mi parte», responsables y la caja «Tareas» de las fichas |
@@ -97,14 +97,15 @@ Contactos, empresas y negocios usan las mismas piezas para comportarse igual:
 | Negocios y pipelines | Funcional | `deals`, `deal_custom_values`, `pipelines`, `pipeline_stages`, `deal_contacts`, `deal_companies` |
 | Cronología: notas, reuniones, llamadas, WhatsApp, importación | Funcional | `activities`, `attachments` |
 | Archivos adjuntos | Funcional | `attachments`, Storage `record-attachments` |
-| Campos personalizados | Funcional (contactos, empresas, negocios) | `custom_fields` |
-| Dashboard | Parcial: contactos, negocios y tareas reales (conteos y sumas en la base); cotizaciones de prototipo | Mixto |
+| Campos personalizados y grupos de campos | Funcional (contactos, empresas, negocios) | `custom_fields`, `custom_field_groups` |
+| Dashboard | Contactos, negocios, tareas y cotizaciones abiertas (conteos y sumas en la base) | Supabase |
 | Tareas | Funcional: lista, ficha en panel lateral, responsables múltiples, progreso, «mi parte» y asociaciones (falta configurar tipos personalizados desde la interfaz) | `task_types`, `tasks`, `task_assignees`, `task_contacts`, `task_companies`, `task_deals` |
 | Catálogo de productos | Funcional: Configuración → Productos (administradores); se elige en facturas y cotizaciones | `products` |
 | Facturas | Funcional: registro (sin emisión fiscal), estados, relación con clientes y negocios, informe de ventas por asesor | `invoices`, `invoice_items` |
 | Webhooks y API | Funcional: eventos firmados con reintentos y registro; API REST con llaves por cuenta (ver `docs/webhooks-api.md`) | `webhook_endpoints`, `webhook_deliveries`, `api_keys`, `api_request_log` |
-| Cotizaciones, comentarios | Prototipo en memoria (las cotizaciones ya usan el catálogo real) | Se pierden al recargar |
-| Equipo y matriz de permisos | Vista inicial | Perfil real; matriz en memoria (no autoriza nada) |
+| Cotizaciones | Funcional: líneas como las facturas, número automático, PDF y envío por correo (`quote-document`), aceptar/rechazar, convertir en factura, webhooks y API | `quotes`, `quote_items`, `quote_sends` |
+| Comentarios de actividades | Funcional: hilo bajo cada nota, llamada, reunión, correo o WhatsApp | `activity_comments` |
+| Equipo y permisos por rol | Funcional: invitaciones, roles y matriz por cuenta, que la RLS hace cumplir en contactos, empresas y negocios | `profiles`, `role_permissions` |
 
 ### Identidad visual
 
@@ -130,16 +131,17 @@ Estilo por defecto inspirado en Oblicua RFID: menú gris oscuro, barra superior
 blanca, fondo gris claro con tarjetas blancas y una sola tipografía (Montserrat).
 Modo oscuro opcional por usuario (botón sol/luna; ver `docs/marca-blanca.md`).
 Sin sombras salvo paneles flotantes. Los logos son `logo-menu.png` (menú) y
-`logo-login.png` (pantallas de acceso) de la marca. El enlace «Crear cuenta» está
-**oculto** en el inicio de sesión por ahora (la ruta `/register` sigue disponible).
+`logo-login.png` (pantallas de acceso) de la marca. No hay registro público:
+`/register` redirige a `/login`.
 
-### Registro y acceso (`/register`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
+### Alta y acceso (`/join`, `/welcome`, `/login`, `/forgot-password`, `/reset-password`)
 
-El wizard crea usuario, empresa usuaria (nombre + NIT único) y perfil en una
+Solo por invitación (Auth con `enable_signup = false`). `npm run account:create`
+invita al fundador de una empresa nueva y el trigger crea usuario, empresa usuaria (nombre + NIT único) y perfil en una
 sola transacción (trigger `oblicua_register_account`); el fundador queda como
 `superadmin`. Logo JPG/PNG opcional de máx. 200 KB, se sube tras confirmar el
-correo. La sesión dura 30 días desde su inicio (límite del cliente). Hoy toda
-alta pública abre una cuenta nueva: aún no hay invitaciones a una existente.
+correo. La sesión dura 30 días desde su inicio (límite del cliente). Los miembros
+de una empresa existente llegan por la invitación de Configuración → Equipo.
 
 ### Contactos (`/contacts`, `/contacts/:id`)
 
@@ -182,8 +184,8 @@ alta pública abre una cuenta nueva: aún no hay invitaciones a una existente.
   una etapa ni un pipeline con negocios activos (lo impide la base).
 - Importación por Excel: pipeline y etapa por **nombre**; la etapa debe
   pertenecer al pipeline de la fila. El propietario es quien importa.
-- Aceptar una cotización (prototipo) mueve el negocio a la etapa «ganado» de su
-  pipeline.
+- Aceptar una cotización mueve su negocio a la etapa «ganado» de su pipeline (si
+  estaba abierto) y deja una nota en su cronología.
 
 ### Asociaciones
 
@@ -207,10 +209,11 @@ asociación y registrarla en `PAIRS`.
 **Una asociación = una fila.** Cada par se guarda una sola vez y se lee desde
 ambos lados (no se duplica A→B y B→A). Al crearse, un trigger registra **una
 sola actividad** `association` (destino = un lado, `related_type/related_id` =
-el otro) que la cronología muestra en los dos registros con autor, día y hora,
-y que actualiza la fecha de última actividad de ambos. Los adjuntos subidos
-directamente también quedan como actividad `attachment`. Quitar una asociación
-no borra esa actividad: queda como historial.
+el otro) con autor, día y hora, que actualiza la fecha de última actividad de
+ambos. Los adjuntos subidos directamente también quedan como actividad
+`attachment`. Quitar una asociación no borra esa actividad: queda como
+historial. Estas dos actividades de sistema no se muestran en la cronología:
+las asociaciones y los adjuntos están en la columna derecha de la ficha.
 
 ### Archivos adjuntos
 
@@ -220,6 +223,11 @@ computadora** (varios a la vez). Permitidos por ahora: imágenes (JPG, PNG, GIF,
 WebP), PDF, Word, Excel, PowerPoint y ZIP, **máximo 20 MB por archivo**. El
 panel valida cada archivo antes de subirlo y muestra su estado (subiendo,
 adjuntado o el motivo del rechazo).
+
+Los campos de tipo **Archivos adjuntos** también suben aquí: cada archivo es un
+adjunto normal del registro con `attachments.custom_field_id`, así que se ve en
+su campo y en esta caja, y quitarlo en cualquiera de los dos lados lo quita de
+ambos. Un adjunto viene de una nota o de un campo, nunca de los dos.
 
 Los archivos van al bucket **privado** `record-attachments`, en la carpeta
 `<organization_id>/<objeto>/<registro>/`; se abren o descargan con URLs
@@ -242,7 +250,18 @@ Todas las actividades tienen autor (`created_by`), pertenecen a **un** registro
 cronología y solo su autor las elimina (borrado lógico). Se crean desde las
 acciones rápidas con la misma ventana flotante (`NoteComposer`), con texto
 enriquecido saneado (negrita, cursiva, subrayado, enlaces http/https/mailto) y
-adjuntos. La cronología carga de a 20 con «Ver más».
+adjuntos. La cronología carga de a 20 con «Ver más» e intercala por fecha de
+creación las tareas asociadas al registro.
+
+La columna central de la ficha tiene cuatro pestañas (`components/record/RecordTabs.tsx`)
+y siempre abre en la primera: **Actividad** (la cronología), **Información**
+(«Información clave» a dos columnas, solo lectura), **Ingresos** (montos de negocios creados y ganados, facturas y
+cotizaciones del registro) y **Avanzado** (pendiente). Al registrar una nota,
+llamada, reunión, WhatsApp o tarea desde otra pestaña, la ficha pasa a
+**Actividad**. En **Ingresos**, «creados» suma los negocios asociados (en un
+negocio, él mismo) y «cerrados» solo los de una etapa `won`; cada usuario ve el
+consolidado según sus permisos. Las facturas son las ligadas directamente al
+registro, igual que las cotizaciones.
 
 | Tipo | Campos | Cómo se ve en la cronología |
 | --- | --- | --- |
@@ -706,6 +725,52 @@ vencimiento), elementos de pedido, «Resumen» y «Comentarios».
   recientes y «+ Agregar», que abre el registro ya relacionado
   (`/invoices/new?deal=…`; con un negocio completa contacto y empresa
   asociados).
+- **Documento** (`/invoices/:id/document`, botón «Ver documento» de la ficha):
+  la factura como la muestra HubSpot (logo, empresa, «Facturar a», número y
+  fechas, productos y servicios, totales y comentarios), fuera del menú de la
+  app. «Descargar» abre la impresión del navegador (guardar como PDF).
+- **Ajustes preestablecidos** (Configuración → Objetos → Facturas, solo
+  administradores; tabla `invoice_presets`): varios por cuenta con nombre
+  único y **uno predeterminado** (`set_default_invoice_preset`); el
+  predeterminado no se elimina y los demás se archivan. Sin ninguno guardado
+  vale el predeterminado de `lib/invoiceSettings.ts` (se guarda al primer
+  cambio). Cada ajuste define título del documento, hasta cuatro **campos
+  personalizados** del documento (cédula, correo y teléfono, vendedor, punto
+  de venta, asesor, negocio) y si cada factura puede cambiarlos
+  (`invoices.document_fields`), información de la empresa, **términos de pago
+  neto** (los que ofrece el editor) y el predeterminado, comentarios
+  predeterminados, ID fiscales y aviso de divisa e impuestos. «Crear ajuste
+  preestablecido» copia la vista actual. «Vista previa» muestra el documento
+  con datos de ejemplo.
+- **Ajuste de cada factura** (`invoices.preset_id`, por `save_invoice`): al
+  crearla se elige (por defecto el predeterminado) y trae su término de pago y
+  sus comentarios; en la ficha se puede cambiar. Si su ajuste se elimina, la
+  factura se muestra con el predeterminado. Un trigger impide asignar uno
+  eliminado o de otra cuenta y cambiar los campos si el ajuste no lo permite. No se trasladaron de HubSpot el botón «Pagar ahora»
+  ni el periodo de las facturas de suscripción: el CRM no cobra ni tiene
+  suscripciones.
+- **Sedes** (Configuración → Sedes, solo administradores; `locations`): son
+  los puntos de venta. Cada una tiene sus datos de empresa (si los tiene,
+  reemplazan los del ajuste en el documento y el PDF), un ajuste
+  preestablecido opcional, activa/inactiva y sus usuarios
+  (`member_locations`, una sede por usuario: sus facturas nuevas se abren con
+  ella y con su ajuste). `invoices.location_id` y `point_of_sale` siempre
+  coinciden (trigger `sync_invoice_location`): elegir sede guarda su nombre;
+  escribir un punto de venta (API, importaciones) busca la sede por nombre.
+  Renombrar una sede no cambia el punto de venta de las facturas ya
+  registradas. La migración creó las sedes a partir de los puntos de venta
+  existentes.
+- **Métodos de pago** (Configuración → Información general; `payment_methods`):
+  `invoices.payment_method_id` (acordado al crear; sale en el documento) y
+  `paid_method_id` (al registrar el pago; solo con estado Pagado). La migración
+  sembró Efectivo, Transferencia bancaria, Tarjeta débito y Tarjeta de
+  crédito en las cuentas existentes.
+- **PDF y envío** (función `invoice-document`, `_shared/invoicePdf.ts` con
+  `pdf-lib`): «Descargar PDF» lo genera en el servidor con el mismo diseño del
+  documento. «Enviar factura» (solo abiertas o pagadas, quien puede editarla)
+  lo manda adjunto al correo del **contacto de facturación**; queda en
+  `invoice_sends` (estado y quién envió) y cuenta en el límite de
+  `email_messages`. El envío es manual: crear la factura no la envía.
 
 ### Webhooks y API (Configuración → Webhooks y API)
 
@@ -733,9 +798,26 @@ marcha) en **`docs/webhooks-api.md`**. Resumen:
 
 Por cuenta y por objeto (contacto, empresa, negocio). Tipos: texto, texto
 multilínea, número, **solo dígitos** (documentos y códigos; conserva ceros a la
-izquierda), fecha, lista desplegable y casilla. La base valida el tipo y las
-opciones en cada guardado. Solo el superadministrador crea y archiva campos.
-Los campos de lista y casilla aparecen como filtros en las tablas.
+izquierda), fecha, lista desplegable, casilla y **archivos adjuntos**. La base
+valida el tipo y las opciones en cada guardado. Solo el superadministrador crea
+y archiva campos. Los campos de lista y casilla aparecen como filtros en las
+tablas.
+
+**Grupos de campos.** Cada objeto puede tener grupos (`custom_field_groups`):
+cada uno es una caja desplegable en la columna izquierda de la ficha, ordenadas
+por `position`. Los campos base y los que no tienen grupo van en **«Información
+clave»**, nombre reservado que ningún grupo puede usar. Archivar un grupo
+devuelve sus campos a «Información clave». Dentro de una caja, los campos se
+ordenan por `custom_fields.position` y luego por fecha de creación; los que no
+tienen orden definido llevan 1000 y quedan al final.
+
+**Campos de archivos.** No guardan valor (la base lo rechaza) ni pueden ser
+obligatorios, porque el registro debe existir para adjuntarle algo. Por eso no
+aparecen en formularios de creación, importación, columnas de tabla ni webhooks.
+
+**Visa Fácil.** Sus grupos son datos de la cuenta, no código. En negocios:
+«Acerca de este objeto», «Detalles del servicio», «Carpeta digital»,
+«Resultados» y «Datos Visa Fácil»; en contactos y empresas, «Datos Visa Fácil».
 
 ### Pendiente
 
@@ -748,13 +830,12 @@ Los campos de lista y casilla aparecen como filtros en las tablas.
 - Facturas: confirmar en requerimientos los campos y estados de negocio, la
   emisión o validación fiscal y si los asesores de ventas deben ver solo sus
   facturas; exportar el informe por asesor a Excel; informe por producto.
-- Invitar usuarios a una cuenta existente; permisos por rol reales.
+- Ficha: pestaña **Avanzado** (hoy «Próximamente»).
+- Configuración → Campos: editar las opciones de una lista y el orden de los campos desde la interfaz.
+- Permisos por rol en los módulos que aún no los aplican en RLS.
 - Buscador de la cronología del lado del servidor (hoy busca en las actividades
   ya cargadas).
 - Correo y enviar correo como actividades reales.
-- Cotizaciones usan selectores con los **primeros 200**
-  registros por nombre (prototipo); al hacerlos persistentes deben usar un
-  selector con búsqueda (`useRecordSearch`).
 - La importación de cronología compara correos en minúsculas: un contacto
   guardado con mayúsculas puede no encontrarse.
 
@@ -822,7 +903,8 @@ erDiagram
 | `pipeline_stages` | `pipeline_id`, `name`, `position`, `outcome` | `outcome`: `open`, `won`, `lost`; solo superadmin escribe |
 | `deals` | `name`, `amount` (bigint ≥ 0), `pipeline_id`, `stage_id`, `owner_id`, `last_activity_at` | La etapa debe pertenecer al pipeline (FK compuesta + trigger); propietario puede ser otro usuario activo |
 | `deal_contacts`, `deal_companies` | `deal_id` + `contact_id` / `company_id` | Par activo único |
-| `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
+| `custom_fields` | `object_type`, `field_key`, `label`, `field_type`, `options`, `required`, `description`, `group_id`, `position` | `field_key` único activo por cuenta y objeto; solo superadmin crea/archiva |
+| `custom_field_groups` | `object_type`, `name`, `position` | Nombre activo único por objeto; «Información clave» reservado; todos leen y solo el superadministrador escribe |
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
 | `google_calendar_connections` | `user_id`, `google_account`, `scopes`, `access_token_encrypted`, `refresh_token_encrypted`, `access_token_expires_at` | Una activa por usuario; tokens cifrados (formato `v1.<iv>.<cifrado>`, la activa exige ambos y al desconectar se borran); sin permisos para el cliente, solo `service_role` sin DELETE |
 | `task_notifications` | `task_id`, `user_id`, `kind` (`assigned`/`due_soon`), `dedupe_key`, `actor_id`, `due_at`, `recipient_email`, `status`, `attempts`, `next_attempt_at`, `last_error`, `sent_at` | Bandeja de avisos por correo; `dedupe_key` único (un aviso nunca se repite); `service_role` solo lee y la procesa con `claim_task_notifications` y `complete_task_notification`; sin permisos para el cliente |
@@ -915,11 +997,30 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 41. `20261111110000_sales_by_product.sql` — `get_sales_by_product`: líneas de factura agrupadas por producto del catálogo o por nombre.
 42. `20261111120000_report_exports.sql` — bucket privado `report-exports` y `report_exports` (exportaciones en segundo plano, límite de 5 por hora).
 43. `20261112090000_invoice_hubspot_fields.sql` — campos de factura como en HubSpot (cédula, correo y teléfono, vendedor, punto de venta) llenados desde `hubspot_archive.records`, `save_invoice` con esos campos, `next_invoice_number` e `invoice_points_of_sale`.
+- `20261114090000_invoice_presets.sql` — `invoice_presets` (ajustes preestablecidos de facturas, varios por cuenta y uno predeterminado; los cambian los administradores), `set_default_invoice_preset`, `invoices.preset_id` e `invoices.document_fields`, y `save_invoice` con el ajuste.
+- `20261115090000_locations_payment_methods.sql` — sedes (`locations`, `member_locations`), métodos de pago, `invoices.location_id`, `payment_method_id`, `paid_method_id`, `invoice_sends`, `sync_invoice_location` y `save_invoice` con sede y método. Siembra sedes desde los puntos de venta y métodos de partida.
+- `20261115100000_enforce_record_permissions.sql` — hace cumplir en RLS los permisos de ver, crear, editar y eliminar contactos, empresas y negocios (`oblicua_private.record_permission`), también en sus valores, cronología, adjuntos y archivos; `superadmin` y `admin` tienen todo. Quien solo ve lo suyo no puede ceder un registro.
+- `20261116090000_user_view_filters.sql` — `user_view_filters`: filtros adicionales por usuario y por vista (pestaña «Todos»/«Mis») de contactos, empresas y negocios; propietario y fecha de creación son fijos.
+- `20261117090000_search_custom_fields.sql` — los buscadores de lista también buscan en campos abiertos (texto, multilínea, número y solo dígitos, incluidos los personalizados) y en el valor de negocios; índices de trigramas (`pg_trgm`) y `custom_value_matches`. Desde 3 caracteres en campos personalizados.
+- `20261118090000_user_table_columns.sql` — `user_table_columns`: columnas adicionales de la tabla por usuario y tipo de registro (botón «+» de las cabeceras).
+- `20261118100000_user_table_column_order.sql` — orden de las columnas por usuario y tipo de registro (arrastre desde la cabecera; la primera queda fija).
+- `20261119090000_custom_field_groups.sql` — grupos de campos por cuenta y objeto (`custom_field_groups`, `custom_fields.group_id`); cada grupo es una caja de la ficha y los campos sin grupo van en «Información clave». Los grupos de cada cuenta son datos, no código.
+- `20261120090000_file_custom_fields.sql` — tipo de campo «Archivos» (`attachments.custom_field_id`: el archivo sigue siendo un adjunto del registro) y `custom_fields.position` para ordenar los campos dentro de su caja.
+- `20261121090000_organization_logos_policies.sql` — corrige las políticas del bucket `organization-logos`: comparaban la carpeta con `organizations.name` y ningún logo se podía subir ni leer. Ahora la carpeta debe ser la de la cuenta y suben `superadmin` y `admin`.
+- `20261122090000_fix_apply_deal_automation.sql` — corrige `apply_deal_automation`: guardaba el resultado con `apply_deal_automation.result`, que PL/pgSQL no admite para variables del `DECLARE` («missing FROM-clause entry»), así que toda ejecución fallaba y se deshacía. La variable pasa a `v_result`.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
 conservando el orden de dependencias y se marcaron como aplicadas con
 `supabase migration repair`, porque sus objetos ya existían en la base.
+
+`a-dev` renumeró `enforce_record_permissions` a `20261115100000` (allí
+`20261115090000` es `locations_payment_methods`). La base tiene el número nuevo y
+esta rama el anterior, así que `db push` se detiene aquí con «Remote migration
+versions not found» hasta unir ese archivo. **No** usar el `migration repair
+--status reverted` que sugiere el mensaje: marcaría como revertida una migración
+aplicada. Mientras tanto, empujar desde una copia temporal de `supabase/` que
+incluya el archivo de `a-dev` (`supabase db push --linked --workdir <copia>`).
 
 Para aplicar: `supabase db push --linked`. Una migración aplicada no se edita:
 los cambios van en una migración nueva.
@@ -933,8 +1034,8 @@ npm run test:integrations
 for t in account_registration contact_module contact_owner activities company_module \
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
-         task_isolation task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module webhooks_api visafacil_deal_automation sales_reports report_exports; do
+         task_isolation record_permissions user_view_filters user_table_columns custom_field_groups file_custom_fields search_custom_fields task_progress google_calendar google_calendar_sync task_reassign task_notifications \
+         product_catalog invoice_module invoice_presets locations_payment_methods organization_logos webhooks_api visafacil_deal_automation sales_reports report_exports; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```

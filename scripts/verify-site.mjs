@@ -25,6 +25,8 @@ const checks = [
   ['Archivos ocultos bloqueados', '/.ftp-deploy-sync-state.json', (r) => r.status === 403],
   ['index.html sin caché', '/', (r) => /no-cache/.test(r.headers.get('cache-control') ?? '')],
   ['No se indexa en buscadores (X-Robots-Tag)', '/', (r) => /noindex/.test(r.headers.get('x-robots-tag') ?? '')],
+  ['Solo HTTPS en visitas siguientes (HSTS)', '/', (r) => /max-age=[1-9]\d*/.test(r.headers.get('strict-transport-security') ?? '')],
+  ['Política de contenido activa (CSP)', '/', (r) => /script-src 'self'/.test(r.headers.get('content-security-policy') ?? '')],
   ['robots.txt publicado', '/robots.txt', async (r) => r.status === 200 && (await r.text()).includes('User-agent')],
 ]
 

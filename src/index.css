@@ -15,7 +15,8 @@
   --color-sidebar-text: #ffffff;
   --color-sidebar-active: #4824e4; /* sección actual del menú */
   --color-sidebar-active-text: #ffffff;
-  --color-header: #333333; /* barra superior — mismo color que sidebar */
+  /* Barra superior: el mismo fondo del menú lateral, como en HubSpot. */
+  --color-header: #333333;
   --color-header-hover: #424242;
   --color-header-text: #ffffff;
   --color-header-border: #424242;
@@ -80,7 +81,7 @@ body {
   --color-canvas: #25262b;
   --color-border: #34353c;
   --color-border-light: #2a2b30;
-  --color-header: #17181b; /* mismo que sidebar en modo oscuro */
+  --color-header: #17181b;
   --color-header-hover: #25262b;
   --color-header-text: #e4e4e7;
   --color-header-border: #25262b;
@@ -127,6 +128,47 @@ body {
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/*
+ * Cajas desplegables de la ficha (<details>). El alto se anima entre 0fr y 1fr
+ * porque no hay transición hacia height: auto en todos los navegadores; sin
+ * ::details-content abren y cierran al instante, como antes.
+ */
+.card-collapse {
+  --card-collapse-time: 250ms;
+  --card-collapse-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.card-collapse::details-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows var(--card-collapse-time) var(--card-collapse-ease),
+    content-visibility var(--card-collapse-time) allow-discrete;
+}
+.card-collapse[open]::details-content {
+  grid-template-rows: 1fr;
+}
+.card-collapse-body {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--card-collapse-time) var(--card-collapse-ease);
+}
+.card-collapse[open] .card-collapse-body {
+  opacity: 1;
+}
+.card-collapse > summary > [aria-hidden='true'] {
+  transition: transform var(--card-collapse-time) var(--card-collapse-ease);
+}
+/* Sin desplazamiento: el contenido solo aparece y se desvanece. */
+@media (prefers-reduced-motion: reduce) {
+  .card-collapse::details-content {
+    transition: content-visibility var(--card-collapse-time) allow-discrete;
+  }
+  .card-collapse > summary > [aria-hidden='true'] {
+    transition: none;
+  }
 }
 
 /* Marcador del editor de texto enriquecido cuando está vacío. */

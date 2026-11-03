@@ -46,7 +46,7 @@ create or replace function public.log_audit_event(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_org_id    uuid;
@@ -66,14 +66,16 @@ begin
 end;
 $$;
 
-grant execute on function public.log_audit_event(text, text, text, text, jsonb) to authenticated;
+-- Solo la llaman funciones definer y triggers: un usuario no puede escribir
+-- entradas a su nombre.
+revoke all on function public.log_audit_event(text, text, text, text, jsonb) from public, anon, authenticated;
 
 -- Función de trigger para contactos, empresas y negocios
 create or replace function public.audit_entity_changes()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_action      text;
@@ -132,8 +134,13 @@ create trigger deals_audit
   after insert or update or delete on public.deals
   for each row execute function public.audit_entity_changes();
 
--- Actualizar las funciones de gestión de equipo para que también registren auditoría
--- invite_member
+revoke all on function public.audit_entity_changes() from public, anon, authenticated;
+
+-- Funciones de gestión de equipo: mismas reglas y firmas que en
+-- 20261108095000_member_invitations.sql (el frontend llama con esos nombres de
+-- parámetro), y además registran auditoría.
+
+-- invite_member: superadmin o admin; nunca a un miembro activo.
 create or replace function public.invite_member(
   p_email      text,
   p_role       text,
@@ -143,137 +150,146 @@ create or replace function public.invite_member(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
-  v_org_id   uuid;
-  v_inv_id   uuid;
-  v_caller   text;
+  v_org_id uuid;
+  v_inv_id uuid;
+  v_email  text := lower(btrim(p_email));
 begin
-  select p.organization_id, p.first_name || ' ' || p.last_name
-  into   v_org_id, v_caller
+  select p.organization_id
+  into   v_org_id
   from   public.profiles p
-  where  p.id = auth.uid()
+  where  p.id = (select auth.uid())
     and  p.role in ('superadmin', 'admin')
     and  p.deleted_at is null;
-  if v_org_id is null then raise exception 'Sin permisos para invitar miembros'; end if;
+  if v_org_id is null then raise exception 'Solo los administradores pueden invitar usuarios'; end if;
+  if p_role not in ('admin', 'manager', 'sales') then raise exception 'Rol inválido'; end if;
+  if exists (
+    select 1 from auth.users u join public.profiles pr on pr.id = u.id
+    where lower(u.email) = v_email and pr.organization_id = v_org_id and pr.deleted_at is null
+  ) then
+    raise exception 'Este correo ya pertenece a un miembro activo de la empresa';
+  end if;
 
   insert into public.member_invitations(organization_id, email, role, first_name, last_name, invited_by)
-  values (v_org_id, lower(btrim(p_email)), p_role, p_first_name, p_last_name, auth.uid())
+  values (
+    v_org_id, v_email, p_role,
+    nullif(btrim(coalesce(p_first_name, '')), ''),
+    nullif(btrim(coalesce(p_last_name,  '')), ''),
+    (select auth.uid())
+  )
   returning id into v_inv_id;
 
-  perform public.log_audit_event('invited', 'user', v_inv_id::text, coalesce(p_first_name || ' ' || p_last_name, p_email),
-    jsonb_build_object('email', p_email, 'role', p_role));
+  perform public.log_audit_event('invited', 'user', v_inv_id::text,
+    coalesce(nullif(btrim(concat_ws(' ', p_first_name, p_last_name)), ''), v_email),
+    jsonb_build_object('email', v_email, 'role', p_role));
 
   return v_inv_id;
 end;
 $$;
+revoke all on function public.invite_member(text, text, text, text) from public, anon;
+grant execute on function public.invite_member(text, text, text, text) to authenticated;
 
--- update_member_role
-create or replace function public.update_member_role(p_member_id uuid, p_new_role text)
+-- update_member_role: solo superadmin, solo roles asignables y nunca el propio.
+create or replace function public.update_member_role(p_member_id uuid, p_role text)
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
-  v_org_id     uuid;
   v_member_name text;
 begin
-  select p.organization_id
-  into   v_org_id
-  from   public.profiles p
-  where  p.id = auth.uid()
-    and  p.role in ('superadmin', 'admin')
-    and  p.deleted_at is null;
-  if v_org_id is null then raise exception 'Sin permisos para cambiar roles'; end if;
-
-  select p.first_name || ' ' || p.last_name into v_member_name
-  from   public.profiles p where p.id = p_member_id and p.organization_id = v_org_id;
-
+  if not oblicua_private.is_superadmin() then
+    raise exception 'Solo el superadministrador puede cambiar roles';
+  end if;
+  if p_role not in ('admin', 'manager', 'sales') then
+    raise exception 'Rol inválido';
+  end if;
   update public.profiles
-  set    role = p_new_role
-  where  id   = p_member_id
-    and  organization_id = v_org_id
-    and  role <> 'superadmin';
+  set    role = p_role, updated_at = now()
+  where  id = p_member_id
+    and  organization_id = oblicua_private.current_organization_id()
+    and  id <> (select auth.uid())
+    and  deleted_at is null
+  returning first_name || ' ' || last_name into v_member_name;
+  if not found then
+    raise exception 'Miembro no encontrado o no pertenece a tu empresa';
+  end if;
 
   perform public.log_audit_event('role_changed', 'user', p_member_id::text, v_member_name,
-    jsonb_build_object('new_role', p_new_role));
+    jsonb_build_object('new_role', p_role));
 end;
 $$;
+revoke all on function public.update_member_role(uuid, text) from public, anon;
+grant execute on function public.update_member_role(uuid, text) to authenticated;
 
--- deactivate_member
+-- deactivate_member: solo superadmin, nunca a sí mismo.
 create or replace function public.deactivate_member(p_member_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
-  v_org_id      uuid;
   v_member_name text;
 begin
-  select p.organization_id
-  into   v_org_id
-  from   public.profiles p
-  where  p.id = auth.uid()
-    and  p.role in ('superadmin', 'admin')
-    and  p.deleted_at is null;
-  if v_org_id is null then raise exception 'Sin permisos'; end if;
-
-  select p.first_name || ' ' || p.last_name into v_member_name
-  from   public.profiles p where p.id = p_member_id and p.organization_id = v_org_id;
-
+  if not oblicua_private.is_superadmin() then
+    raise exception 'Solo el superadministrador puede desactivar miembros';
+  end if;
   update public.profiles
-  set    deleted_at = now(),
-         deleted_by = auth.uid()
-  where  id              = p_member_id
-    and  organization_id = v_org_id
-    and  id             <> auth.uid()
-    and  role           <> 'superadmin';
+  set    deleted_at = now(), deleted_by = (select auth.uid()), updated_at = now()
+  where  id = p_member_id
+    and  organization_id = oblicua_private.current_organization_id()
+    and  id <> (select auth.uid())
+    and  deleted_at is null
+  returning first_name || ' ' || last_name into v_member_name;
+  if not found then
+    raise exception 'Miembro no encontrado o ya desactivado';
+  end if;
 
   perform public.log_audit_event('deactivated', 'user', p_member_id::text, v_member_name);
 end;
 $$;
+revoke all on function public.deactivate_member(uuid) from public, anon;
+grant execute on function public.deactivate_member(uuid) to authenticated;
 
--- reactivate_member
+-- reactivate_member: solo superadmin.
 create or replace function public.reactivate_member(p_member_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
-  v_org_id      uuid;
   v_member_name text;
 begin
-  select p.organization_id
-  into   v_org_id
-  from   public.profiles p
-  where  p.id = auth.uid()
-    and  p.role = 'superadmin'
-    and  p.deleted_at is null;
-  if v_org_id is null then raise exception 'Solo el superadmin puede reactivar miembros'; end if;
-
-  select p.first_name || ' ' || p.last_name into v_member_name
-  from   public.profiles p where p.id = p_member_id and p.organization_id = v_org_id;
-
+  if not oblicua_private.is_superadmin() then
+    raise exception 'Solo el superadministrador puede reactivar miembros';
+  end if;
   update public.profiles
-  set    deleted_at = null,
-         deleted_by = null
-  where  id              = p_member_id
-    and  organization_id = v_org_id;
+  set    deleted_at = null, deleted_by = null, updated_at = now()
+  where  id = p_member_id
+    and  organization_id = oblicua_private.current_organization_id()
+    and  id <> (select auth.uid())
+  returning first_name || ' ' || last_name into v_member_name;
+  if not found then
+    raise exception 'Miembro no encontrado o no pertenece a tu empresa';
+  end if;
 
   perform public.log_audit_event('reactivated', 'user', p_member_id::text, v_member_name);
 end;
 $$;
+revoke all on function public.reactivate_member(uuid) from public, anon;
+grant execute on function public.reactivate_member(uuid) to authenticated;
 
--- save_role_permissions con auditoría
+-- save_role_permissions con auditoría (esquema v1; 20261109120000 la reemplaza).
 create or replace function public.save_role_permissions(p_permissions jsonb)
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_org_id uuid;
@@ -282,18 +298,19 @@ begin
   select p.organization_id
   into   v_org_id
   from   public.profiles p
-  where  p.id = auth.uid()
+  where  p.id = (select auth.uid())
     and  p.role = 'superadmin'
     and  p.deleted_at is null;
   if v_org_id is null then raise exception 'Solo el superadmin puede modificar permisos'; end if;
 
   for v_perm in select * from jsonb_array_elements(p_permissions)
   loop
+    if v_perm->>'role' not in ('admin', 'manager', 'sales') then continue; end if;
     update public.role_permissions
     set
-      contact_permission = (v_perm->>'contact')::public.permission_level,
-      company_permission = (v_perm->>'company')::public.permission_level,
-      deal_permission    = (v_perm->>'deal')::public.permission_level,
+      contact_permission = (v_perm->>'contact'),
+      company_permission = (v_perm->>'company'),
+      deal_permission    = (v_perm->>'deal'),
       can_manage_team    = (v_perm->>'canManageTeam')::boolean,
       can_export         = (v_perm->>'canExport')::boolean
     where organization_id = v_org_id
@@ -304,5 +321,7 @@ begin
     p_permissions);
 end;
 $$;
+revoke all on function public.save_role_permissions(jsonb) from public, anon;
+grant execute on function public.save_role_permissions(jsonb) to authenticated;
 
 commit;

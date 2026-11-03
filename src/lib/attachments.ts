@@ -33,14 +33,16 @@ export type Attachment = {
   createdBy: string
   /** Nota de la que viene el adjunto, si se adjuntó al escribirla. */
   activityId?: string
+  /** Campo de tipo «Archivos» al que pertenece. */
+  customFieldId?: string
 }
 
 type AttachmentRow = {
   id: string; contact_id: string | null; company_id: string | null; deal_id: string | null
   file_name: string; mime_type: string; size_bytes: number; storage_path: string; created_at: string; created_by: string
-  activity_id: string | null
+  activity_id: string | null; custom_field_id: string | null
 }
-const COLUMNS = 'id,contact_id,company_id,deal_id,file_name,mime_type,size_bytes,storage_path,created_at,created_by,activity_id'
+const COLUMNS = 'id,contact_id,company_id,deal_id,file_name,mime_type,size_bytes,storage_path,created_at,created_by,activity_id,custom_field_id'
 
 function fromRow(row: AttachmentRow): Attachment {
   return {
@@ -49,7 +51,7 @@ function fromRow(row: AttachmentRow): Attachment {
     objectId: (row.deal_id ?? row.company_id ?? row.contact_id)!,
     fileName: row.file_name, mimeType: row.mime_type, sizeBytes: Number(row.size_bytes),
     storagePath: row.storage_path, createdAt: row.created_at, createdBy: row.created_by,
-    activityId: row.activity_id ?? undefined,
+    activityId: row.activity_id ?? undefined, customFieldId: row.custom_field_id ?? undefined,
   }
 }
 
@@ -92,7 +94,7 @@ export async function loadAttachmentsFor(activityIds: string[], attachmentIds: s
 }
 
 /** Sube el archivo al bucket privado y registra la fila que lo asocia al registro. */
-export async function uploadAttachment(organizationId: string, userId: string, objectType: AssociableType, objectId: string, file: File, activityId?: string) {
+export async function uploadAttachment(organizationId: string, userId: string, objectType: AssociableType, objectId: string, file: File, activityId?: string, customFieldId?: string) {
   const contentType = MIME_BY_EXTENSION[extensionOf(file.name)]
   // El nombre del objeto no lleva caracteres que Storage rechace; el nombre original queda en la tabla.
   const safeName = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-120)
@@ -102,7 +104,7 @@ export async function uploadAttachment(organizationId: string, userId: string, o
   const { data, error } = await supabase.from('attachments').insert({
     organization_id: organizationId, created_by: userId, [`${objectType}_id`]: objectId,
     storage_path: path, file_name: file.name, mime_type: contentType, size_bytes: file.size,
-    activity_id: activityId ?? null,
+    activity_id: activityId ?? null, custom_field_id: customFieldId ?? null,
   }).select(COLUMNS).single()
   if (error) throw error
   return fromRow(data as AttachmentRow)

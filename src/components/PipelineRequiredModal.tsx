@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { Button, Modal } from './ui'
 
 /** Un negocio necesita un pipeline: si la cuenta no tiene ninguno, se explica y se lleva a configurarlo. */

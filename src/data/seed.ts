@@ -7,7 +7,6 @@ import type {
   CustomValues,
   PermissionSet,
   Product,
-  Quote,
   Role,
   User,
 } from '../types'
@@ -107,66 +106,6 @@ export const products: Product[] = [
   { id: 'p7', name: 'Hosting y monitoreo', description: 'Infraestructura administrada.', unitPrice: 950000, unit: 'mes', taxRate: 19, active: false },
 ]
 
-export const quotes: Quote[] = [
-  {
-    id: 'q1',
-    number: 'COT-2026-014',
-    title: 'Portal de pacientes — Fase 1',
-    dealId: 'd2',
-    contactId: 'c1',
-    companyId: 'co2',
-    ownerId: 'u1',
-    status: 'Enviada',
-    createdAt: '2026-08-18',
-    expiresAt: '2026-09-18',
-    sentAt: '2026-08-21',
-    taxPct: 19,
-    terms: 'Anticipo del 50% para iniciar. Saldo contra entrega de la fase 1.',
-    notes: 'Incluye dos rondas de ajustes por pantalla.',
-    lineItems: [
-      { id: 'li1', productId: 'p1', name: 'Diseño UX/UI', description: '8 pantallas del portal.', quantity: 8, unitPrice: 850000, discountPct: 0 },
-      { id: 'li2', productId: 'p2', name: 'Desarrollo frontend', quantity: 30, unitPrice: 180000, discountPct: 10 },
-      { id: 'li3', productId: 'p3', name: 'Desarrollo backend', quantity: 20, unitPrice: 200000, discountPct: 0 },
-    ],
-  },
-  {
-    id: 'q2',
-    number: 'COT-2026-011',
-    title: 'Funciones adicionales agosto',
-    dealId: 'd4',
-    contactId: 'c7',
-    companyId: 'co4',
-    ownerId: 'u3',
-    status: 'Aceptada',
-    createdAt: '2026-08-02',
-    expiresAt: '2026-09-02',
-    sentAt: '2026-08-03',
-    decidedAt: '2026-08-09',
-    taxPct: 19,
-    terms: 'Pago a 30 días contra factura.',
-    lineItems: [
-      { id: 'li4', productId: 'p2', name: 'Desarrollo frontend', quantity: 15, unitPrice: 180000, discountPct: 0 },
-      { id: 'li5', productId: 'p6', name: 'Capacitación al equipo', quantity: 1, unitPrice: 1200000, discountPct: 0 },
-    ],
-  },
-  {
-    id: 'q3',
-    number: 'COT-2026-016',
-    title: 'Acompañamiento IA — propuesta inicial',
-    dealId: 'd5',
-    contactId: 'c5',
-    companyId: 'co5',
-    ownerId: 'u2',
-    status: 'Borrador',
-    createdAt: '2026-08-20',
-    expiresAt: '2026-09-20',
-    taxPct: 19,
-    lineItems: [
-      { id: 'li6', productId: 'p4', name: 'Agente IA a la medida', quantity: 1, unitPrice: 12000000, discountPct: 5 },
-      { id: 'li7', productId: 'p5', name: 'Soporte mensual', quantity: 3, unitPrice: 2400000, discountPct: 0 },
-    ],
-  },
-]
 
 export const comments: Comment[] = [
   { id: 'cm1', activityId: 'a2', authorId: 'u2', body: 'Ojo: el comité médico se reúne los martes, conviene agendar la presentación después de esa fecha.', createdAt: '2026-08-20T14:02:00' },

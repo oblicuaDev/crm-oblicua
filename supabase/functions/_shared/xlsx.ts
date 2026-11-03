@@ -1,34 +1,50 @@
 // Escritor mínimo de libros .xlsx (Office Open XML), compartido por el navegador
 // y las Edge Functions. Sin dependencias: quien lo usa entrega la función que
-// comprime (fflate.zipSync en ambos lados). Solo lo que necesitan los informes:
-// varias hojas, encabezado en negrita y fijo, fila de totales, anchos de
-// columna, pesos, cantidades y porcentajes. Los textos van como inlineStr.
+// comprime (fflate.zipSync en ambos lados). Lo que necesitan los informes y la
+// plantilla de importación: varias hojas, encabezado fijo (en negrita o sobre
+// fondo oscuro), fila de totales, anchos de columna, pesos, cantidades,
+// porcentajes, fechas y listas desplegables. Los textos van como inlineStr.
+// La lectura de archivos está en src/lib/xlsxRead.ts.
 
 export type XlsxCell = string | number | null | undefined
-export type XlsxColumnType = 'text' | 'money' | 'number' | 'percent'
-export type XlsxColumn = { header: string; type?: XlsxColumnType; width?: number }
+export type XlsxColumnType = 'text' | 'money' | 'number' | 'percent' | 'date'
+export type XlsxColumn = {
+  header: string
+  type?: XlsxColumnType
+  width?: number
+  /** Lista desplegable en las filas de datos (validación de Excel). */
+  choices?: string[]
+  /** La lista admite la celda vacía (por defecto sí). */
+  allowBlank?: boolean
+}
 export type XlsxSheet = {
   name: string
   columns: XlsxColumn[]
   rows: XlsxCell[][]
   /** Última fila en negrita (p. ej. «Totales»). */
   totals?: XlsxCell[]
+  /** Encabezado en negrita (por defecto) o en blanco sobre fondo oscuro. */
+  header?: 'bold' | 'dark'
+  /** Filas de datos con listas desplegables y formato de fecha, aunque estén vacías (plantillas). */
+  inputRows?: number
 }
 
 const encoder = new TextEncoder()
 
 // Estilos (índices de cellXfs en styles.xml): 0 normal, 1 negrita, 2 pesos,
-// 3 pesos en negrita, 4 cantidad, 5 cantidad en negrita, 6 porcentaje, 7 porcentaje en negrita.
-const STYLE: Record<XlsxColumnType, [number, number]> = { text: [0, 1], money: [2, 3], number: [4, 5], percent: [6, 7] }
+// 3 pesos en negrita, 4 cantidad, 5 cantidad en negrita, 6 porcentaje, 7 porcentaje en negrita,
+// 8 fecha, 9 fecha en negrita, 10 encabezado blanco sobre fondo oscuro.
+const STYLE: Record<XlsxColumnType, [number, number]> = { text: [0, 1], money: [2, 3], number: [4, 5], percent: [6, 7], date: [8, 9] }
+const DARK_HEADER = 10
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="#,##0.###"/><numFmt numFmtId="166" formatCode="0.0%"/></numFmts>
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="#,##0.###"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="yyyy\\-mm\\-dd"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF33475B"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="11">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
@@ -37,6 +53,9 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="165" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
 <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="166" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="167" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
 </cellXfs>
 </styleSheet>`
 
@@ -71,15 +90,34 @@ function cellXml(value: XlsxCell, ref: string, style: number) {
   return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xmlText(value.slice(0, 32767))}</t></is></c>`
 }
 
+/**
+ * Listas desplegables. La lista va escrita en la fórmula, separada por comas y
+ * con máximo 255 caracteres: si no cabe o una opción lleva coma o comillas, la
+ * columna queda sin lista (la importación valida igual).
+ */
+function validationsXml(sheet: XlsxSheet) {
+  const lastRow = Math.max(sheet.inputRows ?? 0, sheet.rows.length) + 1
+  const items = sheet.columns.flatMap((column, index) => {
+    const choices = (column.choices ?? []).map((choice) => choice.trim()).filter(Boolean)
+    const list = choices.join(',')
+    if (!list || list.length > 255 || choices.some((choice) => /[",]/.test(choice)) || lastRow < 2) return []
+    const ref = `${columnName(index)}2:${columnName(index)}${lastRow}`
+    return [`<dataValidation type="list" allowBlank="${column.allowBlank === false ? 0 : 1}" showErrorMessage="1" sqref="${ref}"><formula1>"${xmlText(list)}"</formula1></dataValidation>`]
+  })
+  return items.length ? `<dataValidations count="${items.length}">${items.join('')}</dataValidations>` : ''
+}
+
 function sheetXml(sheet: XlsxSheet) {
   const parts: string[] = []
+  // Una columna de fecha lleva el formato también en sus celdas vacías (lo que se escriba ahí).
   const cols = sheet.columns.map((column, index) =>
-    `<col min="${index + 1}" max="${index + 1}" width="${column.width ?? Math.min(48, Math.max(12, column.header.length + 4))}" customWidth="1"/>`).join('')
+    `<col min="${index + 1}" max="${index + 1}" width="${column.width ?? Math.min(48, Math.max(12, column.header.length + 4))}" customWidth="1"${column.type === 'date' ? ` style="${STYLE.date[0]}"` : ''}/>`).join('')
   parts.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>',
     `<cols>${cols}</cols>`, '<sheetData>')
-  parts.push(`<row r="1">${sheet.columns.map((column, index) => cellXml(column.header, `${columnName(index)}1`, 1)).join('')}</row>`)
+  const headerStyle = sheet.header === 'dark' ? DARK_HEADER : 1
+  parts.push(`<row r="1">${sheet.columns.map((column, index) => cellXml(column.header, `${columnName(index)}1`, headerStyle)).join('')}</row>`)
   const all = sheet.totals ? [...sheet.rows, sheet.totals] : sheet.rows
   all.forEach((row, rowIndex) => {
     const r = rowIndex + 2
@@ -89,7 +127,7 @@ function sheetXml(sheet: XlsxSheet) {
       return cellXml(value, `${columnName(index)}${r}`, bold ? strong : normal)
     }).join('')}</row>`)
   })
-  parts.push('</sheetData></worksheet>')
+  parts.push('</sheetData>', validationsXml(sheet), '</worksheet>')
   return parts.join('')
 }
 

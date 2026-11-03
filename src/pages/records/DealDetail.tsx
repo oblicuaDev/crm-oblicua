@@ -6,28 +6,31 @@ import DealFields from '../../components/DealFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
+import RecordTabs from '../../components/record/RecordTabs'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
-import { AboutCard, ActivityTimeline, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
-import { Avatar, Card, cop, RecordSkeleton } from '../../components/ui'
+import { AboutCard, FieldGroupCards, AssociationCard, RecordActions, RecordGrid, type Related } from '../../components/record/RecordParts'
+import { Avatar, Card, RecordSkeleton } from '../../components/ui'
+import { cop, formatDate, formatDateTime } from '../../lib/format'
 import { companyInitials } from '../../lib/initials'
-import { quoteTotals } from '../../types'
+import { QUOTE_STATUS_LABELS } from '../../types'
+import { useQuoteList } from '../../hooks/useQuotes'
 import { useRecord } from '../../hooks/useRecordData'
 
 export default function DealDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const { stageById, pipelineById, quotesForDeal } = useCrm()
+  const { stageById, pipelineById, userById } = useCrm()
   const { record: deal, loading: dealLoading } = useRecord('deal', id)
+  const quotes = useQuoteList({ record: { type: 'deal', id }, sort: 'issueDate', desc: true }, 0, 20, Boolean(id))
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
   if (!deal && dealLoading) return <RecordSkeleton label="Cargando negocio…" />
   if (!deal) return <div className="p-6 text-sm text-navy-500">{'Negocio no encontrado.'} <Link to="/deals" className="text-link-500">Volver a negocios</Link></div>
 
   const stage = stageById(deal.stageId)
-  // Las cotizaciones siguen siendo de prototipo (en memoria).
-  const relatedQuotes: Related[] = quotesForDeal(deal.id).map((q) => ({ id: q.id, title: q.title, subtitle: `${q.number} · ${cop.format(quoteTotals(q).total)} · ${q.status}`, to: `/quotes/${q.id}` }))
+  const relatedQuotes: Related[] = quotes.quotes.map((q) => ({ id: q.id, title: q.title, subtitle: `${q.number} · ${cop.format(q.total)} · ${QUOTE_STATUS_LABELS[q.status]}`, to: `/quotes/${q.id}` }))
 
   return <>
     <RecordGrid
@@ -43,10 +46,21 @@ export default function DealDetail() {
         </Card>
         <AboutCard>
           <DealFields deal={deal} />
-          <CustomFields objectType="deal" objectId={deal.id} hideEmpty />
+          <CustomFields objectType="deal" objectId={deal.id} groupId={null} hideEmpty />
         </AboutCard>
+        <FieldGroupCards objectType="deal" objectId={deal.id} />
       </>}
-      center={<ActivityTimeline objectType="deal" objectId={deal.id} description="Notas y actividades relacionadas con este negocio." />}
+      center={<RecordTabs objectType="deal" objectId={deal.id} showActivity={Boolean(noteOpen) || taskOpen}
+        description="Notas, llamadas, reuniones y tareas relacionadas con este negocio."
+        info={[
+          { label: 'Nombre del negocio', value: deal.name },
+          { label: 'Valor del negocio', value: cop.format(deal.amount) },
+          { label: 'Pipeline', value: pipelineById(deal.pipelineId)?.name ?? '—' },
+          { label: 'Etapa del negocio', value: stage?.name ?? '—' },
+          { label: 'Propietario del negocio', value: userById(deal.ownerId)?.name ?? '—' },
+          { label: 'Fecha de creación', value: formatDate(deal.createdAt) },
+          { label: 'Fecha de última actividad', value: deal.lastActivityAt ? formatDateTime(deal.lastActivityAt) : '—' },
+        ]} />}
       right={<>
         <RecordAssociations sourceType="deal" sourceId={deal.id} targets={['contact', 'company']} />
         <RecordTasks objectType="deal" objectId={deal.id} onAdd={() => setTaskOpen(true)} />

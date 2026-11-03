@@ -160,13 +160,32 @@ alter table public.invoices disable trigger invoices_validate, disable trigger i
 alter table public.invoice_items disable trigger invoice_items_validate;
 
 -- ─── Configuración ───────────────────────────────────────────────────────────
-insert into public.custom_fields(id, organization_id, object_type, field_key, label, field_type, options, description, created_by)
-select s.id, :'org', s.object_type, s.field_key, s.label, s.field_type, s.options, s.description, :'owner'
+-- Los campos que el CRM ya tiene se respetan (etiqueta, tipo, caja y orden los
+-- define la cuenta); solo se crean los que faltan, en la caja que trae la
+-- transformación si la cuenta la tiene.
+insert into public.custom_fields(id, organization_id, object_type, field_key, label, field_type, options, description,
+  admin_only, group_id, created_by)
+select s.id, :'org', s.object_type, s.field_key, s.label, s.field_type, s.options, s.description, coalesce(s.admin_only, false),
+  (select g.id from public.custom_field_groups g where g.organization_id = :'org' and g.deleted_at is null
+     and g.object_type = s.object_type and g.name = s.group_name),
+  :'owner'
 from hubspot_stage.custom_fields s
 where not exists (
   select 1 from public.custom_fields f where f.organization_id = :'org' and f.deleted_at is null
     and f.object_type = s.object_type and f.field_key = s.field_key)
 on conflict (id) do nothing;
+-- Un campo que debe ser solo para administradores lo es aunque ya existiera.
+update public.custom_fields f set admin_only = true
+from hubspot_stage.custom_fields s
+where s.admin_only and f.organization_id = :'org' and f.deleted_at is null and not f.admin_only
+  and f.object_type = s.object_type and f.field_key = s.field_key;
+-- Las listas que ya existen reciben las opciones nuevas que traiga HubSpot (si no, la
+-- validación rechazaría esos valores).
+update public.custom_fields f set options = f.options || array(
+    select o from unnest(s.options) with ordinality as t(o, n) where o <> all(f.options) order by n)
+from hubspot_stage.custom_fields s
+where f.organization_id = :'org' and f.deleted_at is null and f.field_type = 'select' and s.field_type = 'select'
+  and f.object_type = s.object_type and f.field_key = s.field_key and not (s.options <@ f.options);
 
 insert into public.pipelines(id, organization_id, name, position, created_by)
 select id, :'org', name, position, :'owner' from hubspot_stage.pipelines
@@ -282,11 +301,14 @@ select id, :'org', invoice_id, product_id, position, name, description, quantity
 from hubspot_stage.invoice_items
 on conflict (id) do nothing;
 
+-- Los archivos de una propiedad de archivo de HubSpot van a su campo (tipo «Archivos»).
 insert into public.attachments(id, organization_id, contact_id, company_id, deal_id, activity_id, storage_path, file_name,
-  mime_type, size_bytes, created_at, created_by)
-select id, :'org', contact_id, company_id, deal_id, activity_id, :'org' || '/' || object_path, file_name,
-  mime_type, size_bytes, coalesce(created_at, now()), :'owner'
-from hubspot_stage.attachments where bucket = 'record-attachments'
+  mime_type, size_bytes, created_at, created_by, custom_field_id)
+select a.id, :'org', a.contact_id, a.company_id, a.deal_id, a.activity_id, :'org' || '/' || a.object_path, a.file_name,
+  a.mime_type, a.size_bytes, coalesce(a.created_at, now()), :'owner',
+  (select f.id from public.custom_fields f where f.organization_id = :'org' and f.deleted_at is null and f.field_type = 'file'
+     and f.field_key = a.field_key and f.object_type = case when a.deal_id is not null then 'deal' else 'contact' end)
+from hubspot_stage.attachments a where a.bucket = 'record-attachments'
 on conflict (id) do nothing;
 
 -- ─── Ajustes de la importación (el archivo histórico se carga al final, en lotes) ───

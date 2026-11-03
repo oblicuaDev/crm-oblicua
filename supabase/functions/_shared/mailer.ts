@@ -12,10 +12,12 @@ export type OutgoingEmail = {
   subject: string
   content: EmailContent
   replyTo?: string
+  /** Archivos adjuntos (p. ej. el PDF de una factura). */
+  attachments?: { filename: string; content: Uint8Array; contentType: string }[]
 }
 
 /** Envía un correo con la plantilla base; devuelve el id del mensaje del servidor SMTP. */
-export async function sendTemplatedEmail({ to, subject, content, replyTo }: OutgoingEmail): Promise<string> {
+export async function sendTemplatedEmail({ to, subject, content, replyTo, attachments }: OutgoingEmail): Promise<string> {
   const port = Number(Deno.env.get('SMTP_PORT') ?? '465')
   const user = Deno.env.get('SMTP_USER') ?? ''
   const transporter = nodemailer.createTransport({
@@ -34,6 +36,7 @@ export async function sendTemplatedEmail({ to, subject, content, replyTo }: Outg
     subject,
     html: renderEmailHtml(content),
     text: renderEmailText(content),
+    attachments,
   })
   return info.messageId
 }

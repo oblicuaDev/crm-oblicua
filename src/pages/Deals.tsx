@@ -16,7 +16,8 @@ import RecordListPage, { NameCell, type ListColumn } from '../components/list/Re
 import { dealErrorMessage } from '../lib/dealRepository'
 import { dealImportConfig } from '../lib/recordExcel'
 import { companyInitials } from '../lib/initials'
-import { Avatar, Select, Skeleton, Tooltip, cop, formatDateTime } from '../components/ui'
+import { Avatar, Select, Skeleton, Tooltip } from '../components/ui'
+import { cop, formatDateTime } from '../lib/format'
 import type { ListQuery } from '../lib/recordQueries'
 import type { Deal, PipelineStage } from '../types'
 
@@ -77,10 +78,10 @@ export default function Deals() {
   </>
 
   return <RecordListPage
-    objectType="deal" title="Negocios" subtitle="Oportunidades de venta y la etapa en la que avanzan." plural="negocios"
+    objectType="deal" title="Negocios" subtitle="Oportunidades de venta y la etapa en la que avanzan." plural="negocios" allLabel="Todos los negocios" mineLabel="Mis negocios"
     addLabel="Agregar negocios" ownerLabel="Propietario del negocio"
     baseQuery={{ pipelineId: activePipeline || undefined }} error={configError}
-    searchPlaceholder="Buscar por nombre del negocio"
+    searchPlaceholder="Buscar en todos los campos"
     columns={columns}
     emptyMessage={pipelines.length ? 'Aún no hay negocios. Agrega el primero para comenzar.' : 'Configura un pipeline para empezar a crear negocios.'}
     toolbarExtra={toolbar}

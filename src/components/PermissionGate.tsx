@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { ObjectType } from '../types'
 
 /**

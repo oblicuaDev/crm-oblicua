@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
 
-export default function OrganizationLogo() {
+export default function OrganizationLogo({ className = 'w-8 h-8 rounded object-contain shrink-0' }: { className?: string }) {
   const { organization } = useAuth()
   const path = organization?.logo_path
   const [image, setImage] = useState<{ path: string; url: string } | null>(null)
@@ -15,5 +15,5 @@ export default function OrganizationLogo() {
     return () => { cancelled = true }
   }, [path])
   if (!path || image?.path !== path) return null
-  return <img src={image.url} alt={`Logo de ${organization?.name}`} className="w-8 h-8 rounded object-contain shrink-0" />
+  return <img src={image.url} alt={`Logo de ${organization?.name}`} className={className} />
 }

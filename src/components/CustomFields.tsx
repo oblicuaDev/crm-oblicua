@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { fieldInputProps } from '../lib/customFields'
+import { FileFields } from './record/RecordAttachments'
 import { Input, Select, Textarea } from './ui'
 import type { CustomField, ObjectType } from '../types'
 
@@ -48,10 +49,20 @@ function EditableField({ field, stored, save }: { field: CustomField; stored: st
   </div>
 }
 
-export default function CustomFields({ objectType, objectId, hideEmpty = false }: { objectType: ObjectType; objectId: string; hideEmpty?: boolean }) {
+export default function CustomFields({ objectType, objectId, hideEmpty = false, groupId }: {
+  objectType: ObjectType
+  objectId: string
+  hideEmpty?: boolean
+  /** Solo los campos de este grupo; null, los que no tienen grupo; sin indicar, todos. */
+  groupId?: string | null
+}) {
   const { fieldsFor, valuesFor, setCustomValue } = useCrm()
-  const fields = fieldsFor(objectType)
+  const fields = fieldsFor(objectType).filter((field) => groupId === undefined || (field.groupId ?? null) === groupId)
   const values = valuesFor(objectType, objectId)
   if (fields.length === 0) return hideEmpty ? null : <p className="text-xs text-navy-500">No hay campos personalizados. <Link to="/settings/fields" className="text-link-500">Crear uno</Link></p>
-  return <div className="space-y-3">{fields.map((field) => <EditableField key={field.id} field={field} stored={values[field.key] ?? ''} save={(value) => setCustomValue(objectType, objectId, field.key, value)} />)}</div>
+  const fileFields = fields.filter((field) => field.type === 'file')
+  return <div className="space-y-3">
+    {fields.filter((field) => field.type !== 'file').map((field) => <EditableField key={field.id} field={field} stored={values[field.key] ?? ''} save={(value) => setCustomValue(objectType, objectId, field.key, value)} />)}
+    {fileFields.length > 0 && <FileFields objectType={objectType} objectId={objectId} fields={fileFields} />}
+  </div>
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { Pagination } from '../../components/list/RecordListPage'
-import { Badge, Button, Card, ConfirmDialog, Drawer, Input, Label, Modal, Select, formatDateTime } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog, Drawer, Input, Label, Modal, Select } from '../../components/ui'
+import { formatDateTime } from '../../lib/format'
 import {
   API_BASE_URL, API_SCOPES, WEBHOOK_EVENT_GROUPS, WEBHOOK_EVENT_LABELS, WEBHOOK_STANDARD_PROPERTIES, archiveEndpoint, createApiKey, createEndpoint,
   integrationErrorMessage, loadApiKeys, loadApiRequests, loadDeliveries, loadEndpoints, retryDelivery, revealSecret, revokeApiKey, rotateSecret,
@@ -154,7 +155,7 @@ function EndpointDrawer({ endpoint, onClose, onSaved }: { endpoint?: WebhookEndp
   function propertyOptions(object: WebhookObject) {
     const options = [
       ...WEBHOOK_STANDARD_PROPERTIES[object],
-      ...(object === 'product' ? [] : fieldsFor(object).map((field) => ({ value: field.key, label: field.label }))),
+      ...(object === 'product' ? [] : fieldsFor(object).filter((field) => field.type !== 'file').map((field) => ({ value: field.key, label: field.label }))),
     ].map((option) => ({ value: `${object}.${option.value}`, label: option.label }))
     const orphans = form.properties.filter((p) => p.startsWith(`${object}.`) && !options.some((option) => option.value === p))
     return [...options, ...orphans.map((value) => ({ value, label: value.slice(object.length + 1) }))]

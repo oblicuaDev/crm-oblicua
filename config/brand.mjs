@@ -182,12 +182,10 @@ export function brandPlugin(brand, { siteUrl } = {}) {
         for (const [key, value] of Object.entries(placeholders)) html = html.replaceAll(key, escapeHtml(value))
         const tags = [{ tag: 'style', attrs: { id: 'brand' }, children: brandCss(brand), injectTo: 'head' }]
         if (brand.fonts?.stylesheet) {
-          // Sin bloquear el primer dibujo: se pide ya (preload) y se aplica al llegar;
-          // mientras tanto se ve la fuente de respaldo (display=swap).
-          tags.push(
-            { tag: 'link', attrs: { rel: 'preload', as: 'style', href: brand.fonts.stylesheet }, injectTo: 'head' },
-            { tag: 'link', attrs: { rel: 'stylesheet', href: brand.fonts.stylesheet, media: 'print', onload: "this.media='all'" }, injectTo: 'head' },
-          )
+          // Hoja normal: el truco de media="print" con onload es un manejador en línea
+          // y la CSP (public/.htaccess) lo bloquea, dejando la marca sin su fuente.
+          // Solo espera el CSS de Google; los archivos de fuente no bloquean (display=swap).
+          tags.push({ tag: 'link', attrs: { rel: 'stylesheet', href: brand.fonts.stylesheet }, injectTo: 'head' })
         }
         // Las vistas previas de enlaces (WhatsApp, Slack) exigen og:url y og:image absolutos.
         if (siteUrl) {

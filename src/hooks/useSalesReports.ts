@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useCrm } from '../context/CrmContext'
 import {
   fetchInvoiceReport, fetchProductSales, fetchSalesReport,

@@ -33,6 +33,7 @@ los atajos de etapa son propios del CRM.
 | `deal.stage_changed` | deal | Cambia de etapa (o de pipeline). `previous`: `pipeline_id`, `stage_id`, `stage_outcome` anteriores |
 | `deal.won` / `deal.lost` | deal | Pasa a una etapa de *cierre ganado* / *perdido* desde una que no lo era. `previous`: `stage_id`, `stage_outcome` |
 | `invoice.issued` / `invoice.paid` / `invoice.cancelled` | invoice | La factura se emite, se paga o se anula. `previous`: `status` |
+| `quote.sent` / `quote.accepted` / `quote.rejected` | quote | La cotización se envía, se acepta o se rechaza. `previous`: `status` |
 | `task.created` / `task.completed` | task | Se crea una tarea / pasa a «Terminada». `previous` en completed: `status` |
 | `webhook.test` | — | Botón «Enviar prueba» de un destino |
 
@@ -185,6 +186,8 @@ Cada llave tiene permisos:
 | `tasks:write` | `POST /tasks` |
 | `invoices:read` | `GET /invoices`, `GET /invoices/:id`, `GET /products` |
 | `invoices:write` | `POST /invoices` |
+| `quotes:read` | `GET /quotes`, `GET /quotes/:id` (filtros `number`, `status`, `contact_id`, `company_id`, `deal_id`) |
+| `quotes:write` | `POST /quotes`: `title`, cliente, `items` como facturas; número automático; `status` `draft` o `sent` (no envía el correo) |
 
 **Fechas:** donde se pide fecha y hora se acepta ISO 8601 o milisegundos Unix
 (número o texto, como los envían HubSpot y Retell); los días son `YYYY-MM-DD`

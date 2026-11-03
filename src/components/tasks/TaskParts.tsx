@@ -4,7 +4,8 @@ import { useToast } from '../../context/ToastContext'
 import { taskErrorMessage } from '../../lib/taskRepository'
 import type { Task } from '../../types'
 import { dueState, formatProgress } from '../../lib/taskDisplay'
-import { Avatar, Tooltip, formatDateTime } from '../ui'
+import { Avatar, Tooltip } from '../ui'
+import { formatDateTime } from '../../lib/format'
 
 export function ProgressBar({ value, className = '' }: { value: number; className?: string }) {
   return <div className={`flex items-center gap-2 ${className}`}>

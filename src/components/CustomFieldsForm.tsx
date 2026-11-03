@@ -3,11 +3,13 @@ import { fieldInputProps } from '../lib/customFields'
 import { Input, Select, Textarea } from './ui'
 
 /** Campos personalizados en formularios de creación (contactos, empresas…). */
-export default function CustomFieldsForm({ fields, values, onChange }: {
+export default function CustomFieldsForm({ fields: allFields, values, onChange }: {
   fields: CustomField[]
   values: Record<string, string>
   onChange: (key: string, value: string) => void
 }) {
+  // Los archivos se adjuntan en la ficha: el registro aún no existe.
+  const fields = allFields.filter((field) => field.type !== 'file')
   if (fields.length === 0) return null
   return <div className="border-t border-border-light pt-4 space-y-3">
     <p className="text-sm font-semibold text-navy-700">Campos personalizados</p>

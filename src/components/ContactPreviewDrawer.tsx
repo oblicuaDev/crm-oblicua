@@ -5,7 +5,8 @@ import { RecordActions } from './record/RecordParts'
 import { Link } from 'react-router-dom'
 import CustomFields from './CustomFields'
 import RecordOwnerSelect from './RecordOwnerSelect'
-import { Avatar, Drawer, Field, formatDate, formatDateTime } from './ui'
+import { Avatar, Drawer, Field } from './ui'
+import { formatDate, formatDateTime } from '../lib/format'
 import { useRecord } from '../hooks/useRecordData'
 
 export default function ContactPreviewDrawer({ contactId, onClose }: { contactId: string | null; onClose: () => void }) {

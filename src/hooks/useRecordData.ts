@@ -23,11 +23,8 @@ export function useRecordTimeline(type: AssociableType, id: string) {
   const [error, setError] = useState('')
   const [pages, setPages] = useState(1)
 
-  // Trae los adjuntos que muestran las notas y las actividades de adjunto de la página.
-  const attachmentsOf = (activities: Activity[]) => loadAttachmentsFor(
-    activities.filter((a) => a.type === 'note').map((a) => a.id),
-    activities.filter((a) => a.type === 'attachment' && a.relatedId).map((a) => a.relatedId!),
-  )
+  // Trae los adjuntos que muestran las notas de la página.
+  const attachmentsOf = (activities: Activity[]) => loadAttachmentsFor(activities.filter((a) => a.type === 'note').map((a) => a.id), [])
 
   // Primera carga y recargas: conserva las páginas que el usuario ya abrió.
   useEffect(() => {
@@ -74,18 +71,18 @@ export function useRecordTimeline(type: AssociableType, id: string) {
 export function useRecordLinks(type: LinkableType, id: string) {
   const { revisionOf } = useCrm()
   const revision = revisionOf(type, id)
-  const [links, setLinks] = useState<{ type: LinkableType; id: string }[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  // Carga en curso mientras lo cargado no corresponda al registro y la revisión actuales.
+  const key = `${type}:${id}:${revision}`
+  const [state, setState] = useState<{ key: string; links: { type: LinkableType; id: string }[]; error: string }>({ key: '', links: [], error: '' })
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
     loadRecordLinks(type, id)
-      .then((loaded) => { if (!cancelled) { setLinks(loaded); setError('') } })
-      .catch(() => { if (!cancelled) setError('No se pudieron cargar las asociaciones.') })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .then((loaded) => { if (!cancelled) setState({ key, links: loaded, error: '' }) })
+      .catch(() => { if (!cancelled) setState((prev) => ({ key, links: prev.links, error: 'No se pudieron cargar las asociaciones.' })) })
     return () => { cancelled = true }
-  }, [type, id, revision])
+  }, [type, id, key])
+  const { links, error } = state
+  const loading = state.key !== key
   const idsOf = useCallback((target: LinkableType) => links.filter((l) => l.type === target).map((l) => l.id), [links])
   return { links, idsOf, loading, error }
 }
@@ -94,18 +91,18 @@ export function useRecordLinks(type: LinkableType, id: string) {
 export function useRecordAttachments(type: AssociableType, id: string) {
   const { revisionOf } = useCrm()
   const revision = revisionOf(type, id)
-  const [items, setItems] = useState<Attachment[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  // Carga en curso mientras lo cargado no corresponda al registro y la revisión actuales.
+  const key = `${type}:${id}:${revision}`
+  const [state, setState] = useState<{ key: string; items: Attachment[]; error: string }>({ key: '', items: [], error: '' })
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
     loadRecordAttachments(type, id)
-      .then((loaded) => { if (!cancelled) { setItems(loaded); setError('') } })
-      .catch(() => { if (!cancelled) setError('No se pudieron cargar los adjuntos.') })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .then((loaded) => { if (!cancelled) setState({ key, items: loaded, error: '' }) })
+      .catch(() => { if (!cancelled) setState((prev) => ({ key, items: prev.items, error: 'No se pudieron cargar los adjuntos.' })) })
     return () => { cancelled = true }
-  }, [type, id, revision])
+  }, [type, id, key])
+  const { items, error } = state
+  const loading = state.key !== key
   return { items, loading, error }
 }
 

@@ -8,7 +8,7 @@ export type ContactRow = {
 type FieldRow = {
   id: string; object_type: CustomField['objectType']; field_key: string; label: string
   field_type: CustomField['type']; options: string[]; required: boolean
-  description: string | null; created_at: string
+  description: string | null; created_at: string; group_id: string | null; admin_only: boolean
 }
 export const CONTACT_COLUMNS = 'id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at'
 
@@ -33,15 +33,15 @@ function fieldFromRow(row: FieldRow): CustomField {
     id: row.id, objectType: row.object_type, key: row.field_key,
     label: row.label, type: row.field_type, options: row.options,
     required: row.required, description: row.description ?? undefined,
-    createdAt: row.created_at,
+    createdAt: row.created_at, groupId: row.group_id ?? undefined, adminOnly: row.admin_only,
   }
 }
 
 /** Campos personalizados de la cuenta (configuración, no registros). */
 export async function loadCustomFields(organizationId: string) {
-  const { data, error } = await supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at')
+  const { data, error } = await supabase.from('custom_fields').select('id,object_type,field_key,label,field_type,options,required,description,created_at,group_id,admin_only')
     .eq('organization_id', organizationId).in('object_type', ['contact', 'company', 'deal']).is('deleted_at', null)
-    .order('created_at', { ascending: true })
+    .order('position', { ascending: true }).order('created_at', { ascending: true })
   if (error) throw error
   return (data as FieldRow[]).map(fieldFromRow)
 }
@@ -67,8 +67,8 @@ export async function createCustomField(
     organization_id: organizationId, created_by: userId,
     object_type: input.objectType, field_key: input.key, label: input.label,
     field_type: input.type, options: input.options ?? [], required: input.required,
-    description: input.description ?? null,
-  }).select('id,object_type,field_key,label,field_type,options,required,description,created_at').single()
+    description: input.description ?? null, group_id: input.groupId ?? null, admin_only: input.adminOnly ?? false,
+  }).select('id,object_type,field_key,label,field_type,options,required,description,created_at,group_id,admin_only').single()
   if (error) throw error
   return fieldFromRow(data as FieldRow)
 }

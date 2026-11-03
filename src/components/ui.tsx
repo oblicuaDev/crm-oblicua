@@ -1,30 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import type { ActivityType } from '../types'
-
-export const cop = new Intl.NumberFormat('es-CO', {
-  style: 'currency',
-  currency: 'COP',
-  maximumFractionDigits: 0,
-})
-
-export function formatDate(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-export function formatDateTime(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleString('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
+import { SortIcon } from './icons'
+import { cop } from '../lib/format'
 
 export function Avatar({ initials, size = 'md' }: { initials: string; size?: 'sm' | 'md' | 'lg' }) {
   const dims = {
@@ -130,18 +107,6 @@ export function Select({
   )
 }
 
-export const activityMeta: Record<
-  ActivityType,
-  { label: string; icon: string; tone: 'neutral' | 'info' | 'success' | 'warning' }
-> = {
-  note: { label: 'Nota', icon: '📝', tone: 'warning' },
-  call: { label: 'Llamada', icon: '📞', tone: 'info' },
-  meeting: { label: 'Reunión', icon: '📅', tone: 'success' },
-  email: { label: 'Correo', icon: '✉️', tone: 'neutral' },
-  whatsapp: { label: 'WhatsApp', icon: '💬', tone: 'success' },
-  association: { label: 'Asociación', icon: '🔗', tone: 'neutral' },
-  attachment: { label: 'Adjunto', icon: '📎', tone: 'neutral' },
-}
 
 /**
  * Al abrir un diálogo el foco entra en él (salvo que un campo ya lo haya
@@ -301,6 +266,7 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Eliminar',
   busy = false,
+  tone = 'danger',
   onConfirm,
   onCancel,
 }: {
@@ -309,6 +275,8 @@ export function ConfirmDialog({
   message: ReactNode
   confirmLabel?: string
   busy?: boolean
+  /** danger (por defecto) para eliminar o anular; primary para confirmar un cambio que no destruye nada. */
+  tone?: 'danger' | 'primary'
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -318,9 +286,9 @@ export function ConfirmDialog({
         <div className="text-sm text-navy-700">{message}</div>
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onCancel} disabled={busy}>Cancelar</Button>
-          <Button type="button" onClick={onConfirm} disabled={busy}
-            className="!bg-danger-500 hover:!bg-danger-600 !text-white !border-transparent">
-            {busy ? 'Eliminando…' : confirmLabel}
+          <Button type="button" onClick={onConfirm} disabled={busy} variant={tone === 'primary' ? 'primary' : undefined}
+            className={tone === 'danger' ? '!bg-danger-500 hover:!bg-danger-600 !text-white !border-transparent' : undefined}>
+            {busy ? (tone === 'danger' ? 'Eliminando…' : 'Guardando…') : confirmLabel}
           </Button>
         </div>
       </div>
@@ -338,16 +306,17 @@ export function SortableHeader<K extends string>({
   sort,
   onSort,
   className = '',
+  ...thProps
 }: {
   label: string
   column: K
   sort: SortState<K>
   onSort: (next: SortState<K>) => void
   className?: string
-}) {
+} & Omit<React.ThHTMLAttributes<HTMLTableCellElement>, 'className'>) {
   const active = sort.key === column
   return (
-    <th scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>
+    <th {...thProps} scope="col" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={`py-3 px-4 font-medium whitespace-nowrap ${className}`}>
       <button
         type="button"
         onClick={() => onSort({ key: column, direction: active && sort.direction === 'asc' ? 'desc' : 'asc' })}
@@ -360,6 +329,51 @@ export function SortableHeader<K extends string>({
       </button>
     </th>
   )
+}
+
+export type SortOption<K extends string> = { value: K; label: string; kind: 'date' | 'number' | 'text' }
+
+/** Textos y orden de los dos sentidos: el primero es el que se aplica al elegir ese campo. */
+const SORT_DIRECTIONS: Record<SortOption<string>['kind'], [SortDirection, string][]> = {
+  date: [['desc', 'Más reciente'], ['asc', 'Más antiguo']],
+  number: [['desc', 'Mayor'], ['asc', 'Menor']],
+  text: [['asc', 'A → Z'], ['desc', 'Z → A']],
+}
+
+/** «Ordenar por»: campo y sentido. Complementa a las cabeceras: comparte su mismo orden. */
+export function SortMenu<K extends string>({ options, sort, onSort }: {
+  options: SortOption<K>[]
+  sort: SortState<K>
+  onSort: (next: SortState<K>) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const fieldId = useId()
+  const kind = options.find((option) => option.value === sort.key)?.kind ?? 'text'
+  return <div className="relative">
+    <Button onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open}
+      className={`inline-flex items-center gap-1.5 ${open ? '!border-link-500 !text-link-600' : ''}`}>
+      <SortIcon /> Ordenar por
+    </Button>
+    {open && <>
+      <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+      <div role="dialog" aria-label="Ordenar por" onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false) }}
+        className="absolute left-0 top-11 z-20 w-[calc(100vw-2rem)] max-w-96 rounded-lg border border-border-light bg-card p-4 shadow-lg animate-[fade-in_0.12s_ease-out]">
+        <label htmlFor={fieldId} className="block text-xs font-medium text-navy-500 mb-1.5">Ordenar por</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select id={fieldId} autoFocus value={sort.key} className="min-w-0 flex-1 basis-40" options={options}
+            onChange={(value) => {
+              const next = options.find((option) => option.value === value)
+              if (next) onSort({ key: next.value, direction: SORT_DIRECTIONS[next.kind][0][0] })
+            }} />
+          <div role="group" aria-label="Sentido" className="flex shrink-0 rounded-full border border-border overflow-hidden">
+            {SORT_DIRECTIONS[kind].map(([direction, label]) => <button key={direction} type="button" aria-pressed={sort.direction === direction}
+              onClick={() => onSort({ ...sort, direction })}
+              className={`whitespace-nowrap px-3 py-1.5 text-sm ${sort.direction === direction ? 'bg-selected text-selected-text' : 'bg-card text-navy-700 hover:bg-canvas'}`}>{label}</button>)}
+          </div>
+        </div>
+      </div>
+    </>}
+  </div>
 }
 
 /**
@@ -425,11 +439,13 @@ export function Tooltip({ label, children, side = 'top' }: { label: string; chil
  * flechas, Inicio y Fin recorren las opciones; Escape y Tab lo cierran y el
  * foco vuelve al botón que lo abrió. El botón y la posición los pone quien lo usa.
  */
-export function Menu({ open, onClose, className = '', children }: {
+export function Menu({ open, onClose, className = '', style, children }: {
   open: boolean
   onClose: () => void
   /** Posición y ancho, p. ej. «right-0 top-11 w-48». */
   className?: string
+  /** Coordenadas, cuando el menú debe salir de un contenedor con scroll («!fixed»). */
+  style?: React.CSSProperties
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -460,7 +476,7 @@ export function Menu({ open, onClose, className = '', children }: {
 
   return <>
     <div className="fixed inset-0 z-10" onClick={onClose} />
-    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={onKeyDown}
+    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={onKeyDown} style={style}
       className={`absolute z-20 focus:outline-none bg-card border border-border-light rounded-lg shadow-lg py-1 text-left animate-[fade-in_0.12s_ease-out] ${className}`}>
       {children}
     </div>

@@ -4,17 +4,21 @@ import CustomFields from '../../components/CustomFields'
 import NoteComposer from '../../components/NoteComposer'
 import RecordAssociations from '../../components/record/RecordAssociations'
 import RecordAttachments from '../../components/record/RecordAttachments'
+import RecordTabs from '../../components/record/RecordTabs'
 import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
-import { AboutCard, ActivityTimeline, RecordActions, RecordGrid } from '../../components/record/RecordParts'
-import { Avatar, Card, formatDate, formatDateTime, RecordSkeleton } from '../../components/ui'
+import { AboutCard, FieldGroupCards, RecordActions, RecordGrid } from '../../components/record/RecordParts'
+import { Avatar, Card, RecordSkeleton } from '../../components/ui'
+import { formatDate, formatDateTime } from '../../lib/format'
 import { companyInitials } from '../../lib/initials'
 import { useRecord } from '../../hooks/useRecordData'
+import { useCrm } from '../../context/CrmContext'
 
 export default function CompanyDetail() {
   const { id = '' } = useParams()
+  const { userById } = useCrm()
   const { record: company, loading: companyLoading } = useRecord('company', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
@@ -37,10 +41,19 @@ export default function CompanyDetail() {
           <div><p className="text-xs text-navy-500 mb-0.5">Propietario de la empresa</p><RecordOwnerSelect objectType="company" recordId={company.id} className="w-full" inline /></div>
           <div><p className="text-xs text-navy-500">Fecha de creación</p><p className="text-sm text-navy-700">{formatDate(company.createdAt)}</p></div>
           <div><p className="text-xs text-navy-500">Fecha de última actividad</p><p className="text-sm text-navy-700">{company.lastActivityAt ? formatDateTime(company.lastActivityAt) : '—'}</p></div>
-          <CustomFields objectType="company" objectId={company.id} hideEmpty />
+          <CustomFields objectType="company" objectId={company.id} groupId={null} hideEmpty />
         </AboutCard>
+        <FieldGroupCards objectType="company" objectId={company.id} />
       </>}
-      center={<ActivityTimeline objectType="company" objectId={company.id} description="Notas y actividades relacionadas con esta empresa." />}
+      center={<RecordTabs objectType="company" objectId={company.id} showActivity={Boolean(noteOpen) || taskOpen}
+        description="Notas, llamadas, reuniones y tareas relacionadas con esta empresa."
+        info={[
+          { label: 'Nombre de la empresa', value: company.name },
+          { label: 'Dominio web de la empresa', value: company.domain || '—' },
+          { label: 'Propietario de la empresa', value: userById(company.ownerId)?.name ?? '—' },
+          { label: 'Fecha de creación', value: formatDate(company.createdAt) },
+          { label: 'Fecha de última actividad', value: company.lastActivityAt ? formatDateTime(company.lastActivityAt) : '—' },
+        ]} />}
       right={<>
         <RecordAssociations sourceType="company" sourceId={company.id} targets={['contact', 'deal']} />
         <RecordTasks objectType="company" objectId={company.id} onAdd={() => setTaskOpen(true)} />

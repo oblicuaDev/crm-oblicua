@@ -6,7 +6,8 @@ import { Link } from 'react-router-dom'
 import { companyInitials } from '../lib/initials'
 import CustomFields from './CustomFields'
 import RecordOwnerSelect from './RecordOwnerSelect'
-import { Avatar, Drawer, Field, formatDate, formatDateTime } from './ui'
+import { Avatar, Drawer, Field } from './ui'
+import { formatDate, formatDateTime } from '../lib/format'
 import { useRecord } from '../hooks/useRecordData'
 
 export default function CompanyPreviewDrawer({ companyId, onClose }: { companyId: string | null; onClose: () => void }) {

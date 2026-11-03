@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { supabase } from '../../lib/supabase'
 import { Avatar, Badge, Button, Card, Input } from '../../components/ui'
 import { Link } from 'react-router-dom'

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useEffect, useState } from 'react'
+import { useAuth } from '../../context/useAuth'
 import { Button, Card, Select, Skeleton } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
 import type { ObjectPermission, ObjectType, PermissionSet, Role, ScopeLevel } from '../../types'
@@ -169,19 +169,15 @@ function Permissions() {
   const [error,   setError]   = useState('')
   const toast = useToast()
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      setPerms(await fetchRolePermissions())
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudieron cargar los permisos.')
-    } finally {
-      setLoading(false)
-    }
+  // Solo se carga al abrir la pantalla: loading ya empieza en true.
+  useEffect(() => {
+    let cancelled = false
+    fetchRolePermissions()
+      .then((loaded) => { if (!cancelled) setPerms(loaded) })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : 'No se pudieron cargar los permisos.') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
-
-  useEffect(() => { void load() }, [load])
 
   function update(role: Role, patch: Partial<PermissionSet>) {
     setPerms((prev) => ({ ...prev, [role]: { ...prev[role], ...patch } }))

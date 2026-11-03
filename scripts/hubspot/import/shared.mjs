@@ -79,3 +79,27 @@ export function uuidFor(kind, id) {
   const hex = hash.subarray(0, 16).toString('hex')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
+
+// Columnas y tipos de cada CSV, en el mismo orden que transform.mjs.
+export const STAGE = {
+  custom_fields: 'id uuid, object_type text, field_key text, label text, field_type text, options text[], description text, group_name text, admin_only boolean',
+  contacts: 'id uuid, hubspot_id text, first_name text, last_name text, email text, phone text, owner_email text, created_at timestamptz, updated_at timestamptz',
+  companies: 'id uuid, hubspot_id text, name text, domain text, owner_email text, created_at timestamptz, updated_at timestamptz',
+  custom_values: 'object_type text, record_id uuid, field_key text, value text',
+  contact_companies: 'contact_id uuid, company_id uuid, created_at timestamptz',
+  pipelines: 'id uuid, name text, position integer',
+  pipeline_stages: 'id uuid, pipeline_id uuid, name text, position integer, outcome text',
+  deals: 'id uuid, hubspot_id text, name text, amount bigint, pipeline_id uuid, stage_id uuid, owner_email text, created_at timestamptz, updated_at timestamptz',
+  deal_contacts: 'deal_id uuid, contact_id uuid, created_at timestamptz',
+  deal_companies: 'deal_id uuid, company_id uuid, created_at timestamptz',
+  activities: 'id uuid, hubspot_object text, hubspot_id text, activity_type text, contact_id uuid, company_id uuid, deal_id uuid, title text, body_html text, occurred_at timestamptz, call_direction text, participant_contact_ids uuid[], owner_email text, created_at timestamptz',
+  task_types: 'type_key text, name text, system_key text',
+  tasks: 'id uuid, hubspot_id text, title text, description text, type_key text, status text, due_at timestamptz, completed_at timestamptz, owner_email text, created_at timestamptz, updated_at timestamptz',
+  task_links: 'task_id uuid, record_type text, record_id uuid, created_at timestamptz',
+  products: 'id uuid, hubspot_id text, name text, code text, description text, unit_price numeric, tax_rate numeric, created_at timestamptz, updated_at timestamptz',
+  invoices: 'id uuid, hubspot_id text, number text, status text, issue_date date, due_date date, paid_on date, owner_email text, contact_id uuid, company_id uuid, notes text, client_document text, client_contact_info text, seller_name text, point_of_sale text, created_at timestamptz, updated_at timestamptz',
+  invoice_items: 'id uuid, hubspot_id text, invoice_id uuid, product_id uuid, position integer, name text, description text, quantity numeric, unit_price numeric, discount_pct numeric, tax_rate numeric, created_at timestamptz',
+  attachments: 'id uuid, file_id text, contact_id uuid, company_id uuid, deal_id uuid, activity_id uuid, bucket text, object_path text, file_name text, mime_type text, size_bytes bigint, upload_mode text, source_file text, owner_email text, created_at timestamptz, field_key text',
+  archive: 'object_type text, hubspot_id text, properties jsonb, associations jsonb, crm_table text, crm_id uuid, status text, reason text',
+  adjustments: 'object_type text, hubspot_id text, field text, rule text, original_value text',
+}

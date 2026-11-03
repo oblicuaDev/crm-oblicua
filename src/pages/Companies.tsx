@@ -8,7 +8,8 @@ import RecordListPage, { NameCell, type ListColumn } from '../components/list/Re
 import { COMPANY_IMPORT } from '../lib/recordExcel'
 import { loadCompanyDomains } from '../lib/recordQueries'
 import { companyInitials } from '../lib/initials'
-import { Avatar, formatDateTime } from '../components/ui'
+import { Avatar } from '../components/ui'
+import { formatDateTime } from '../lib/format'
 import type { Company } from '../types'
 
 export default function Companies() {
@@ -39,9 +40,9 @@ export default function Companies() {
   ]
 
   return <RecordListPage
-    objectType="company" title="Empresas" subtitle="Clientes y prospectos con los que trabaja tu equipo." plural="empresas"
+    objectType="company" title="Empresas" subtitle="Clientes y prospectos con los que trabaja tu equipo." plural="empresas" allLabel="Todas las empresas" mineLabel="Mis empresas"
     addLabel="Agregar empresas" ownerLabel="Propietario de la empresa"
-    searchPlaceholder="Buscar por nombre o dominio"
+    searchPlaceholder="Buscar en todos los campos"
     columns={columns}
     emptyMessage="Aún no hay empresas. Agrega la primera para comenzar."
     renderCreate={(open, onClose) => <NewCompanyDrawer open={open} onClose={onClose} />}

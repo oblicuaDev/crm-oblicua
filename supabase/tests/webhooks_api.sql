@@ -95,31 +95,31 @@ begin
       'contact.creation', 'contact.propertyChange', 'contact.propertyChange', 'contact.propertyChange', 'deal.associationChange', 'deal.stage_changed', 'deal.won'] then
     raise exception 'Eventos inesperados: %', (select array_agg(event order by event) from public.webhook_deliveries);
   end if;
-  if exists (select 1 from public.webhook_deliveries where payload is not null or status <> 'pending' or next_attempt_at <= now()) then
+  if exists (select 1 from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and payload is not null or status <> 'pending' or next_attempt_at <= now()) then
     raise exception 'El envío no quedó pendiente con espera';
   end if;
-  if (select previous->>'stage_outcome' from public.webhook_deliveries where event = 'deal.won') <> 'open' then
+  if (select previous->>'stage_outcome' from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.won') <> 'open' then
     raise exception 'Falta la etapa anterior en deal.won';
   end if;
   -- propertyChange: el valor al crear, el cambio con su valor anterior y el campo personalizado por su clave.
-  if (select array_agg(details order by details->>'propertyName', details->>'previousValue' nulls first) from public.webhook_deliveries where event = 'contact.propertyChange')
+  if (select array_agg(details order by details->>'propertyName', details->>'previousValue' nulls first) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'contact.propertyChange')
       is distinct from array[
         '{"propertyName": "documento", "propertyValue": "1020304050", "previousValue": null}'::jsonb,
         '{"propertyName": "phone", "propertyValue": "3001234567", "previousValue": null}'::jsonb,
         '{"propertyName": "phone", "propertyValue": "3109998877", "previousValue": "3001234567"}'::jsonb] then
-    raise exception 'propertyChange inesperado: %', (select array_agg(details) from public.webhook_deliveries where event = 'contact.propertyChange');
+    raise exception 'propertyChange inesperado: %', (select array_agg(details) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'contact.propertyChange');
   end if;
-  if (select details from public.webhook_deliveries where event = 'deal.associationChange') is distinct from jsonb_build_object('associationType', 'DEAL_TO_CONTACT',
+  if (select details from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.associationChange') is distinct from jsonb_build_object('associationType', 'DEAL_TO_CONTACT',
       'fromObjectId', v_deal, 'toObjectId', v_contact, 'associationRemoved', false, 'isPrimaryAssociation', false)
       or (select row(object_id, details->>'toObjectId') from public.webhook_deliveries
           where event = 'contact.associationChange' and details->>'associationType' = 'CONTACT_TO_DEAL')
         is distinct from row(v_contact, v_deal::text)
-      or not exists (select 1 from public.webhook_deliveries where event = 'contact.associationChange' and details->>'associationType' = 'CONTACT_TO_COMPANY') then
+      or not exists (select 1 from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'contact.associationChange' and details->>'associationType' = 'CONTACT_TO_COMPANY') then
     raise exception 'associationChange inesperado';
   end if;
   -- Quitar la asociación.
   update public.deal_contacts set deleted_at = now(), deleted_by = current_setting('qa.w_a')::uuid where deal_id = v_deal;
-  if (select count(*) from public.webhook_deliveries where event like '%.associationChange' and (details->>'associationRemoved')::boolean) <> 2 then
+  if (select count(*) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event like '%.associationChange' and (details->>'associationRemoved')::boolean) <> 2 then
     raise exception 'Faltan los eventos de la asociación quitada';
   end if;
 end;
@@ -131,7 +131,7 @@ update public.contacts set deleted_at = null, deleted_by = null where email = 'a
 set local role authenticated;
 do $$
 begin
-  if (select count(*) from public.webhook_deliveries where event in ('contact.deletion', 'contact.restore')) <> 2 then
+  if (select count(*) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event in ('contact.deletion', 'contact.restore')) <> 2 then
     raise exception 'Faltan los eventos de archivo y restauración';
   end if;
   update public.contacts set phone = '3000000000' where email = 'ana.webhook@example.invalid';
@@ -182,56 +182,63 @@ $$;
 reset role;
 do $$
 begin
-  if (select count(*) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_b')::uuid) <> 0 then
+  if (select count(*) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and organization_id = current_setting('qa.w_org_b')::uuid) <> 0 then
     raise exception 'Un evento de B se registró';
   end if;
 end;
 $$;
 
 -- Cola (service_role): toma, arma el payload una vez, reintenta con espera y cierra.
-update public.webhook_deliveries set next_attempt_at = now() - interval '1 second';
+update public.webhook_deliveries set next_attempt_at = now() - interval '1 second' where organization_id = current_setting('qa.w_org_a')::uuid;
 do $$
 declare
   claimed record;
   first_payload jsonb;
-  delivery uuid := (select id from public.webhook_deliveries where event = 'contact.creation');
-  pending integer := (select count(*) from public.webhook_deliveries where status = 'pending');
+  delivery uuid := (select id from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'contact.creation');
+  pending integer := (select count(*) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and status = 'pending');
   property_payload jsonb;
 begin
-  if (select count(*) from public.claim_webhook_deliveries(100)) <> pending then raise exception 'No se tomaron los % envíos', pending; end if;
-  if exists (select 1 from public.claim_webhook_deliveries(100)) then raise exception 'Se tomó dos veces un envío bloqueado'; end if;
-  first_payload := (select payload from public.webhook_deliveries where id = delivery);
+  -- La cola es de todas las cuentas: solo cuentan los envíos de la cuenta de prueba.
+  if (select count(*) from public.claim_webhook_deliveries(100) c where c.id in (
+      select d.id from public.webhook_deliveries d where d.organization_id = current_setting('qa.w_org_a')::uuid)) <> pending then
+    raise exception 'No se tomaron los % envíos', pending;
+  end if;
+  if exists (select 1 from public.claim_webhook_deliveries(100) c where c.id in (
+      select d.id from public.webhook_deliveries d where d.organization_id = current_setting('qa.w_org_a')::uuid)) then
+    raise exception 'Se tomó dos veces un envío bloqueado';
+  end if;
+  first_payload := (select payload from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = delivery);
   if first_payload->>'event' <> 'contact.creation' or first_payload->'data'->>'email' <> 'ana.webhook@example.invalid'
       or first_payload->'data'->>'phone' <> '3000000000' or first_payload->'data'->'owner'->>'id' <> current_setting('qa.w_a')
-      or first_payload->>'id' <> (select event_id::text from public.webhook_deliveries where id = delivery)
+      or first_payload->>'id' <> (select event_id::text from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = delivery)
       or first_payload->>'objectId' <> first_payload->'data'->>'id' or (first_payload->>'occurredAt')::bigint < 1700000000000 then
     raise exception 'Payload inesperado: %', first_payload;
   end if;
   -- Los campos de HubSpot van en el primer nivel del sobre.
-  property_payload := (select payload from public.webhook_deliveries where event = 'contact.propertyChange' and details->>'previousValue' = '3109998877');
+  property_payload := (select payload from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'contact.propertyChange' and details->>'previousValue' = '3109998877');
   if property_payload->>'propertyName' <> 'phone' or property_payload->>'propertyValue' <> '3000000000' or property_payload->'data'->>'phone' <> '3000000000' then
     raise exception 'Payload de propertyChange inesperado: %', property_payload;
   end if;
-  if (select payload->'data'->'stage'->>'outcome' from public.webhook_deliveries where event = 'deal.won') <> 'won' then
+  if (select payload->'data'->'stage'->>'outcome' from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.won') <> 'won' then
     raise exception 'deal.won sin la etapa ganada';
   end if;
   -- Falla del receptor: vuelve a pendiente con espera de 1 minuto.
   if public.complete_webhook_delivery(delivery, 500, 'error', null, 120) <> 'pending' then raise exception 'Una falla no quedó pendiente'; end if;
-  if (select row(attempts, error, response_status) from public.webhook_deliveries where id = delivery) is distinct from row(1, 'Respuesta HTTP 500'::text, 500)
-      or (select next_attempt_at from public.webhook_deliveries where id = delivery) < now() + interval '55 seconds' then
+  if (select row(attempts, error, response_status) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = delivery) is distinct from row(1, 'Respuesta HTTP 500'::text, 500)
+      or (select next_attempt_at from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = delivery) < now() + interval '55 seconds' then
     raise exception 'Reintento mal agendado';
   end if;
   -- El reintento envía el mismo cuerpo aunque el contacto haya cambiado.
   update public.contacts set first_name = 'Ana María' where email = 'ana.webhook@example.invalid';
-  update public.webhook_deliveries set next_attempt_at = now() - interval '1 second' where id = delivery;
+  update public.webhook_deliveries set next_attempt_at = now() - interval '1 second' where organization_id = current_setting('qa.w_org_a')::uuid and id = delivery;
   select * into claimed from public.claim_webhook_deliveries(10) c where c.id = delivery;
   if claimed.attempts <> 2 or claimed.payload <> first_payload then raise exception 'El reintento cambió el payload'; end if;
   -- En dos sentencias: dentro de una misma expresión la subconsulta no ve el cambio de la función.
   if public.complete_webhook_delivery(delivery, 200, 'ok', null, 80) <> 'success' then raise exception 'No quedó entregado'; end if;
-  if (select delivered_at from public.webhook_deliveries where id = delivery) is null then raise exception 'Sin fecha de entrega'; end if;
+  if (select delivered_at from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = delivery) is null then raise exception 'Sin fecha de entrega'; end if;
   -- Sin conexión en el sexto intento: queda fallido.
-  update public.webhook_deliveries set attempts = 6 where event = 'deal.stage_changed';
-  if public.complete_webhook_delivery((select id from public.webhook_deliveries where event = 'deal.stage_changed'), null, null, 'No se pudo conectar', 10000) <> 'failed' then
+  update public.webhook_deliveries set attempts = 6 where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.stage_changed';
+  if public.complete_webhook_delivery((select id from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.stage_changed'), null, null, 'No se pudo conectar', 10000) <> 'failed' then
     raise exception 'El último intento no quedó fallido';
   end if;
 end;
@@ -244,21 +251,21 @@ do $$
 declare
   test_delivery uuid;
 begin
-  perform public.retry_webhook_delivery((select id from public.webhook_deliveries where event = 'deal.stage_changed'));
-  if (select row(status, attempts) from public.webhook_deliveries where event = 'deal.stage_changed') is distinct from row('pending'::text, 0) then
+  perform public.retry_webhook_delivery((select id from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.stage_changed'));
+  if (select row(status, attempts) from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'deal.stage_changed') is distinct from row('pending'::text, 0) then
     raise exception 'No se reabrió el envío';
   end if;
   begin
-    perform public.retry_webhook_delivery((select id from public.webhook_deliveries where event = 'contact.creation'));
+    perform public.retry_webhook_delivery((select id from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and event = 'contact.creation'));
     raise exception 'Se reintentó un envío exitoso';
   exception when raise_exception then
     if sqlerrm = 'Se reintentó un envío exitoso' then raise; end if;
   end;
   test_delivery := public.send_webhook_test(current_setting('qa.w_endpoint')::uuid);
-  if (select payload->>'event' from public.webhook_deliveries where id = test_delivery) <> 'webhook.test' then raise exception 'Prueba sin payload'; end if;
+  if (select payload->>'event' from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = test_delivery) <> 'webhook.test' then raise exception 'Prueba sin payload'; end if;
   update public.webhook_endpoints set is_active = false where id = current_setting('qa.w_endpoint')::uuid;
-  if exists (select 1 from public.webhook_deliveries where status = 'pending')
-      or (select error from public.webhook_deliveries where id = test_delivery) <> 'Destino desactivado' then
+  if exists (select 1 from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and status = 'pending')
+      or (select error from public.webhook_deliveries where organization_id = current_setting('qa.w_org_a')::uuid and id = test_delivery) <> 'Destino desactivado' then
     raise exception 'Quedaron envíos pendientes de un destino desactivado';
   end if;
 end;

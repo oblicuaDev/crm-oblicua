@@ -1,5 +1,8 @@
+import { zipSync } from 'fflate'
 import type { CustomField } from '../types'
+import { buildXlsx, XLSX_MIME, type XlsxColumn, type XlsxSheet } from '../../supabase/functions/_shared/xlsx.ts'
 import { domainError, normalizeDomain } from './domain'
+import { readXlsx, type XlsxReadSheet } from './xlsxRead'
 
 /** Columna fija (obligatoria) de un tipo de objeto en la plantilla de importación. */
 export type BaseColumn = {
@@ -99,53 +102,13 @@ export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase('es-CO').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
-// exceljs pesa ~1 MB: solo se carga cuando se usa la importación.
-const loadExcel = () => import('exceljs').then((module) => module.default)
-
 function columnLabel(field: CustomField) {
   return field.required ? `${field.label} *` : field.label
 }
 
-/** Plantilla .xlsx con columnas fijas y personalizadas, listas desplegables y una hoja de instrucciones. */
-export async function downloadTemplate(config: ImportConfig, fields: CustomField[]) {
-  const ExcelJS = await loadExcel()
-  const workbook = new ExcelJS.Workbook()
-  const sheet = workbook.addWorksheet(config.sheetName)
-  const headers = [...config.columns.map((column) => (column.optional ? column.label : `${column.label} *`)), ...fields.map(columnLabel)]
-  sheet.addRow(headers)
-  sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
-  sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF33475B' } }
-  sheet.views = [{ state: 'frozen', ySplit: 1 }]
-  headers.forEach((header, index) => { sheet.getColumn(index + 1).width = Math.max(18, header.length + 4) })
-
-  config.columns.forEach((column, index) => {
-    if (!column.choices?.length) return
-    const letter = sheet.getColumn(index + 1).letter
-    for (let row = 2; row <= 1001; row++) {
-      sheet.getCell(`${letter}${row}`).dataValidation = { type: 'list', allowBlank: Boolean(column.optional), formulae: [`"${column.choices.join(',').replace(/"/g, '')}"`] }
-    }
-  })
-  // Listas desplegables para campos cerrados, aplicadas a las filas de datos.
-  fields.forEach((field, index) => {
-    const column = config.columns.length + index + 1
-    const choices = field.type === 'select' ? field.options ?? [] : field.type === 'checkbox' ? ['Sí', 'No'] : []
-    const letter = sheet.getColumn(column).letter
-    for (let row = 2; row <= 1001; row++) { // listas en las primeras 1000 filas; la importación valida todas
-      const cell = sheet.getCell(`${letter}${row}`)
-      if (choices.length) {
-        cell.dataValidation = { type: 'list', allowBlank: !field.required, formulae: [`"${choices.join(',').replace(/"/g, '')}"`] }
-      } else if (field.type === 'date') {
-        cell.numFmt = 'yyyy-mm-dd'
-      }
-    }
-  })
-
-  const help = workbook.addWorksheet('Instrucciones')
-  help.getColumn(1).width = 34
-  help.getColumn(2).width = 70
-  help.addRow(['Columna', 'Cómo llenarla']).font = { bold: true }
-  config.columns.forEach((column) => help.addRow([column.label, column.help ?? (column.optional ? 'Opcional.' : 'Obligatorio.')]))
-  fields.forEach((field) => help.addRow([field.label, [
+/** Ayuda de un campo personalizado en la hoja de instrucciones. */
+function fieldHelp(field: CustomField) {
+  return [
     field.required ? 'Obligatorio.' : 'Opcional.',
     field.type === 'select' ? `Una de: ${(field.options ?? []).join(', ')}.`
       : field.type === 'checkbox' ? 'Sí o No.'
@@ -153,35 +116,47 @@ export async function downloadTemplate(config: ImportConfig, fields: CustomField
           : field.type === 'digits' ? 'Solo dígitos (0-9). Formatea la columna como Texto para conservar ceros iniciales.'
           : field.type === 'date' ? 'Fecha (AAAA-MM-DD).' : 'Texto.',
     field.description ?? '',
-  ].join(' ').trim()]))
-  help.addRow([])
-  help.addRow(['Nota', `No cambies los títulos de la primera fila. Máximo ${MAX_IMPORT_ROWS} ${config.plural} por archivo. ${config.note ?? 'El propietario será quien importa.'}`])
+  ].join(' ').trim()
+}
 
-  const buffer = await workbook.xlsx.writeBuffer()
-  const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+/** Hojas de la plantilla: columnas fijas y personalizadas con sus listas, e instrucciones. */
+export function templateSheets(config: ImportConfig, fields: CustomField[]): XlsxSheet[] {
+  const columns: XlsxColumn[] = [
+    ...config.columns.map((column) => {
+      const header = column.optional ? column.label : `${column.label} *`
+      return { header, width: Math.max(18, header.length + 4), choices: column.choices, allowBlank: Boolean(column.optional) }
+    }),
+    ...fields.map((field): XlsxColumn => {
+      const header = columnLabel(field)
+      const choices = field.type === 'select' ? field.options ?? [] : field.type === 'checkbox' ? ['Sí', 'No'] : undefined
+      return { header, width: Math.max(18, header.length + 4), choices, allowBlank: !field.required, type: field.type === 'date' ? 'date' : undefined }
+    }),
+  ]
+  return [
+    // Listas en las primeras 1000 filas; la importación valida todas.
+    { name: config.sheetName, columns, rows: [], header: 'dark', inputRows: 1000 },
+    {
+      name: 'Instrucciones',
+      columns: [{ header: 'Columna', width: 34 }, { header: 'Cómo llenarla', width: 70 }],
+      rows: [
+        ...config.columns.map((column) => [column.label, column.help ?? (column.optional ? 'Opcional.' : 'Obligatorio.')]),
+        ...fields.map((field) => [field.label, fieldHelp(field)]),
+        [],
+        ['Nota', `No cambies los títulos de la primera fila. Máximo ${MAX_IMPORT_ROWS} ${config.plural} por archivo. ${config.note ?? 'El propietario será quien importa.'}`],
+      ],
+    },
+  ]
+}
+
+/** Plantilla .xlsx con columnas fijas y personalizadas, listas desplegables y una hoja de instrucciones. */
+export function downloadTemplate(config: ImportConfig, fields: CustomField[]) {
+  const bytes = buildXlsx(templateSheets(config, fields), (files) => zipSync(files))
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_MIME }))
   const link = document.createElement('a')
   link.href = url
   link.download = config.fileName
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-type CellValue = string | number | boolean | Date | null | undefined | { text?: string; result?: unknown; richText?: { text: string }[]; hyperlink?: string }
-
-function cellText(value: CellValue): string {
-  if (value === null || value === undefined) return ''
-  // Excel guarda la hora tal como se escribió (en UTC para exceljs); solo se agrega si no es medianoche.
-  if (value instanceof Date) {
-    const time = value.toISOString().slice(11, 16)
-    return time === '00:00' ? value.toISOString().slice(0, 10) : `${value.toISOString().slice(0, 10)} ${time}`
-  }
-  if (typeof value === 'object') {
-    if (value.richText) return value.richText.map((part) => part.text).join('').trim()
-    if (value.text !== undefined) return String(value.text).trim()
-    if (value.result !== undefined) return cellText(value.result as CellValue)
-    return ''
-  }
-  return String(value).trim()
 }
 
 function normalizeValue(field: CustomField, raw: string): { value?: string; error?: string } {
@@ -228,36 +203,37 @@ export type ParsedImport = {
 /** Lee el archivo en el navegador y valida cada fila con las mismas reglas de la base de datos. */
 export async function parseImportFile(config: ImportConfig, file: File, fields: CustomField[], existing: Record<string, Set<string>> = {}): Promise<ParsedImport> {
   const seen: Record<string, Set<string>> = {}
-  const ExcelJS = await loadExcel()
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(await file.arrayBuffer())
-  const sheet = workbook.getWorksheet(config.sheetName) ?? workbook.worksheets[0]
+  let sheets: XlsxReadSheet[]
+  try { sheets = readXlsx(new Uint8Array(await file.arrayBuffer())) } catch {
+    return { rows: [], errors: [{ row: 0, message: 'El archivo no es un Excel (.xlsx) válido.' }], missingColumns: [], totalRows: 0 }
+  }
+  const sheet = sheets.find((item) => item.name === config.sheetName) ?? sheets[0]
   if (!sheet) return { rows: [], errors: [], missingColumns: [`Hoja de ${config.plural}`], totalRows: 0 }
 
-  // Ubica cada columna por su título (sin importar mayúsculas, tildes ni el asterisco).
+  // Ubica cada columna (desde 0) por su título, sin importar mayúsculas, tildes ni el asterisco.
   const headerIndex = new Map<string, number>()
-  sheet.getRow(1).eachCell((cell, column) => headerIndex.set(normalize(cellText(cell.value as CellValue).replace(/\*\s*$/, '')), column))
+  ;(sheet.rows.get(1) ?? []).forEach((title, column) => { if (title.trim()) headerIndex.set(normalize(title.trim().replace(/\*\s*$/, '')), column) })
   const findColumn = (label: string, key?: string) => headerIndex.get(normalize(label)) ?? (key ? headerIndex.get(normalize(key)) : undefined)
 
   const baseColumns = config.columns.map((column) => ({ ...column, index: findColumn(column.label) }))
   const fieldColumns = fields.map((field) => ({ field, index: findColumn(field.label, field.key) }))
   const missingColumns = [
-    ...baseColumns.filter((column) => !column.index && !column.optional).map((column) => column.label),
-    ...fieldColumns.filter((column) => !column.index && column.field.required).map((column) => column.field.label),
+    ...baseColumns.filter((column) => column.index === undefined && !column.optional).map((column) => column.label),
+    ...fieldColumns.filter((column) => column.index === undefined && column.field.required).map((column) => column.field.label),
   ]
   if (missingColumns.length) return { rows: [], errors: [], missingColumns, totalRows: 0 }
 
   const rows: ImportRow[] = []
   const errors: ParsedImport['errors'] = []
   let totalRows = 0
-  sheet.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return
-    const read = (index?: number) => (index ? cellText(row.getCell(index).value as CellValue) : '')
+  for (const [rowNumber, cells] of sheet.rows) {
+    if (rowNumber === 1) continue
+    const read = (index?: number) => (index === undefined ? '' : (cells[index] ?? '').trim())
     const base = Object.fromEntries(baseColumns.map((column) => [column.key, read(column.index)])) as Record<string, string>
     const customRaw = fieldColumns.map((column) => read(column.index))
-    if (!Object.values(base).some(Boolean) && !customRaw.some(Boolean)) return // fila vacía
+    if (!Object.values(base).some(Boolean) && !customRaw.some(Boolean)) continue // fila vacía
     totalRows++
-    if (totalRows > MAX_IMPORT_ROWS) return
+    if (totalRows > MAX_IMPORT_ROWS) continue
 
     const problems: string[] = []
     for (const column of config.columns) {
@@ -281,7 +257,7 @@ export async function parseImportFile(config: ImportConfig, file: File, fields: 
 
     if (problems.length) errors.push({ row: rowNumber, message: problems.join(' · ') })
     else rows.push({ base, values, rowNumber })
-  })
+  }
   if (totalRows > MAX_IMPORT_ROWS) errors.unshift({ row: 0, message: `El archivo tiene ${totalRows} filas; el máximo es ${MAX_IMPORT_ROWS}.` })
   const parsed = { rows, errors, missingColumns: [], totalRows }
   return config.resolve ? config.resolve(parsed) : parsed

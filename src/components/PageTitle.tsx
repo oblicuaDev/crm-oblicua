@@ -24,6 +24,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/quotes/, 'Cotizaciones'],
   [/^\/invoices\/new/, 'Crear factura'],
   [/^\/invoices\/.+\/edit/, 'Editar factura'],
+  [/^\/invoices\/.+\/document/, 'Documento de factura'],
   [/^\/invoices\/.+/, 'Factura'],
   [/^\/invoices/, 'Facturas'],
   [/^\/tasks/, 'Tareas'],

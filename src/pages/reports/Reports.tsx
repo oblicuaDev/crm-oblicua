@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
-import { cop } from '../../components/ui'
+import { cop } from '../../lib/format'
 import { DealPerformanceWidget } from '../../components/reports/DealPerformanceWidget'
 import { ExportButton } from '../../components/reports/ExportButton'
 import { KpiTile } from '../../components/reports/KpiTile'

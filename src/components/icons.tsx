@@ -16,6 +16,10 @@ function Icon({ children, className = 'w-4 h-4', ...props }: IconProps) {
   )
 }
 
+export function SortIcon(props: IconProps) {
+  return <Icon {...props}><path d="M7 5v14M7 19l-3-3M7 19l3-3M13 6h8M13 12h6M13 18h3" /></Icon>
+}
+
 export function NoteIcon(props: IconProps) {
   return <Icon {...props}><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></Icon>
 }
@@ -94,4 +98,16 @@ export function ArchiveIcon(props: IconProps) {
 
 export function PlusIcon(props: IconProps) {
   return <Icon {...props}><path d="M12 5v14M5 12h14" /></Icon>
+}
+
+export function TrashIcon(props: IconProps) {
+  return <Icon {...props}><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></Icon>
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return <Icon {...props}><path d="m6 9 6 6 6-6" /></Icon>
+}
+
+export function ExternalLinkIcon(props: IconProps) {
+  return <Icon {...props}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></Icon>
 }

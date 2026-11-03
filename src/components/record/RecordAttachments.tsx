@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import type { AssociableType } from '../../lib/associationRepository'
 import { ACCEPT_ATTRIBUTE, attachmentError, attachmentUrl, formatBytes, type Attachment } from '../../lib/attachments'
-import { Button, Card, ConfirmDialog, Drawer, formatDate } from '../ui'
+import { Button, Card, ConfirmDialog, Drawer } from '../ui'
+import { formatDate } from '../../lib/format'
+import type { CustomField } from '../../types'
 import { useRecordAttachments } from '../../hooks/useRecordData'
 import { ArchiveIcon, FileIcon, ImageIcon, PaperclipIcon, SheetIcon, SlidesIcon } from '../icons'
 
@@ -28,6 +30,20 @@ export function AttachmentChip({ attachment }: { attachment: Attachment }) {
     <span className="max-w-56 truncate">{attachment.fileName}</span>
     <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>
   </button>
+}
+
+function AttachmentRow({ item, onOpen, onRemove }: { item: Attachment; onOpen: (download: boolean) => void; onRemove?: () => void }) {
+  return <div className="group/item relative flex items-start gap-2 rounded-md border border-border-light p-2.5 pr-14 hover:bg-canvas">
+    <FileTypeIcon name={item.fileName} className="w-5 h-5 shrink-0 text-navy-500" />
+    <div className="min-w-0">
+      <button type="button" onClick={() => onOpen(false)} className="block text-left text-sm font-medium text-link-500 hover:underline break-all">{item.fileName}</button>
+      <p className="text-xs text-navy-500">{formatBytes(item.sizeBytes)} · {formatDate(item.createdAt)}{item.activityId && ' · desde una nota'}</p>
+    </div>
+    <div className="absolute right-2 top-2 flex gap-2 opacity-0 group-hover/item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+      <button type="button" onClick={() => onOpen(true)} aria-label={`Descargar ${item.fileName}`} title="Descargar" className="text-navy-500 hover:text-navy-700">↓</button>
+      {onRemove && <button type="button" onClick={onRemove} aria-label={`Quitar ${item.fileName}`} title="Quitar adjunto" className="text-navy-500 hover:text-danger-500">×</button>}
+    </div>
+  </div>
 }
 
 type Upload = { key: string; name: string; size: number; status: 'uploading' | 'done' | 'error'; message?: string }
@@ -60,38 +76,100 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
     } finally { setBusy(false) }
   }
 
-  return <Card className="overflow-hidden"><details open className="group">
+  return <Card className="overflow-hidden"><details open className="group card-collapse">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-base font-semibold text-navy-700">
-      <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
+      <span aria-hidden="true" className="text-navy-500 text-xs -rotate-90 group-open:rotate-0">▾</span>
       <span className="whitespace-nowrap">Archivos adjuntos <span className="font-normal text-navy-500">({items.length})</span></span>
       <button type="button" onClick={(event) => { event.preventDefault(); setOpen(true) }}
         className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-link-600 hover:bg-canvas">
         <span className="text-base leading-none">+</span> Agregar
       </button>
     </summary>
-    <div className="px-3 pb-3 space-y-2">
+    <div className="card-collapse-body"><div className="px-3 pb-3 space-y-2">
       {loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Cargando…</p>}
       {!loading && items.length === 0 && <p className="text-xs text-navy-500 px-1">Sin archivos adjuntos.</p>}
       {items.map((item) => {
         const canRemove = item.createdBy === currentUser.id || profile?.role === 'superadmin'
-        return <div key={item.id} className="group/item relative flex items-start gap-2 rounded-md border border-border-light p-2.5 pr-14 hover:bg-canvas">
-          <FileTypeIcon name={item.fileName} className="w-5 h-5 shrink-0 text-navy-500" />
-          <div className="min-w-0">
-            <button type="button" onClick={() => { void openFile(item) }} className="block text-left text-sm font-medium text-link-500 hover:underline break-all">{item.fileName}</button>
-            <p className="text-xs text-navy-500">{formatBytes(item.sizeBytes)} · {formatDate(item.createdAt)}{item.activityId && ' · desde una nota'}</p>
-          </div>
-          <div className="absolute right-2 top-2 flex gap-2 opacity-0 group-hover/item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-            <button type="button" onClick={() => { void openFile(item, true) }} aria-label={`Descargar ${item.fileName}`} title="Descargar" className="text-navy-500 hover:text-navy-700">↓</button>
-            {canRemove && <button type="button" onClick={() => setRemoving(item)} aria-label={`Quitar ${item.fileName}`} title="Quitar adjunto" className="text-navy-500 hover:text-danger-500">×</button>}
-          </div>
-        </div>
+        return <AttachmentRow key={item.id} item={item} onOpen={(download) => { void openFile(item, download) }} onRemove={canRemove ? () => setRemoving(item) : undefined} />
       })}
-    </div>
+    </div></div>
     {open && <AttachDrawer objectType={objectType} objectId={objectId} onClose={() => setOpen(false)} />}
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar adjunto" confirmLabel="Quitar"
       message={<>¿Quitar <strong>{removing?.fileName}</strong> de este registro?</>}
       onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
   </details></Card>
+}
+
+/** Campos de tipo «Archivos» de un registro: cada uno adjunta y lista sus documentos. */
+export function FileFields({ objectType, objectId, fields }: { objectType: AssociableType; objectId: string; fields: CustomField[] }) {
+  const { addAttachment, removeAttachment, currentUser } = useCrm()
+  const { profile } = useAuth()
+  const toast = useToast()
+  const { items, loading } = useRecordAttachments(objectType, objectId)
+  const [uploadingField, setUploadingField] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<Attachment | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function upload(field: CustomField, input: HTMLInputElement) {
+    const files = [...(input.files ?? [])]
+    input.value = ''
+    setUploadingField(field.id)
+    let done = 0
+    // De a uno para no saturar la conexión con archivos grandes.
+    for (const file of files) {
+      const error = attachmentError(file)
+      if (error) { toast.error(`No se adjuntó ${file.name}`, { description: error }); continue }
+      try {
+        await addAttachment(objectType, objectId, file, field.id)
+        done++
+      } catch {
+        toast.error(`No se pudo subir ${file.name}`, { description: 'Revisa la conexión e inténtalo de nuevo.' })
+      }
+    }
+    setUploadingField(null)
+    if (done) toast.success(done === 1 ? 'Archivo adjuntado' : `${done} archivos adjuntados`, { description: field.label })
+  }
+
+  async function open(item: Attachment, download: boolean) {
+    try { window.open(await attachmentUrl(item, download), '_blank', 'noopener') }
+    catch { toast.error('No se pudo abrir el archivo') }
+  }
+
+  async function confirmRemove() {
+    if (!removing) return
+    setBusy(true)
+    try {
+      await removeAttachment(removing)
+      toast.success('Adjunto quitado', { description: removing.fileName })
+      setRemoving(null)
+    } catch {
+      toast.error('No se pudo quitar el adjunto', { description: 'Solo quien lo subió o el superadministrador puede quitarlo.' })
+    } finally { setBusy(false) }
+  }
+
+  return <>
+    {fields.map((field) => {
+      const files = items.filter((item) => item.customFieldId === field.id)
+      const uploading = uploadingField === field.id
+      return <div key={field.id}>
+        <div className="flex items-center gap-2 mb-1">
+          <p className="text-xs text-navy-500">{field.label}</p>
+          <label className={`ml-auto text-xs font-medium text-link-600 ${uploading ? 'opacity-60' : 'cursor-pointer hover:underline'}`}>
+            {uploading ? 'Subiendo…' : '+ Agregar'}
+            <input type="file" multiple disabled={uploading} accept={ACCEPT_ATTRIBUTE} aria-label={`Adjuntar a ${field.label}`} className="sr-only"
+              onChange={(event) => { void upload(field, event.target) }} />
+          </label>
+        </div>
+        {files.length === 0
+          ? <p className="text-sm text-navy-500">{loading ? 'Cargando…' : '—'}</p>
+          : <div className="space-y-1.5">{files.map((item) => <AttachmentRow key={item.id} item={item} onOpen={(download) => { void open(item, download) }}
+            onRemove={item.createdBy === currentUser.id || profile?.role === 'superadmin' ? () => setRemoving(item) : undefined} />)}</div>}
+      </div>
+    })}
+    <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar adjunto" confirmLabel="Quitar"
+      message={<>¿Quitar <strong>{removing?.fileName}</strong> de este registro?</>}
+      onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
+  </>
 }
 
 /** Panel derecho para adjuntar: arrastrar y soltar o buscar en la computadora. */

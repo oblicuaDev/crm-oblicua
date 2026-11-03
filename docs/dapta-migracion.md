@@ -149,6 +149,25 @@ correo del asesor (`ownerEmail`) en lugar de `hubspotOwnerId`.
 
 ---
 
+## Probar un flujo
+
+`npm run dapta:test -- <prueba>` envía al flujo el cuerpo que recibiría en
+producción, armado con un negocio y un contacto reales del CRM. Sin argumentos
+lista las pruebas (`documentos`, `calificacion`, `recepcion-documentos`,
+`recepcion-calificacion`, `recepcion-vigencia`, `bienvenida`,
+`recepcion-llamada`, `cotizacion`); los flujos 5 y 6 son cron y se prueban
+desde Dapta.
+
+- En `.env.local`: `CRM_API_KEY`, la URL de cada flujo (`DAPTA_URL_…`, ver
+  `.env.example`) y el negocio y contacto de prueba.
+- `--ver` muestra el cuerpo sin enviarlo; `--set ruta=valor` cambia un valor
+  (p. ej. `--set call.dynamic_variables.hs_lead_status=Abierto` para la rama
+  del lead abierto).
+- El flujo hace lo de siempre: llamadas, correos, notas, tareas y facturas.
+  Usar un contacto con teléfono y correo propios.
+
+---
+
 ## Pendientes fuera de estos flujos
 
 - **Quién inicia la primera llamada.** La campaña de Dapta que llama a los

@@ -48,18 +48,40 @@ export function blockedTarget(url: string): string | null {
   try { parsed = new URL(url) } catch { return 'URL inválida' }
   if (parsed.protocol !== 'https:') return 'Solo se envía a URLs https'
   if (parsed.username || parsed.password) return 'La URL no puede llevar usuario ni contraseña'
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  const host = targetHost(parsed)
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return 'Destino de red local no permitido'
+  if (privateAddress(host)) return 'Destino de red privada no permitido'
+  return null
+}
+
+const targetHost = (url: URL) => url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+
+/** Dirección IP local, privada, reservada o de multidifusión. Un nombre de dominio devuelve false. */
+export function privateAddress(host: string) {
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
   if (ipv4) {
     const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
-    if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) {
-      return 'Destino de red privada no permitido'
-    }
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19))
   }
-  if (host.includes(':') && (host === '::1' || host === '::' || /^f[cd]/.test(host) || host.startsWith('fe80') || host.startsWith('::ffff:'))) {
-    return 'Destino de red privada no permitido'
-  }
+  return host.includes(':') && (host === '::1' || host === '::' || /^f[cd]/.test(host) || host.startsWith('fe80') || host.startsWith('ff') || host.startsWith('::ffff:'))
+}
+
+export type ResolveDns = (host: string, type: 'A' | 'AAAA') => Promise<string[]>
+
+/**
+ * Igual que blockedTarget, y además resuelve el dominio: un nombre que apunta a
+ * una IP privada (p. ej. 127.0.0.1.nip.io) tampoco se acepta. `resolve` es
+ * Deno.resolveDns en la función.
+ */
+export async function blockedResolvedTarget(url: string, resolve: ResolveDns): Promise<string | null> {
+  const blocked = blockedTarget(url)
+  if (blocked) return blocked
+  const host = targetHost(new URL(url))
+  if (/^[\d.]+$/.test(host) || host.includes(':')) return null
+  const addresses = (await Promise.all((['A', 'AAAA'] as const).map((type) => resolve(host, type).catch(() => [] as string[])))).flat()
+  if (!addresses.length) return 'No se pudo resolver el dominio'
+  if (addresses.some((address) => privateAddress(address.toLowerCase()))) return 'El dominio apunta a una red privada'
   return null
 }
 
@@ -69,15 +91,15 @@ export const truncate = (text: string, max = 2000) => (text.length > max ? `${te
 // ─── API: rutas, errores y validación ─────────────────────────────────────────
 
 export type ApiScope = 'contacts:read' | 'contacts:write' | 'deals:read' | 'deals:write' | 'notes:write' | 'tasks:write'
-  | 'invoices:read' | 'invoices:write'
+  | 'invoices:read' | 'invoices:write' | 'quotes:read' | 'quotes:write'
 
 export type ApiRoute =
   | {
     name: 'listContacts' | 'createContact' | 'listPipelines' | 'createDeal' | 'searchDeals' | 'createNotes' | 'createTask'
-      | 'listProducts' | 'listInvoices' | 'createInvoice'
+      | 'listProducts' | 'listInvoices' | 'createInvoice' | 'listQuotes' | 'createQuote'
     id?: undefined
   }
-  | { name: 'getContact' | 'updateContact' | 'getDeal' | 'updateDeal' | 'listDealAttachments' | 'getInvoice'; id: string }
+  | { name: 'getContact' | 'updateContact' | 'getDeal' | 'updateDeal' | 'listDealAttachments' | 'getInvoice' | 'getQuote'; id: string }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -88,6 +110,7 @@ export const ROUTE_SCOPES: Record<ApiRoute['name'], ApiScope> = {
   createDeal: 'deals:write', updateDeal: 'deals:write',
   createNotes: 'notes:write', createTask: 'tasks:write',
   listProducts: 'invoices:read', listInvoices: 'invoices:read', getInvoice: 'invoices:read', createInvoice: 'invoices:write',
+  listQuotes: 'quotes:read', getQuote: 'quotes:read', createQuote: 'quotes:write',
 }
 
 /** Segmentos fijos que ocupan el lugar del id (POST /v1/deals/search). */
@@ -123,6 +146,7 @@ export function matchRoute(method: string, pathname: string): ApiRoute {
     'GET deals/:id/attachments': 'listDealAttachments',
     'POST notes': 'createNotes', 'POST tasks': 'createTask',
     'GET products': 'listProducts', 'GET invoices': 'listInvoices', 'POST invoices': 'createInvoice', 'GET invoices/:id': 'getInvoice',
+    'GET quotes': 'listQuotes', 'POST quotes': 'createQuote', 'GET quotes/:id': 'getQuote',
   }
   const name = routes[`${method.toUpperCase()} ${path}`]
   if (!name) {
@@ -437,13 +461,35 @@ function optionalId(data: Json, key: string): string | undefined {
   return value
 }
 
+/** Líneas de una factura o cotización: producto (id o código) o bien nombre y precio. */
+function parseItems(data: Json): InvoiceItemInput[] {
+  const items = data.items
+  if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError(422, 'invalid_data', 'items debe tener entre 1 y 100 líneas')
+  return items.map((raw, index) => {
+    const item = object(raw)
+    const parsed: InvoiceItemInput = {
+      product_id: optionalId(item, 'product_id'),
+      product_code: text(item, 'product_code', { max: 60 }),
+      name: text(item, 'name'),
+      description: text(item, 'description', { max: 1000 }),
+      unit: text(item, 'unit', { max: 40 }),
+      quantity: number(item, 'quantity', { min: 0.001, max: 999999999, required: true })!,
+      unit_price: number(item, 'unit_price', { min: 0, max: 9999999999999 }),
+      discount_pct: number(item, 'discount_pct', { min: 0, max: 100 }),
+      tax_rate: number(item, 'tax_rate', { min: 0, max: 100 }),
+    }
+    if (!parsed.product_id && !parsed.product_code && (!parsed.name || parsed.unit_price === undefined)) {
+      throw new ApiError(422, 'invalid_data', `items[${index}]: indica product_id o product_code, o bien name y unit_price`)
+    }
+    return parsed
+  })
+}
+
 /** POST /v1/invoices: borrador con sus líneas y, si se pide, emitida en la misma transacción. */
 export function parseInvoiceInput(body: unknown): InvoiceInput {
   const data = object(body)
   const status = (text(data, 'status', { max: 20 }) ?? 'draft').toLowerCase()
   if (!['draft', 'issued', 'open'].includes(status)) throw new ApiError(422, 'invalid_data', 'status debe ser draft o issued')
-  const items = data.items
-  if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError(422, 'invalid_data', 'items debe tener entre 1 y 100 líneas')
   const input: InvoiceInput = {
     number: text(data, 'number', { max: 40 }),
     status: status === 'draft' ? 'draft' : 'issued',
@@ -458,27 +504,50 @@ export function parseInvoiceInput(body: unknown): InvoiceInput {
     client_contact_info: text(data, 'client_contact_info', { max: 300 }),
     seller_name: text(data, 'seller_name', { max: 120 }),
     point_of_sale: text(data, 'point_of_sale', { max: 120 }),
-    items: items.map((raw, index) => {
-      const item = object(raw)
-      const parsed: InvoiceItemInput = {
-        product_id: optionalId(item, 'product_id'),
-        product_code: text(item, 'product_code', { max: 60 }),
-        name: text(item, 'name'),
-        description: text(item, 'description', { max: 1000 }),
-        unit: text(item, 'unit', { max: 40 }),
-        quantity: number(item, 'quantity', { min: 0.001, max: 999999999, required: true })!,
-        unit_price: number(item, 'unit_price', { min: 0, max: 9999999999999 }),
-        discount_pct: number(item, 'discount_pct', { min: 0, max: 100 }),
-        tax_rate: number(item, 'tax_rate', { min: 0, max: 100 }),
-      }
-      if (!parsed.product_id && !parsed.product_code && (!parsed.name || parsed.unit_price === undefined)) {
-        throw new ApiError(422, 'invalid_data', `items[${index}]: indica product_id o product_code, o bien name y unit_price`)
-      }
-      return parsed
-    }),
+    items: parseItems(data),
   }
   if (!input.contact_id && !input.company_id) throw new ApiError(422, 'invalid_data', 'Indica contact_id o company_id (cliente de la factura)')
   if (input.issue_date && input.due_date && input.due_date < input.issue_date) throw new ApiError(422, 'invalid_data', 'due_date no puede ser anterior a issue_date')
+  return input
+}
+
+// ─── Cotizaciones ─────────────────────────────────────────────────────────────
+
+export type QuoteInput = {
+  title: string
+  /** draft (borrador) o sent (enviada; dispara quote.sent, el correo no lo manda la API). */
+  status: 'draft' | 'sent'
+  issue_date?: string
+  expires_on?: string
+  owner_email?: string
+  contact_id?: string
+  company_id?: string
+  deal_id?: string
+  terms?: string
+  notes?: string
+  items: InvoiceItemInput[]
+}
+
+/** POST /v1/quotes: borrador con sus líneas (el número lo asigna el CRM) y, si se pide, marcada como enviada. */
+export function parseQuoteInput(body: unknown): QuoteInput {
+  const data = object(body)
+  const status = (text(data, 'status', { max: 20 }) ?? 'draft').toLowerCase()
+  if (status !== 'draft' && status !== 'sent') throw new ApiError(422, 'invalid_data', 'status debe ser draft o sent')
+  const input: QuoteInput = {
+    title: text(data, 'title', { required: true })!,
+    status,
+    issue_date: calendarDay(data.issue_date, 'issue_date'),
+    expires_on: calendarDay(data.expires_on, 'expires_on'),
+    owner_email: email(data, 'owner_email'),
+    contact_id: optionalId(data, 'contact_id'),
+    company_id: optionalId(data, 'company_id'),
+    deal_id: optionalId(data, 'deal_id'),
+    terms: text(data, 'terms', { max: 4000 }),
+    notes: text(data, 'notes', { max: 4000 }),
+    items: parseItems(data),
+  }
+  if (!input.contact_id && !input.company_id) throw new ApiError(422, 'invalid_data', 'Indica contact_id o company_id (cliente de la cotización)')
+  if (input.issue_date && input.expires_on && input.expires_on < input.issue_date) throw new ApiError(422, 'invalid_data', 'expires_on no puede ser anterior a issue_date')
   return input
 }
 

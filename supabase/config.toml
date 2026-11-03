@@ -173,7 +173,8 @@ enable_refresh_token_rotation = true
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
-enable_signup = true
+# Cerrado: las cuentas se crean por invitación (invite-member) o con npm run account:create.
+enable_signup = false
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
@@ -447,4 +448,12 @@ verify_jwt = false
 
 # Exportación de informes en segundo plano: la llama el navegador con la sesión del usuario.
 [functions.export-reports]
+verify_jwt = true
+
+# PDF de una factura y su envío por correo: la llama el navegador con la sesión del usuario.
+[functions.invoice-document]
+verify_jwt = true
+
+# PDF de una cotización y su envío por correo: la llama el navegador con la sesión del usuario.
+[functions.quote-document]
 verify_jwt = true

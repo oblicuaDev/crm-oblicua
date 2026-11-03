@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import {
-  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedTarget, calendarDay, instant, matchRoute, pageParams, parseContactInput,
-  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseTaskInput, sameSecret, signWebhook,
+  ApiError, ROUTE_SCOPES, apiErrorFromDatabase, blockedResolvedTarget, blockedTarget, calendarDay, instant, matchRoute, pageParams, parseContactInput,
+  parseContactPatch, parseDealInput, parseDealSearch, parseInvoiceInput, parseNoteInput, parseQuoteInput, parseTaskInput, privateAddress, sameSecret, signWebhook,
   textToHtml, truncate, webhookHeaders,
 } from '../supabase/functions/_shared/integrations.ts'
 
@@ -43,6 +43,27 @@ test('solo se envía a URLs https públicas', () => {
     'https://172.20.0.1/x', 'https://169.254.169.254/latest', 'https://[::1]/x', 'https://servicio.internal/x', 'https://user:pass@example.com/x', 'no es url']) {
     assert.notEqual(blockedTarget(url), null, url)
   }
+})
+
+test('un dominio que resuelve a una red privada tampoco se acepta', async () => {
+  const dns: Record<string, Partial<Record<'A' | 'AAAA', string[]>>> = {
+    'hooks.zapier.com': { A: ['54.86.10.1'], AAAA: ['2600:1f18::1'] },
+    '127.0.0.1.nip.io': { A: ['127.0.0.1'] },
+    'interno.ejemplo.co': { A: ['54.86.10.1', '10.0.0.7'] },
+    'v6.ejemplo.co': { AAAA: ['FD00::1'] },
+  }
+  const resolve = async (host: string, type: 'A' | 'AAAA') => {
+    const records = dns[host]?.[type]
+    if (!records) throw new Error('NXDOMAIN')
+    return records
+  }
+  assert.equal(await blockedResolvedTarget('https://hooks.zapier.com/x', resolve), null)
+  assert.equal(await blockedResolvedTarget('https://8.8.8.8/x', resolve), null)
+  for (const url of ['https://127.0.0.1.nip.io/x', 'https://interno.ejemplo.co/x', 'https://v6.ejemplo.co/x', 'https://no-existe.ejemplo.co/x', 'http://hooks.zapier.com/x']) {
+    assert.notEqual(await blockedResolvedTarget(url, resolve), null, url)
+  }
+  assert.equal(privateAddress('224.0.0.1'), true)
+  assert.equal(privateAddress('8.8.8.8'), false)
 })
 
 test('la respuesta del receptor se recorta para el registro', () => {
@@ -219,4 +240,31 @@ test('errores de la base sin detalles internos', () => {
   const internal = apiErrorFromDatabase({ code: 'XX000', message: 'detalle interno' })
   assert.equal(internal.status, 500)
   assert.equal(internal.message, 'Error interno')
+})
+
+test('cotización: rutas y permisos propios, título, cliente y líneas obligatorios', () => {
+  assert.deepEqual(matchRoute('GET', '/functions/v1/crm-api/v1/quotes'), { name: 'listQuotes' })
+  assert.deepEqual(matchRoute('POST', '/v1/quotes'), { name: 'createQuote' })
+  assert.deepEqual(matchRoute('GET', `/v1/quotes/${ID}`), { name: 'getQuote', id: ID })
+  assert.equal(ROUTE_SCOPES.createQuote, 'quotes:write')
+  assert.equal(ROUTE_SCOPES.getQuote, 'quotes:read')
+  apiError(() => matchRoute('PATCH', `/v1/quotes/${ID}`), 405)
+
+  const quote = parseQuoteInput({
+    title: ' Visa familiar ', status: 'SENT', contact_id: ID, expires_on: '2026-12-01', issue_date: '2026-11-01',
+    items: [{ product_code: 'ASE', quantity: 2, discount_pct: 10 }],
+  })
+  assert.equal(quote.title, 'Visa familiar')
+  assert.equal(quote.status, 'sent')
+  assert.equal(quote.items[0].product_code, 'ASE')
+  assert.equal(parseQuoteInput({ title: 'X', company_id: ID, items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] }).status, 'draft')
+  for (const body of [
+    { contact_id: ID, items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+    { title: 'Sin cliente', items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+    { title: 'Sin líneas', contact_id: ID, items: [] },
+    { title: 'Estado', contact_id: ID, status: 'accepted', items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+    { title: 'Fechas', contact_id: ID, issue_date: '2026-11-10', expires_on: '2026-11-01', items: [{ name: 'Algo', unit_price: 1, quantity: 1 }] },
+  ]) {
+    apiError(() => parseQuoteInput(body), 422)
+  }
 })

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import AuthLayout from '../components/AuthLayout'
 import { Button, Input } from '../components/ui'
 
@@ -27,13 +27,14 @@ export default function Join() {
     if (profile && !profile.is_pending) navigate('/', { replace: true })
   }, [profile, navigate])
 
-  // Pre-rellenar con los datos que el admin pudo haber ingresado al invitar.
-  useEffect(() => {
-    if (!profile) return
-    if (profile.first_name && profile.first_name !== '-') setFirstName(profile.first_name)
-    if (profile.last_name  && profile.last_name  !== '-') setLastName(profile.last_name)
-    if (profile.job_title  && profile.job_title  !== '-') setJobTitle(profile.job_title)
-  }, [profile])
+  // Pre-rellenar con los datos que el admin pudo haber ingresado al invitar (cuando llega el perfil).
+  const [prefilledFrom, setPrefilledFrom] = useState(profile)
+  if (profile !== prefilledFrom) {
+    setPrefilledFrom(profile)
+    if (profile?.first_name && profile.first_name !== '-') setFirstName(profile.first_name)
+    if (profile?.last_name  && profile.last_name  !== '-') setLastName(profile.last_name)
+    if (profile?.job_title  && profile.job_title  !== '-') setJobTitle(profile.job_title)
+  }
 
   if (!session) {
     return (

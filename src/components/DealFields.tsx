@@ -4,7 +4,8 @@ import { useToast } from '../context/ToastContext'
 import { dealErrorMessage } from '../lib/dealRepository'
 import { INLINE_FIELD } from './CustomFields'
 import RecordOwnerSelect from './RecordOwnerSelect'
-import { MoneyInput, Select, formatDate, formatDateTime } from './ui'
+import { MoneyInput, Select } from './ui'
+import { formatDate, formatDateTime } from '../lib/format'
 import type { Deal } from '../types'
 
 /** Campos base del negocio con edición en línea (ficha y vista previa). */

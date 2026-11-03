@@ -57,6 +57,16 @@ AddType application/manifest+json .webmanifest
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # Solo HTTPS durante un año, también en la siguiente visita por http://.
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  # Política de contenido: solo scripts propios y conexiones a Supabase. Bloquea
+  # también el rastreador de tráfico que GoDaddy inyecta al final de cada página
+  # (tccl.min.js → secureserver.net). El hash es el del script de tema de
+  # index.html: si ese script cambia, recalcularlo (sha256 en base64 de su
+  # contenido) o la página arrancará sin tema. Para probar un cambio sin bloquear,
+  # renombrar la cabecera a Content-Security-Policy-Report-Only.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-s/hQjKKy+HPzBtsM6ujbX2OtGpuh+Zpf7qLOAn38Ppc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
 </IfModule>
 
 <IfModule mod_deflate.c>

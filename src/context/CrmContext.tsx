@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { fetchRolePermissions } from '../lib/permissionsRepository'
 import { fetchMyPermissions } from '../lib/userPermissionsRepository'
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 import { archiveActivity, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
 import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadPipelines,
@@ -15,6 +15,7 @@ import {
   TaskSetupError, addAssignees, archiveAssignees, archiveTask, createTask, deriveTaskProgress, loadTaskTypes, loadTasksByIds, setOwnPart, updateTask,
   type NewTask, type TaskPatch,
 } from '../lib/taskRepository'
+import { archiveFieldGroup, createFieldGroup, loadFieldGroups, renameFieldGroup as saveFieldGroupName, updateFieldGroupOf } from '../lib/fieldGroupRepository'
 import { archiveProduct, createProduct, loadProducts, updateProduct, type ProductInput } from '../lib/productRepository'
 import { createCompany, importCompanies as importCompanyRows, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
@@ -23,10 +24,10 @@ import type { ImportRow } from '../lib/recordExcel'
 import { archiveCustomField, createContact, createCustomField, loadCustomFields, loadOrganizationUsers, saveFieldValue, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
   Activity,
-  Comment,
   Company,
   Contact,
   CustomField,
+  CustomFieldGroup,
   CustomValues,
   Deal,
   ObjectType,
@@ -36,8 +37,6 @@ import type {
   ObjectPermission,
   PermissionSet,
   Product,
-  Quote,
-  QuoteStatus,
   Role,
   Task,
   TaskType,
@@ -62,12 +61,11 @@ type CrmState = {
   listVersion: (type: AssociableType) => number
   /** Versión de un registro: cambia cuando se le agregan o quitan notas, asociaciones o adjuntos. */
   revisionOf: (type: LinkableType, id: string) => number
-  addAttachment: (type: AssociableType, id: string, file: File) => Promise<Attachment>
+  addAttachment: (type: AssociableType, id: string, file: File, customFieldId?: string) => Promise<Attachment>
   removeAttachment: (attachment: Attachment) => Promise<void>
   associate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
   dissociate: (type: LinkableType, id: string, targetType: LinkableType, targetId: string) => Promise<void>
   activities: Activity[]
-  comments: Comment[]
   /* tareas */
   /** Tipos de tarea de la cuenta (base y personalizados), cargados con la configuración. */
   taskTypes: TaskType[]
@@ -98,7 +96,9 @@ type CrmState = {
   /** Cambia al crear, editar o eliminar facturas: listas y cajas se vuelven a consultar. */
   invoiceVersion: number
   bumpInvoices: () => void
-  quotes: Quote[]
+  /** Cambia al guardar, enviar o eliminar cotizaciones: las listas y fichas se recargan. */
+  quoteVersion: number
+  bumpQuotes: () => void
   rolePermissions: Record<Role, PermissionSet>
   /** Permisos efectivos del usuario actual: override individual o permisos del rol. */
   effectivePermissions: PermissionSet
@@ -116,10 +116,6 @@ type CrmState = {
   /** Importa filas de la plantilla de cronología al registro; devuelve cuántas actividades creó. */
   importTimeline: (target: ActivityTarget, rows: ImportRow[], onProgress?: (done: number) => void) => Promise<number>
   deleteActivity: (activity: Activity) => Promise<void>
-  addComment: (activityId: string, body: string) => void
-  updateComment: (id: string, body: string) => void
-  deleteComment: (id: string) => void
-  commentsFor: (activityId: string) => Comment[]
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
   setRecordOwner: (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => Promise<void>
   importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
@@ -146,16 +142,17 @@ type CrmState = {
   moveDeal: (dealId: string, stageId: string) => Promise<void>
   updateUser: (id: string, patch: Partial<User>) => void
   setRolePermission: (role: Role, patch: Partial<PermissionSet & { contact: ObjectPermission; company: ObjectPermission; deal: ObjectPermission }>) => void
-  addQuote: (q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => string
-  updateQuote: (id: string, patch: Partial<Quote>) => void
-  deleteQuote: (id: string) => void
-  setQuoteStatus: (id: string, status: QuoteStatus) => void
-  quotesForDeal: (dealId: string) => Quote[]
   addCustomField: (f: Omit<CustomField, 'id' | 'createdAt'>) => Promise<void>
   updateCustomField: (id: string, patch: Partial<CustomField>) => void
   deleteCustomField: (id: string) => Promise<void>
   setCustomValue: (objectType: ObjectType, id: string, key: string, value: string) => Promise<void>
   fieldsFor: (objectType: ObjectType) => CustomField[]
+  fieldGroupsFor: (objectType: ObjectType) => CustomFieldGroup[]
+  addFieldGroup: (objectType: ObjectType, name: string) => Promise<void>
+  renameFieldGroup: (id: string, name: string) => Promise<void>
+  /** Sus campos vuelven a «Información clave». */
+  removeFieldGroup: (id: string) => Promise<void>
+  setFieldGroup: (fieldId: string, groupId: string | undefined) => Promise<void>
   valuesFor: (objectType: ObjectType, id: string) => Record<string, string>
   /* lookups */
   objectLabel: (type: ObjectType, id: string) => string
@@ -179,16 +176,27 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
-  const [comments, setComments] = useState<Comment[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [invoiceVersion, setInvoiceVersion] = useState(0)
-  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [quoteVersion, setQuoteVersion] = useState(0)
   const [customFields, setCustomFields] = useState<CustomField[]>([])
+  const [fieldGroups, setFieldGroups] = useState<CustomFieldGroup[]>([])
   const [customValues, setCustomValues] = useState<CustomValues>({})
   const [rolePermissions, setRolePermissions] =
     useState<Record<Role, PermissionSet>>(seedRolePermissions)
   const [effectivePermissions, setEffectivePermissions] =
     useState<PermissionSet>(seedRolePermissions.sales)
+
+  // Los valores personalizados llegan con el id del campo y su clave sale de la
+  // configuración. Una ficha abierta antes de que esta cargara los traducía con
+  // el mapa vacío y los perdía: fetchRecords espera a fieldsReady y lee el mapa
+  // vigente en latestFieldKeys, no el de cuando se agendó la carga.
+  const [fieldsReady] = useState(() => {
+    let resolve!: () => void
+    const promise = new Promise<void>((done) => { resolve = done })
+    return { promise, resolve }
+  })
+  const latestFieldKeys = useRef(new Map<string, string>())
 
   // Al entrar solo se carga la configuración de la cuenta, no sus registros.
   useEffect(() => {
@@ -196,14 +204,18 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     void Promise.all([
       loadCustomFields(organization.id),
+      loadFieldGroups(organization.id),
       loadPipelines(organization.id),
       loadTaskTypes(organization.id),
       loadProducts(organization.id),
       fetchRolePermissions(),
       fetchMyPermissions(),
-    ]).then(([fields, module, types, catalog, perms, myOverride]) => {
+    ]).then(([fields, groups, module, types, catalog, perms, myOverride]) => {
       if (cancelled) return
+      latestFieldKeys.current = new Map(fields.map((field) => [field.id, field.key]))
+      fieldsReady.resolve()
       setCustomFields(fields)
+      setFieldGroups(groups)
       setPipelines(module.pipelines)
       setStages(module.stages)
       setTaskTypes(types)
@@ -213,12 +225,18 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setConfigError('')
     }).catch(() => {
       if (!cancelled) setConfigError('No se pudo cargar la configuración de la cuenta. Revisa la conexión con Supabase.')
-    }).finally(() => { if (!cancelled) setConfigLoading(false) })
+    }).finally(() => {
+      if (cancelled) return
+      // Sin configuración tampoco hay claves: los valores no se traducen, pero las fichas cargan.
+      fieldsReady.resolve()
+      setConfigLoading(false)
+    })
     void loadOrganizationUsers(organization.id).then((loadedUsers) => { if (!cancelled && loadedUsers.length) setUsers(loadedUsers) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [organization, currentUser.role])
+  }, [organization, currentUser.role, fieldsReady])
 
   const fieldKeys = useMemo(() => new Map(customFields.map((field) => [field.id, field.key])), [customFields])
+  useEffect(() => { latestFieldKeys.current = fieldKeys }, [fieldKeys])
 
   const putRecords = useCallback(<T extends AssociableType>(type: T, records: RecordOf<T>[]) => {
     if (!records.length) return
@@ -247,7 +265,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const fetchRecords = useCallback(async (type: AssociableType, ids: string[]) => {
     const unique = [...new Set(ids)]
     if (!unique.length) return
-    const { records, values } = await loadRecordsByIds(type, unique, fieldKeys)
+    await fieldsReady.promise
+    const { records, values } = await loadRecordsByIds(type, unique, latestFieldKeys.current)
     putRecords(type, records)
     setCustomValues((prev) => {
       const next = { ...prev }
@@ -264,7 +283,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       }
       return next
     })
-  }, [fieldKeys, putRecords])
+  }, [fieldsReady, putRecords])
 
   // Pedidos de varios componentes en el mismo instante: una consulta por tipo.
   const pending = useRef<Record<AssociableType, Set<string>>>({ contact: new Set(), company: new Set(), deal: new Set() })
@@ -491,9 +510,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     bump([type, id], [targetType, targetId])
   }, [currentUserId, bump, fetchTasks])
 
-  const addAttachment = useCallback(async (type: AssociableType, id: string, file: File) => {
+  const addAttachment = useCallback(async (type: AssociableType, id: string, file: File, customFieldId?: string) => {
     if (!organization) throw new Error('No hay empresa activa')
-    const created = await uploadAttachment(organization.id, currentUserId, type, id, file)
+    const created = await uploadAttachment(organization.id, currentUserId, type, id, file, undefined, customFieldId)
     touchLastActivity(type, id, created.createdAt)
     bump([type, id])
     return created
@@ -569,38 +588,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       await Promise.all(touched.map(([type, id]) => syncLastActivity(type, id).catch(() => undefined)))
     }
   }, [currentUserId, bump, syncLastActivity])
-
-  const addComment = useCallback(
-    (activityId: string, body: string) => {
-      setComments((prev) => [
-        ...prev,
-        {
-          id: `cm${Date.now()}`,
-          activityId,
-          authorId: currentUserId,
-          body,
-          createdAt: new Date().toISOString(),
-        },
-      ])
-    },
-    [currentUserId],
-  )
-
-  const updateComment = useCallback((id: string, body: string) => {
-    setComments((prev) => prev.map((c) => (c.id === id ? { ...c, body } : c)))
-  }, [])
-
-  const deleteComment = useCallback((id: string) => {
-    setComments((prev) => prev.filter((c) => c.id !== id))
-  }, [])
-
-  const commentsFor = useCallback(
-    (activityId: string) =>
-      comments
-        .filter((c) => c.activityId === activityId)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    [comments],
-  )
 
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)))
@@ -815,51 +802,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
 
   const bumpInvoices = useCallback(() => setInvoiceVersion((v) => v + 1), [])
 
-  const addQuote = useCallback((q: Omit<Quote, 'id' | 'number' | 'createdAt'>) => {
-    const id = `q${Date.now()}`
-    setQuotes((prev) => {
-      const next = String(prev.length + 12).padStart(3, '0')
-      return [
-        {
-          ...q,
-          id,
-          number: `COT-2026-${next}`,
-          createdAt: new Date().toISOString().slice(0, 10),
-        },
-        ...prev,
-      ]
-    })
-    return id
-  }, [])
-
-  const updateQuote = useCallback((id: string, patch: Partial<Quote>) => {
-    setQuotes((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)))
-  }, [])
-
-  const deleteQuote = useCallback((id: string) => {
-    setQuotes((prev) => prev.filter((q) => q.id !== id))
-  }, [])
-
-  const setQuoteStatus = useCallback((id: string, status: QuoteStatus) => {
-    const today = new Date().toISOString().slice(0, 10)
-    setQuotes((prev) =>
-      prev.map((q) =>
-        q.id === id
-          ? {
-              ...q,
-              status,
-              sentAt: status === 'Enviada' ? today : q.sentAt,
-              decidedAt: status === 'Aceptada' || status === 'Rechazada' ? today : q.decidedAt,
-            }
-          : q,
-      ),
-    )
-  }, [])
-
-  const quotesForDeal = useCallback(
-    (dealId: string) => quotes.filter((q) => q.dealId === dealId),
-    [quotes],
-  )
+  const bumpQuotes = useCallback(() => setQuoteVersion((v) => v + 1), [])
 
   const addCustomField = useCallback(async (f: Omit<CustomField, 'id' | 'createdAt'>) => {
     if (f.objectType === 'contact' || f.objectType === 'company' || f.objectType === 'deal') {
@@ -906,6 +849,31 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [customFields],
   )
 
+  const fieldGroupsFor = useCallback((objectType: ObjectType) => fieldGroups.filter((group) => group.objectType === objectType), [fieldGroups])
+
+  const addFieldGroup = useCallback(async (objectType: ObjectType, name: string) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const position = fieldGroups.filter((group) => group.objectType === objectType).length
+    const created = await createFieldGroup(organization.id, currentUserId, objectType, name, position)
+    setFieldGroups((prev) => [...prev, created])
+  }, [organization, currentUserId, fieldGroups])
+
+  const renameFieldGroup = useCallback(async (id: string, name: string) => {
+    await saveFieldGroupName(id, name)
+    setFieldGroups((prev) => prev.map((group) => (group.id === id ? { ...group, name: name.trim() } : group)))
+  }, [])
+
+  const removeFieldGroup = useCallback(async (id: string) => {
+    await archiveFieldGroup(id, currentUserId)
+    setFieldGroups((prev) => prev.filter((group) => group.id !== id))
+    setCustomFields((prev) => prev.map((field) => (field.groupId === id ? { ...field, groupId: undefined } : field)))
+  }, [currentUserId])
+
+  const setFieldGroup = useCallback(async (fieldId: string, groupId: string | undefined) => {
+    await updateFieldGroupOf(fieldId, groupId ?? null)
+    setCustomFields((prev) => prev.map((field) => (field.id === fieldId ? { ...field, groupId } : field)))
+  }, [])
+
   const valuesFor = useCallback(
     (objectType: ObjectType, id: string) => customValues[`${objectType}:${id}`] ?? {},
     [customValues],
@@ -938,11 +906,6 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       associate,
       dissociate,
       activities,
-      comments,
-      addComment,
-      updateComment,
-      deleteComment,
-      commentsFor,
       taskTypes,
       taskTypeById,
       taskOf,
@@ -963,12 +926,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       removeProduct,
       invoiceVersion,
       bumpInvoices,
-      quotes,
-      addQuote,
-      updateQuote,
-      deleteQuote,
-      setQuoteStatus,
-      quotesForDeal,
+      quoteVersion,
+      bumpQuotes,
       rolePermissions,
       effectivePermissions,
       currentUser,
@@ -1009,6 +968,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       deleteCustomField,
       setCustomValue,
       fieldsFor,
+      fieldGroupsFor,
+      addFieldGroup,
+      renameFieldGroup,
+      removeFieldGroup,
+      setFieldGroup,
       valuesFor,
       objectLabel,
       userById,
@@ -1016,14 +980,13 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     [
       users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, customFields,
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
-      comments, addComment, updateComment, deleteComment, commentsFor,
-      products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quotes, addQuote, updateQuote, deleteQuote, setQuoteStatus, quotesForDeal,
+      products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quoteVersion, bumpQuotes,
       rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
       addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
       moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
-      deleteCustomField, setCustomValue, fieldsFor, valuesFor, objectLabel, userById,
+      deleteCustomField, setCustomValue, fieldsFor, fieldGroupsFor, addFieldGroup, renameFieldGroup, removeFieldGroup, setFieldGroup, valuesFor, objectLabel, userById,
     ],
   )
 

@@ -2,22 +2,24 @@ import { Suspense } from 'react'
 import { NavLink, Outlet, Navigate } from 'react-router-dom'
 import { PageLoading } from '../../layouts/AppLayout'
 import { Link } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useCrm } from '../../context/CrmContext'
 
 // adminOnly: solo admin/superadmin  |  teamOnly: admin o canManageTeam
 const allTabs = [
-  { to: '/settings/profile',      label: 'Perfil personal', adminOnly: false, teamOnly: false },
-  { to: '/settings/team',         label: 'Equipo',          adminOnly: false, teamOnly: true  },
-  { to: '/settings/permissions',  label: 'Permisos',        adminOnly: false, teamOnly: true  },
-  { to: '/settings/locations',    label: 'Sedes',           adminOnly: true,  teamOnly: false },
-  { to: '/settings/fields',       label: 'Campos',          adminOnly: true,  teamOnly: false },
-  { to: '/settings/pipelines',    label: 'Pipelines',       adminOnly: true,  teamOnly: false },
-  { to: '/settings/products',     label: 'Productos',       adminOnly: true,  teamOnly: false },
-  { to: '/settings/branding',     label: 'Marca',           adminOnly: true,  teamOnly: false },
-  { to: '/settings/integrations', label: 'Integraciones',   adminOnly: false, teamOnly: false },
-  { to: '/settings/webhooks',     label: 'Webhooks y API',  adminOnly: true,  teamOnly: false },
-  { to: '/settings/audit',        label: 'Auditoría',       adminOnly: true,  teamOnly: false },
+  { to: '/settings/profile',      label: 'Perfil personal',     adminOnly: false, teamOnly: false },
+  { to: '/settings/team',         label: 'Equipo',              adminOnly: false, teamOnly: true  },
+  { to: '/settings/permissions',  label: 'Permisos',            adminOnly: false, teamOnly: true  },
+  { to: '/settings/fields',       label: 'Campos',              adminOnly: true,  teamOnly: false },
+  { to: '/settings/pipelines',    label: 'Pipelines',           adminOnly: true,  teamOnly: false },
+  { to: '/settings/products',     label: 'Productos',           adminOnly: true,  teamOnly: false },
+  { to: '/settings/objects',      label: 'Objetos',             adminOnly: true,  teamOnly: false },
+  { to: '/settings/locations',    label: 'Sedes',               adminOnly: true,  teamOnly: false },
+  { to: '/settings/general',      label: 'Información general', adminOnly: true,  teamOnly: false },
+  { to: '/settings/branding',     label: 'Marca',               adminOnly: true,  teamOnly: false },
+  { to: '/settings/integrations', label: 'Integraciones',       adminOnly: false, teamOnly: false },
+  { to: '/settings/webhooks',     label: 'Webhooks y API',      adminOnly: true,  teamOnly: false },
+  { to: '/settings/audit',        label: 'Auditoría',           adminOnly: true,  teamOnly: false },
 ]
 
 function SettingsLayout() {

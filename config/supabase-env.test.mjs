@@ -26,3 +26,12 @@ test('rechaza URLs con credenciales, rutas, parámetros o protocolo inseguro', (
     assert.throws(() => readSupabaseConfig({ ...valid, SUPABASE_URL: url }))
   }
 })
+
+test('acepta HTTP solo para el stack local de la CLI', () => {
+  for (const url of ['http://127.0.0.1:54321', 'http://localhost:54321']) {
+    assert.equal(readSupabaseConfig({ ...valid, SUPABASE_URL: url }).url, url)
+  }
+  for (const url of ['http://192.168.1.20:54321', 'http://127.0.0.1.nip.io:54321', 'http://localhost.example.com']) {
+    assert.throws(() => readSupabaseConfig({ ...valid, SUPABASE_URL: url }), url)
+  }
+})

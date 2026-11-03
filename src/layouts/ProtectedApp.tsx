@@ -1,7 +1,7 @@
-import { lazy, useEffect, type ComponentType } from 'react'
+import { Suspense, lazy, useEffect, type ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { CrmProvider } from '../context/CrmContext'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import AccountGate from '../components/AccountGate'
 import PermissionGate from '../components/PermissionGate'
 import AppLayout from './AppLayout'
@@ -34,6 +34,7 @@ const QuoteDetail = page(() => import('../pages/quotes/QuoteDetail'))
 const Invoices = page(() => import('../pages/invoices/Invoices'))
 const InvoiceEditor = page(() => import('../pages/invoices/InvoiceEditor'))
 const InvoiceDetail = page(() => import('../pages/invoices/InvoiceDetail'))
+const InvoiceDocumentPage = page(() => import('../pages/invoices/InvoiceDocumentPage'))
 const Reports = page(() => import('../pages/reports/Reports'), { preload: false })
 const Profile = page(() => import('../pages/settings/Profile'))
 const Team = page(() => import('../pages/settings/Team'))
@@ -45,6 +46,9 @@ const Webhooks = page(() => import('../pages/settings/Webhooks'))
 const Integrations = page(() => import('../pages/settings/Integrations'))
 const Locations = page(() => import('../pages/settings/Locations'))
 const Branding = page(() => import('../pages/settings/Branding'))
+const Objects = page(() => import('../pages/settings/Objects'))
+const Locations = page(() => import('../pages/settings/Locations'))
+const GeneralInfo = page(() => import('../pages/settings/GeneralInfo'))
 const Audit = page(() => import('../pages/settings/Audit'))
 
 export default function ProtectedApp() {
@@ -60,6 +64,8 @@ export default function ProtectedApp() {
   // Usuarios invitados que aún no completaron su perfil van a /join.
   if (profile?.is_pending) return <Navigate to="/join" replace />
   return <AccountGate><CrmProvider key={profile?.id}><Routes>
+    {/* Sin el menú ni la barra de la app, para imprimirlo limpio. */}
+    <Route path="/invoices/:id/document" element={<Suspense fallback={null}><InvoiceDocumentPage /></Suspense>} />
     <Route element={<AppLayout />}>
       <Route path="/" element={<Dashboard />} />
       <Route path="/contacts" element={<PermissionGate object="contact"><Contacts /></PermissionGate>} />
@@ -90,6 +96,9 @@ export default function ProtectedApp() {
         <Route path="webhooks" element={<AdminOnlyRoute><Webhooks /></AdminOnlyRoute>} />
         <Route path="integrations" element={<Integrations />} />
         <Route path="branding" element={<AdminOnlyRoute><Branding /></AdminOnlyRoute>} />
+        <Route path="objects" element={<AdminOnlyRoute><Objects /></AdminOnlyRoute>} />
+        <Route path="locations" element={<AdminOnlyRoute><Locations /></AdminOnlyRoute>} />
+        <Route path="general" element={<AdminOnlyRoute><GeneralInfo /></AdminOnlyRoute>} />
         <Route path="audit" element={<AdminOnlyRoute><Audit /></AdminOnlyRoute>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
