@@ -1,9 +1,9 @@
 // Exportación del panel de informes en segundo plano (las grandes; las pequeñas
 // se descargan en el navegador con el mismo contenido, _shared/reportExport.ts).
 //
-// 1. Con la sesión de quien llama: verifica que pueda exportar (superadmin o
-//    «Exportar» activo para su rol en Configuración → Permisos) y registra la
-//    exportación (report_exports; la base limita a 5 por hora).
+// 1. Con la sesión de quien llama: verifica que pueda exportar (admin, superadmin,
+//    o «Exportar» activo en sus permisos individuales o, si no tiene, en los de su
+//    rol) y registra la exportación (report_exports; la base limita a 5 por hora).
 // 2. Responde 202 y sigue en segundo plano (EdgeRuntime.waitUntil): consulta las
 //    RPC de informes con la sesión del usuario (aislamiento por cuenta), arma el
 //    .xlsx, lo sube al bucket privado report-exports y envía por correo un
@@ -164,9 +164,16 @@ Deno.serve(async (request) => {
 
   const { data: profile } = await user.from('profiles').select('organization_id,role,first_name').eq('id', account.id).is('deleted_at', null).maybeSingle()
   if (!profile) return json(403, { error: 'Tu usuario no pertenece a una cuenta activa' })
-  if (profile.role !== 'superadmin') {
-    const { data: permission } = await user.from('role_permissions').select('can_export').eq('role', profile.role).maybeSingle()
-    if (!permission?.can_export) return json(403, { error: 'Tu rol no tiene permiso para exportar' })
+  // Igual que useCanExport: admin y superadmin siempre; los demás según su permiso
+  // individual (user_permissions) y, si no tienen, el de su rol.
+  if (profile.role !== 'superadmin' && profile.role !== 'admin') {
+    const { data: own, error: ownError } = await user.from('user_permissions').select('can_export').eq('user_id', account.id).maybeSingle()
+    if (ownError) {
+      console.error('export-reports: permisos', ownError.message)
+      return json(500, { error: 'No se pudieron consultar tus permisos' })
+    }
+    const permission = own ?? (await user.from('role_permissions').select('can_export').eq('role', profile.role).maybeSingle()).data
+    if (!permission?.can_export) return json(403, { error: 'No tienes permiso para exportar' })
   }
 
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
