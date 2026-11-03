@@ -47,7 +47,6 @@ const Integrations = page(() => import('../pages/settings/Integrations'))
 const Locations = page(() => import('../pages/settings/Locations'))
 const Branding = page(() => import('../pages/settings/Branding'))
 const Objects = page(() => import('../pages/settings/Objects'))
-const Locations = page(() => import('../pages/settings/Locations'))
 const GeneralInfo = page(() => import('../pages/settings/GeneralInfo'))
 const Audit = page(() => import('../pages/settings/Audit'))
 
@@ -89,15 +88,14 @@ export default function ProtectedApp() {
         <Route path="profile" element={<Profile />} />
         <Route path="team" element={<ManageTeamRoute><Team /></ManageTeamRoute>} />
         <Route path="permissions" element={<ManageTeamRoute><Permissions /></ManageTeamRoute>} />
-        <Route path="locations" element={<AdminOnlyRoute><Locations /></AdminOnlyRoute>} />
         <Route path="fields" element={<AdminOnlyRoute><Fields /></AdminOnlyRoute>} />
         <Route path="pipelines" element={<AdminOnlyRoute><Pipelines /></AdminOnlyRoute>} />
         <Route path="products" element={<AdminOnlyRoute><Products /></AdminOnlyRoute>} />
+        <Route path="objects" element={<AdminOnlyRoute><Objects /></AdminOnlyRoute>} />
+        <Route path="locations" element={<AdminOnlyRoute><Locations /></AdminOnlyRoute>} />
         <Route path="webhooks" element={<AdminOnlyRoute><Webhooks /></AdminOnlyRoute>} />
         <Route path="integrations" element={<Integrations />} />
         <Route path="branding" element={<AdminOnlyRoute><Branding /></AdminOnlyRoute>} />
-        <Route path="objects" element={<AdminOnlyRoute><Objects /></AdminOnlyRoute>} />
-        <Route path="locations" element={<AdminOnlyRoute><Locations /></AdminOnlyRoute>} />
         <Route path="general" element={<AdminOnlyRoute><GeneralInfo /></AdminOnlyRoute>} />
         <Route path="audit" element={<AdminOnlyRoute><Audit /></AdminOnlyRoute>} />
       </Route>
