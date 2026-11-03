@@ -179,12 +179,15 @@ export function Drawer({
   onClose,
   children,
   footer,
+  size = 'md',
 }: {
   open: boolean
   title: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  /** 'md' = 448 px (defecto), 'lg' = 576 px para tablas más anchas. */
+  size?: 'md' | 'lg'
 }) {
   // Se mantiene montado mientras dura la animación de salida.
   const [mounted, setMounted] = useState(open)
@@ -217,7 +220,7 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`w-full max-w-md h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-card shadow-xl flex flex-col transition-transform motion-reduce:transition-none focus:outline-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
+        className={`w-full ${size === 'lg' ? 'max-w-xl' : 'max-w-md'} h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-card shadow-xl flex flex-col transition-transform motion-reduce:transition-none focus:outline-none ${shown ? 'translate-x-0 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'translate-x-full duration-200 ease-[cubic-bezier(0.4,0,1,1)]'}`}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={closeOnEscape(onClose)}
       >

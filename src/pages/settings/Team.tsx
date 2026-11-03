@@ -181,7 +181,7 @@ export default function Team() {
                       disabled={actionBusy === m.id}
                       options={EDITABLE_ROLES}
                       onChange={(v) => { void handleRoleChange(m.id, v) }}
-                      className="text-xs h-7 py-0"
+                      className="!text-xs !py-1 !px-2"
                     />
                     <button
                       type="button"

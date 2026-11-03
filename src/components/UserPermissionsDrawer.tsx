@@ -156,6 +156,7 @@ export default function UserPermissionsDrawer({
   return (
     <Drawer
       open={open}
+      size="lg"
       title={`Permisos de ${member ? `${member.firstName} ${member.lastName}` : '…'}`}
       onClose={onClose}
       footer={
@@ -178,10 +179,10 @@ export default function UserPermissionsDrawer({
               <button
                 type="button"
                 onClick={() => { setMode('role'); setPerms(structuredClone(roleDefault)) }}
-                className={`flex-1 px-3 py-2.5 rounded-lg border text-sm transition-colors ${
+                className={`flex-1 px-3 py-2.5 rounded-lg border text-sm transition-colors text-left ${
                   mode === 'role'
-                    ? 'border-link-500 bg-link-50 text-link-700 font-medium'
-                    : 'border-border-light text-navy-500 hover:border-navy-300'
+                    ? 'border-link-500 bg-link-500/10 text-navy-700 font-medium'
+                    : 'border-border-light text-navy-500 hover:border-border hover:text-navy-700'
                 }`}
               >
                 <p className="font-medium">Permisos del rol</p>
@@ -190,10 +191,10 @@ export default function UserPermissionsDrawer({
               <button
                 type="button"
                 onClick={() => { setMode('custom'); setPerms(perms ?? structuredClone(roleDefault)) }}
-                className={`flex-1 px-3 py-2.5 rounded-lg border text-sm transition-colors ${
+                className={`flex-1 px-3 py-2.5 rounded-lg border text-sm transition-colors text-left ${
                   mode === 'custom'
-                    ? 'border-link-500 bg-link-50 text-link-700 font-medium'
-                    : 'border-border-light text-navy-500 hover:border-navy-300'
+                    ? 'border-link-500 bg-link-500/10 text-navy-700 font-medium'
+                    : 'border-border-light text-navy-500 hover:border-border hover:text-navy-700'
                 }`}
               >
                 <p className="font-medium">Personalizado</p>
@@ -210,7 +211,7 @@ export default function UserPermissionsDrawer({
             <div className="border border-border-light rounded-lg overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-border-light text-xs text-navy-400">
+                  <tr className="bg-canvas border-b border-border-light text-xs text-navy-500">
                     <th className="py-2 px-2 text-left font-medium w-24">Módulo</th>
                     <th className="py-2 px-2 text-left font-medium">Ver</th>
                     <th className="py-2 px-2 text-center font-medium">Crear</th>
