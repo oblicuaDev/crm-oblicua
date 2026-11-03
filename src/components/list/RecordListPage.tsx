@@ -192,7 +192,7 @@ export default function RecordListPage<O extends 'contact' | 'company' | 'deal'>
         <MenuItem onClick={() => { setAddMenu(false); setCreating(true) }}>Crear nuevo</MenuItem>
         <MenuItem onClick={() => { setAddMenu(false); setImporting(true) }}>Importar</MenuItem>
       </Menu>
-    </div>} />
+    </div> : undefined} />
     <div role="tablist" aria-label={`Vistas de ${plural}`} className="flex overflow-x-auto border-b border-border mb-4">
       {([['all', allLabel], ['mine', mineLabel]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)}
         className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm -mb-px border-b-2 ${tab === value ? 'border-accent-500 text-navy-700 font-medium' : 'border-transparent text-navy-500 hover:text-navy-700'}`}>{label}</button>)}
