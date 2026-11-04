@@ -187,7 +187,7 @@ export function useDealStageSummary(query: ListQuery, enabled = true) {
   return { summary, loading }
 }
 
-/** Búsqueda por nombre en la base (selectores, «Para», buscador global). Sin texto: los primeros por nombre. */
+/** Búsqueda en la base (selectores, «Para», buscador global), por relevancia. Sin texto: los primeros por nombre. */
 export function useRecordSearch<T extends AssociableType>(type: T, text: string, limit = 20, enabled = true) {
   const { recordOf } = useCrm()
   const [debounced, setDebounced] = useState(text.trim())
@@ -199,7 +199,9 @@ export function useRecordSearch<T extends AssociableType>(type: T, text: string,
   // antes, al empezar a escribir, se veía la respuesta de una búsqueda vacía (todos los
   // registros por orden alfabético) o la de un texto anterior hasta que llegaba la nueva.
   const settled = debounced === text.trim()
-  const query = { search: debounced, sort: 'name' as const, desc: false }
+  // Por relevancia: primero los nombres que empiezan por el texto, al final las coincidencias
+  // solo por otros campos (p. ej. «Simón Bolívar» en la dirección). Ver 20261126090000_search_relevance.sql.
+  const query = { search: debounced, sort: 'relevance' as const, desc: false }
   const list = useRecordList(type, query, 0, limit, enabled && settled)
   const current = settled && list.signature === JSON.stringify(query)
   const records = current ? list.ids.map((id) => recordOf(type, id)).filter((record): record is RecordOf<T> => Boolean(record)) : []

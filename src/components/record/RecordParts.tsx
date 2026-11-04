@@ -191,7 +191,7 @@ function TimelineActions({ target }: { target: ActivityTarget }) {
   const [importing, setImporting] = useState(false)
   const [composer, setComposer] = useState<ComposerKind | null>(null)
   const compose = (kind: ComposerKind) => { setMenu(false); setComposer(kind) }
-  return <div className="ml-auto relative flex items-center gap-3">
+  return <div className="ml-auto relative flex shrink-0 items-center gap-3 whitespace-nowrap">
     <button type="button" onClick={() => setComposer('note')}
       className="inline-flex items-center gap-1 text-xs font-medium text-link-600 hover:underline"><NoteIcon className="w-3.5 h-3.5" /> Crear nota</button>
     <button type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu}
