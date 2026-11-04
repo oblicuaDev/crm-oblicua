@@ -80,6 +80,9 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const termOptions = paymentTermOptions(preset.paymentTerms)
 
   const [number, setNumber] = useState(existing?.number ?? '')
+  // Número que sugirió el sistema al abrir. Si nadie lo cambió y otra persona lo usa
+  // antes de guardar, al guardar se toma el siguiente libre en vez de fallar.
+  const suggestedNumber = useRef<string | null>(null)
   const [issueDate, setIssueDate] = useState(existing?.issueDate ?? today())
   const [terms, setTerms] = useState(existing ? (existing.dueDate ? termsFor(termOptions, existing.issueDate, existing.dueDate) : 'custom') : '0')
   const [dueDate, setDueDate] = useState(existing ? existing.dueDate ?? '' : today())
@@ -109,7 +112,14 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
     if (existing) return
     if (params.get('deal')) void prefillFromDeal(params.get('deal')!)
     // Número sugerido: el siguiente tras la última factura, sin pisar lo que ya se escribió.
-    nextInvoiceNumber().then((next) => setNumber((current) => current || next)).catch(() => undefined)
+    nextInvoiceNumber().then((next) => {
+      if (!next) return
+      setNumber((current) => {
+        if (current) return current
+        suggestedNumber.current = next
+        return next
+      })
+    }).catch(() => undefined)
     // Solo al abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -208,11 +218,29 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
     if (problems.length || busy) return
     setBusy(true)
     try {
-      const savedId = await saveInvoice(existing?.id ?? null, {
+      const input = {
         number, issueDate, dueDate, ownerId, contactId, companyId, dealId, notes,
         clientDocument, clientContactInfo, sellerName, pointOfSale, presetId: preset.id ?? undefined, locationId, paymentMethodId,
         items: filled.map(({ key: _key, ...item }) => item),
-      })
+      }
+      let savedId = ''
+      let finalNumber = number.trim()
+      // Con el número sugerido intacto, un choque significa que otra persona facturó
+      // mientras tanto: se pide el siguiente y se reintenta (hasta 5 veces).
+      const autoNumber = !existing && suggestedNumber.current !== null && finalNumber === suggestedNumber.current.trim()
+      for (let attempt = 0; ; attempt++) {
+        try {
+          savedId = await saveInvoice(existing?.id ?? null, { ...input, number: finalNumber })
+          break
+        } catch (cause) {
+          if (!autoNumber || attempt >= 4 || (cause as { code?: string })?.code !== '23505') throw cause
+          const next = await nextInvoiceNumber()
+          if (!next || next === finalNumber) throw cause
+          finalNumber = next
+          suggestedNumber.current = next
+          setNumber(next)
+        }
+      }
       bumpInvoices()
       if (issue) {
         try {
@@ -224,7 +252,9 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
           return
         }
       }
-      toast.success(issue ? 'Factura creada' : 'Borrador guardado', { description: number.trim() })
+      toast.success(issue ? 'Factura creada' : 'Borrador guardado', {
+        description: finalNumber === number.trim() ? finalNumber : `${finalNumber} (el número ${number.trim()} ya lo había usado otra factura)`,
+      })
       navigate(`/invoices/${savedId}`)
     } catch (cause) {
       toast.error('No se pudo guardar la factura', { description: invoiceErrorMessage(cause) })
