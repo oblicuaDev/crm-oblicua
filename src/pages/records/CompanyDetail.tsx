@@ -9,6 +9,7 @@ import RecordOwnerSelect from '../../components/RecordOwnerSelect'
 import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
+import { EditCompanyDrawer, EditDetailsButton } from '../../components/record/EditRecordDetails'
 import { AboutCard, FieldGroupCards, RecordActions, RecordGrid } from '../../components/record/RecordParts'
 import { Avatar, Card, RecordSkeleton } from '../../components/ui'
 import { formatDate, formatDateTime } from '../../lib/format'
@@ -22,6 +23,7 @@ export default function CompanyDetail() {
   const { record: company, loading: companyLoading } = useRecord('company', id)
   const [noteOpen, setNoteOpen] = useState<false | 'note' | 'call' | 'meeting' | 'whatsapp'>(false)
   const [taskOpen, setTaskOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   if (!company && companyLoading) return <RecordSkeleton label="Cargando empresa…" />
   if (!company) return <div className="p-6 text-sm text-navy-500">{'Empresa no encontrada.'} <Link to="/companies" className="text-link-500">Volver a empresas</Link></div>
 
@@ -34,7 +36,7 @@ export default function CompanyDetail() {
           <div className="flex items-center gap-3 mb-3"><Avatar initials={companyInitials(company.name)} size="lg" /><div className="min-w-0">
             <h1 className="text-lg font-semibold text-navy-700 leading-tight">{company.name}</h1>
             <a href={`https://${company.domain}`} target="_blank" rel="noopener noreferrer" className="block text-sm text-link-500 break-all mt-0.5">{company.domain} ↗</a>
-          </div></div>
+          </div><EditDetailsButton label="Editar empresa" onClick={() => setEditing(true)} /></div>
           <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} onTask={() => setTaskOpen(true)} />
         </Card>
         <AboutCard>
@@ -62,6 +64,7 @@ export default function CompanyDetail() {
       </>}
     />
     {noteOpen && <NoteComposer kind={noteOpen} target={{ objectType: 'company', id: company.id }} onClose={() => setNoteOpen(false)} />}
+    {editing && <EditCompanyDrawer company={company} open onClose={() => setEditing(false)} />}
     {taskOpen && <TaskFormDrawer open links={[{ type: 'company', id: company.id }]} onClose={() => setTaskOpen(false)} />}
   </>
 }

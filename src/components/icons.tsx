@@ -115,3 +115,7 @@ export function ExternalLinkIcon(props: IconProps) {
 export function CameraIcon(props: IconProps) {
   return <Icon {...props}><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.5" /></Icon>
 }
+
+export function PencilIcon(props: IconProps) {
+  return <Icon {...props}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></Icon>
+}

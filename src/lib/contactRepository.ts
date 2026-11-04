@@ -119,6 +119,27 @@ export async function loadOrganizationUsers(organizationId: string): Promise<Use
   }))
 }
 
+export type ContactDetailsPatch = Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>
+
+/** Nombre, apellido, correo y teléfono (la base valida el formato y los permisos de edición). */
+export async function updateContactDetails(contactId: string, patch: ContactDetailsPatch) {
+  const { data, error } = await supabase.from('contacts').update({
+    first_name: patch.firstName.trim(), last_name: patch.lastName.trim(),
+    email: patch.email.trim(), phone: patch.phone.trim(),
+  }).eq('id', contactId).select('id').single()
+  if (error || !data) throw error ?? new Error('No se pudo guardar el contacto')
+}
+
+/** Mensaje legible para errores de la base al guardar contactos. */
+export function contactErrorMessage(cause: unknown): string {
+  const message = (cause as { message?: string })?.message ?? ''
+  if (message.includes('contacts_email_check')) return 'El correo no tiene un formato válido.'
+  if (message.includes('contacts_phone_check')) return 'El teléfono debe tener entre 3 y 40 caracteres.'
+  if (message.includes('first_name_check') || message.includes('last_name_check')) return 'El nombre y el apellido son obligatorios (máximo 80 caracteres).'
+  if ((cause as { code?: string })?.code === 'PGRST116') return 'No tienes permiso para editar este contacto.'
+  return 'No se pudo guardar el contacto. Revisa los datos y la conexión.'
+}
+
 export async function updateContactOwner(contactId: string, ownerId: string) {
   const { data, error } = await supabase.from('contacts').update({ owner_id: ownerId })
     .eq('id', contactId).select('id').single()

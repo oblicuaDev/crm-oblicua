@@ -27,6 +27,13 @@ export async function createCompany(organizationId: string, userId: string, inpu
   return companyFromRow(data as CompanyRow)
 }
 
+/** Nombre y dominio web (la base valida el formato, que no se repita y los permisos de edición). */
+export async function updateCompanyDetails(companyId: string, patch: Pick<Company, 'name' | 'domain'>) {
+  const { data, error } = await supabase.from('companies').update({ name: patch.name.trim(), domain: normalizeDomain(patch.domain) })
+    .eq('id', companyId).select('id').single()
+  if (error || !data) throw error ?? new Error('No se pudo guardar la empresa')
+}
+
 export async function updateCompanyOwner(companyId: string, ownerId: string) {
   const { data, error } = await supabase.from('companies').update({ owner_id: ownerId })
     .eq('id', companyId).select('id').single()
