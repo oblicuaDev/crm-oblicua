@@ -40,7 +40,7 @@ y cómo se ejecuta y verifica la carga. La exportación está descrita en
   pipelines, campos personalizados, tipos de tarea y webhooks, y se niega si la empresa ya tiene
   datos importados.
 - **0 · Volver a importar** (`reset.sql`): borra contactos, empresas, negocios, actividades,
-  tareas, facturas, productos, adjuntos y sus relaciones. Conserva usuarios, configuración (campos y
+  tareas, facturas, cotizaciones, productos, adjuntos, comentarios y sus relaciones. Conserva usuarios, configuración (campos y
   sus cajas, pipelines, sedes, métodos de pago, ajustes de factura), el archivo histórico (la carga lo
   actualiza) y los archivos de Storage (los ids y rutas son deterministas, así que la carga los
   vuelve a enlazar y `hubspot:upload` solo sube los nuevos). Borra con

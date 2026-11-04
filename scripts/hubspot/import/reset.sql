@@ -1,6 +1,6 @@
 -- Borra los registros comerciales de una empresa para volver a importar desde HubSpot
 -- (cuando todo lo que hay en el CRM es de prueba): contactos, empresas, negocios,
--- actividades, tareas, facturas, productos, adjuntos y sus relaciones.
+-- actividades, tareas, facturas, cotizaciones, productos, adjuntos, comentarios y sus relaciones.
 -- Conserva: usuarios, permisos, campos personalizados y sus grupos, pipelines, tipos de
 -- tarea, sedes, métodos de pago, ajustes de factura, webhooks, llaves de API, el archivo
 -- histórico (hubspot_archive: la carga lo actualiza) y los archivos de Storage (la carga
@@ -32,6 +32,10 @@ $$;
 set local session_replication_role = replica;
 set local statement_timeout = 0;
 
+delete from public.activity_comments where organization_id = :'org';
+delete from public.quote_sends where organization_id = :'org';
+delete from public.quote_items where organization_id = :'org';
+delete from public.quotes where organization_id = :'org';
 delete from public.task_notifications where organization_id = :'org';
 delete from public.task_calendar_events where organization_id = :'org';
 delete from public.task_assignees where organization_id = :'org';
@@ -67,6 +71,8 @@ begin
     union all select 'attachments' where exists (select 1 from public.attachments where organization_id = current_setting('hubspot.org')::uuid)
     union all select 'invoices' where exists (select 1 from public.invoices where organization_id = current_setting('hubspot.org')::uuid)
     union all select 'tasks' where exists (select 1 from public.tasks where organization_id = current_setting('hubspot.org')::uuid)
+    union all select 'quotes' where exists (select 1 from public.quotes where organization_id = current_setting('hubspot.org')::uuid)
+    union all select 'activity_comments' where exists (select 1 from public.activity_comments where organization_id = current_setting('hubspot.org')::uuid)
   ) x;
   if orphan is not null then raise exception 'Quedaron filas en: %', orphan; end if;
 end;
