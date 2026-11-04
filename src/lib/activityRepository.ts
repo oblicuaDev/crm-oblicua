@@ -28,23 +28,34 @@ function activityFromRow(row: ActivityRow): Activity {
 /**
  * Una página de la cronología de un registro, de la más reciente a la más
  * antigua: sus actividades y, para un contacto, las reuniones, llamadas y
- * mensajes de WhatsApp en los que participó. Sin las actividades que registra
- * la base al asociar o adjuntar: esos datos están en la columna derecha.
+ * mensajes de WhatsApp en los que participó, además de las actividades de sus
+ * negocios asociados (como en HubSpot, una nota del negocio también es del
+ * contacto). Sin las actividades que registra la base al asociar o adjuntar:
+ * esos datos están en la columna derecha.
  * Pide una fila de más para saber si quedan otras por cargar.
  */
 export async function loadTimelinePage(objectType: ActivityTarget['objectType'], objectId: string, offset: number, pageSize: number) {
+  const dealIds = objectType === 'contact' ? await contactDealIds(objectId) : []
   const { data, error } = await supabase.from('activities').select(COLUMNS)
     .is('deleted_at', null)
     .not('activity_type', 'in', '(association,attachment)')
     .or([
       `${objectType}_id.eq.${objectId}`,
       ...(objectType === 'contact' ? [`and(activity_type.in.(meeting,call,whatsapp),participant_contact_ids.cs.{${objectId}})`] : []),
+      ...(dealIds.length ? [`deal_id.in.(${dealIds.join(',')})`] : []),
     ].join(','))
     .order('created_at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + pageSize)
   if (error) throw error
   const rows = (data as ActivityRow[]).map(activityFromRow)
   return { items: rows.slice(0, pageSize), hasMore: rows.length > pageSize }
+}
+
+/** Negocios asociados (vigentes) a un contacto. */
+async function contactDealIds(contactId: string) {
+  const { data, error } = await supabase.from('deal_contacts').select('deal_id').eq('contact_id', contactId).is('deleted_at', null)
+  if (error) throw error
+  return (data as { deal_id: string }[]).map((row) => row.deal_id)
 }
 
 /** Fecha de última actividad que calculó la base para un registro. */

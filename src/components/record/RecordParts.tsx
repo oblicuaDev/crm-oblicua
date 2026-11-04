@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../../lib/richText'
 import { Button, Card, ConfirmDialog, FormattedText, Input, Menu, MenuItem, RICH_TEXT_CLASSES, Skeleton, Tooltip } from '../ui'
 import { formatDateTime } from '../../lib/format'
-import { TIMELINE_PAGE_SIZE, useRecordLinks, useRecordTimeline } from '../../hooks/useRecordData'
+import { TIMELINE_PAGE_SIZE, useDealsTaskLinks, useRecordLinks, useRecordTimeline } from '../../hooks/useRecordData'
 import { useTasksById } from '../../hooks/useTasks'
 import { useActivityComments } from '../../hooks/useComments'
 import CommentThread from '../CommentThread'
@@ -212,13 +212,23 @@ function TimelineActions({ target }: { target: ActivityTarget }) {
 }
 
 /** Tarea asociada dentro de la cronología; se gestiona en el módulo de tareas. */
-function TaskEntry({ task }: { task: Task }) {
+/** En la cronología de un contacto, el negocio del que viene una actividad o tarea. */
+function DealOrigin({ dealId }: { dealId: string }) {
+  const { records } = useRecordsById('deal', [dealId])
+  const deal = records[0]
+  return <span className="text-xs text-navy-500 truncate">· Negocio{' '}
+    {deal ? <Link to={`/deals/${dealId}`} className="text-link-600 hover:underline">{deal.name}</Link> : '…'}
+  </span>
+}
+
+function TaskEntry({ task, fromDeal }: { task: Task; fromDeal?: string }) {
   const { taskTypeById, userById } = useCrm()
   return <details open className="group rounded-lg border border-border-light">
     <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
       <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
       <span className="text-sm font-semibold text-navy-700">Tarea de {userById(task.createdBy)?.name ?? 'usuario no disponible'}</span>
-      <time className="ml-auto text-xs text-navy-500">{formatDateTime(task.createdAt)}</time>
+      {fromDeal && <DealOrigin dealId={fromDeal} />}
+      <time className="ml-auto shrink-0 text-xs text-navy-500">{formatDateTime(task.createdAt)}</time>
     </summary>
     <div className="px-4 pb-4">
       <Link to={`/tasks?task=${task.id}`} className="text-sm font-medium text-link-600 hover:underline">{task.title}</Link>
@@ -244,10 +254,17 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   description: string
 }) {
   const { userById, taskTypeById } = useCrm()
-  // Actividades de a 20; las tareas asociadas se traen todas y se intercalan por fecha.
-  const { items: activities, attachments, hasMore, loading, loadingMore, error, loadMore } = useRecordTimeline(objectType, objectId)
   const { idsOf } = useRecordLinks(objectType, objectId)
-  const { tasks } = useTasksById(idsOf('task'))
+  // La cronología de un contacto incluye las actividades y tareas de sus negocios.
+  const dealIds = objectType === 'contact' ? idsOf('deal') : []
+  // Actividades de a 20; las tareas asociadas se traen todas y se intercalan por fecha.
+  const { items: activities, attachments, hasMore, loading, loadingMore, error, loadMore } = useRecordTimeline(objectType, objectId, dealIds)
+  const dealTasks = useDealsTaskLinks(dealIds)
+  const ownTaskIds = idsOf('task')
+  const { tasks } = useTasksById([...new Set([...ownTaskIds, ...dealTasks.map((link) => link.taskId)])])
+  // Negocio de origen de lo que no pertenece directamente al contacto.
+  const dealOfActivity = (activity: Activity) => objectType === 'contact' && activity.objectType === 'deal' ? activity.objectId : undefined
+  const dealOfTask = (task: Task) => ownTaskIds.includes(task.id) ? undefined : dealTasks.find((link) => link.taskId === task.id)?.dealId
   // Mientras queden actividades por cargar, una tarea más antigua espera su turno: si no, saldría fuera de orden.
   const oldest = hasMore && activities.length ? new Date(activities[activities.length - 1].createdAt).getTime() : 0
   const all: TimelineEntry[] = [
@@ -282,12 +299,13 @@ export function ActivityTimeline({ objectType, objectId, description }: {
     </div>}
     {all.length > 0 && entries.length === 0 && <p className="py-8 text-center text-sm text-navy-500">Nada de lo cargado coincide con «{query}».{hasMore && ' Carga más para buscar en actividades anteriores.'}</p>}
     {loading && all.length === 0 ? null : all.length === 0 ? <div className="py-16 text-center"><ClockIcon className="w-8 h-8 mx-auto text-navy-300 mb-3" /><p className="text-sm text-navy-500">Todavía no hay notas, llamadas, reuniones ni tareas.</p></div>
-      : entries.length > 0 && <ol className="space-y-3">{entries.map((item) => item.kind === 'task' ? <li key={item.task.id}><TaskEntry task={item.task} /></li> : <li key={item.activity.id}>
+      : entries.length > 0 && <ol className="space-y-3">{entries.map((item) => item.kind === 'task' ? <li key={item.task.id}><TaskEntry task={item.task} fromDeal={dealOfTask(item.task)} /></li> : <li key={item.activity.id}>
         <details open className="group rounded-lg border border-border-light">
           <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3">
             <span aria-hidden="true" className="text-navy-500 text-xs transition-transform -rotate-90 group-open:rotate-0">▾</span>
             <span className="text-sm font-semibold text-navy-700">{item.activity.type === 'call' || item.activity.type === 'whatsapp' ? <CallHeading activity={item.activity} /> : `${activityLabels[item.activity.type]} de ${userById(item.activity.authorId)?.name ?? 'usuario no disponible'}`}</span>
-            <time className="ml-auto text-xs text-navy-500">{formatDateTime(item.activity.createdAt)}</time>
+            {dealOfActivity(item.activity) && <DealOrigin dealId={dealOfActivity(item.activity)!} />}
+            <time className="ml-auto shrink-0 text-xs text-navy-500">{formatDateTime(item.activity.createdAt)}</time>
           </summary>
           <div className="px-4 pb-4">
             <ActivityActions activity={item.activity} />

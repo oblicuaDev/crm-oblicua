@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { loadTimelinePage } from '../lib/activityRepository'
-import { loadDealsLinks, loadRecordLinks, type AssociableType, type LinkableType } from '../lib/associationRepository'
+import { loadDealsLinks, loadDealsTaskLinks, loadRecordLinks, type AssociableType, type LinkableType } from '../lib/associationRepository'
 import { loadAttachmentsFor, loadRecordAttachments, type Attachment } from '../lib/attachments'
 import { dealStageSummary, findCompanyByDomain, listRecordIds, type ListQuery, type RecordOf } from '../lib/recordQueries'
 import type { Activity } from '../types'
@@ -10,11 +10,15 @@ export const TIMELINE_PAGE_SIZE = 20
 
 /**
  * Cronología de un registro cargada de a 20, de la más reciente a la más
- * antigua. Se recarga cuando el registro cambia (nota, asociación, adjunto).
+ * antigua. Se recarga cuando el registro cambia (nota, asociación, adjunto)
+ * o cuando cambia uno de `dealIds`: la cronología de un contacto incluye las
+ * actividades de sus negocios.
  */
-export function useRecordTimeline(type: AssociableType, id: string) {
+export function useRecordTimeline(type: AssociableType, id: string, dealIds: string[] = []) {
   const { revisionOf } = useCrm()
-  const revision = revisionOf(type, id)
+  // Suma de las revisiones de los negocios: no cambia cuando llegan sus ids (todas en 0), solo cuando uno cambia.
+  const dealsRevision = dealIds.reduce((sum, dealId) => sum + revisionOf('deal', dealId), 0)
+  const revision = `${revisionOf(type, id)}:${dealsRevision}`
   const [items, setItems] = useState<Activity[]>([])
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -117,6 +121,22 @@ export function useDealsLinks(dealIds: string[]) {
       .catch(() => undefined)
     return () => { cancelled = true }
   }, [key])
+  return links
+}
+
+/** Tareas de varios negocios (con el negocio de cada una), en una sola consulta. */
+export function useDealsTaskLinks(dealIds: string[]) {
+  const { revisionOf } = useCrm()
+  const key = [...dealIds].sort().join(',')
+  const revision = dealIds.map((dealId) => revisionOf('deal', dealId)).join(',')
+  const [links, setLinks] = useState<{ dealId: string; taskId: string }[]>([])
+  useEffect(() => {
+    let cancelled = false
+    loadDealsTaskLinks(key ? key.split(',') : [])
+      .then((loaded) => { if (!cancelled) setLinks(loaded) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [key, revision])
   return links
 }
 

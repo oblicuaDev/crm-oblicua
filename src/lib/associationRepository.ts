@@ -66,6 +66,14 @@ export async function loadDealsLinks(dealIds: string[]) {
   }
 }
 
+/** Tareas de varios negocios en una consulta (para la cronología de un contacto). */
+export async function loadDealsTaskLinks(dealIds: string[]) {
+  if (!dealIds.length) return [] as { dealId: string; taskId: string }[]
+  const { data, error } = await supabase.from('task_deals').select('deal_id,task_id').in('deal_id', dealIds).is('deleted_at', null)
+  if (error) throw error
+  return (data as { deal_id: string; task_id: string }[]).map((r) => ({ dealId: r.deal_id, taskId: r.task_id }))
+}
+
 export async function createLink(organizationId: string, userId: string, aType: LinkableType, aId: string, bType: LinkableType, bId: string) {
   const { pair, values } = resolve(aType, aId, bType, bId)
   const { error } = await supabase.from(pair.table).insert({ organization_id: organizationId, created_by: userId, ...values })

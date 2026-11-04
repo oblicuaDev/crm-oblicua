@@ -47,7 +47,7 @@ export default function ContactDetail() {
         <FieldGroupCards objectType="contact" objectId={contact.id} />
       </>}
       center={<RecordTabs objectType="contact" objectId={contact.id} showActivity={Boolean(noteOpen) || taskOpen}
-        description="Notas, llamadas, reuniones y tareas relacionadas con este contacto."
+        description="Notas, llamadas, reuniones y tareas de este contacto y de sus negocios."
         info={[
           { label: 'Nombre', value: `${contact.firstName} ${contact.lastName}` },
           { label: 'Correo electrónico', value: contact.email || '—' },
