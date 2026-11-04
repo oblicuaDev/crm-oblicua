@@ -17,6 +17,7 @@ import {
 } from '../lib/taskRepository'
 import { archiveFieldGroup, createFieldGroup, loadFieldGroups, renameFieldGroup as saveFieldGroupName, updateFieldGroupOf } from '../lib/fieldGroupRepository'
 import { archiveProduct, createProduct, loadProducts, updateProduct, type ProductInput } from '../lib/productRepository'
+import { setContactPhoto as saveContactPhoto } from '../lib/contactPhotos'
 import { createCompany, importCompanies as importCompanyRows, updateCompanyOwner, type CompanyImportRow } from '../lib/companyRepository'
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
 import { importTimeline as importTimelineRows } from '../lib/timelineImport'
@@ -118,6 +119,8 @@ type CrmState = {
   deleteActivity: (activity: Activity) => Promise<void>
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
   setRecordOwner: (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => Promise<void>
+  /** Cambia la foto del contacto (`null` la quita). */
+  updateContactPhoto: (contactId: string, file: File | null) => Promise<void>
   importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
   addCompany: (c: Pick<Company, 'name' | 'domain'>) => Promise<string>
   importCompanies: (rows: CompanyImportRow[], onProgress?: (done: number) => void) => Promise<number>
@@ -625,6 +628,14 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     }
   }, [cache, patchRecord, bumpList])
 
+  const updateContactPhoto = useCallback(async (contactId: string, file: File | null) => {
+    if (!organization) throw new Error('No hay empresa activa')
+    const previous = cache.contact[contactId]?.photoPath
+    const path = await saveContactPhoto(organization.id, contactId, file, previous)
+    patchRecord('contact', contactId, { photoPath: path ?? undefined })
+    bumpList('contact')
+  }, [organization, cache, patchRecord, bumpList])
+
   const importContacts = useCallback(async (rows: ContactImportRow[], onProgress?: (done: number) => void) => {
     if (!organization) throw new Error('No hay empresa activa')
     const created = await importContactRows(organization.id, currentUserId, rows, onProgress)
@@ -940,6 +951,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       deleteActivity,
       addContact,
       setRecordOwner,
+      updateContactPhoto,
       importContacts,
       addCompany,
       importCompanies,
@@ -982,7 +994,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
       products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quoteVersion, bumpQuotes,
       rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
-      addContact, setRecordOwner, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
+      addContact, setRecordOwner, updateContactPhoto, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
       moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,

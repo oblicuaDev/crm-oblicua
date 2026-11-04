@@ -111,3 +111,7 @@ export function ChevronDownIcon(props: IconProps) {
 export function ExternalLinkIcon(props: IconProps) {
   return <Icon {...props}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></Icon>
 }
+
+export function CameraIcon(props: IconProps) {
+  return <Icon {...props}><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.5" /></Icon>
+}

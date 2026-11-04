@@ -4,13 +4,14 @@ import type { Contact, CustomField, User } from '../types'
 export type ContactRow = {
   id: string; first_name: string; last_name: string; email: string; phone: string
   created_at: string; created_by: string; owner_id: string; last_activity_at: string | null
+  photo_path: string | null
 }
 type FieldRow = {
   id: string; object_type: CustomField['objectType']; field_key: string; label: string
   field_type: CustomField['type']; options: string[]; required: boolean
   description: string | null; created_at: string; group_id: string | null; admin_only: boolean
 }
-export const CONTACT_COLUMNS = 'id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at'
+export const CONTACT_COLUMNS = 'id,first_name,last_name,email,phone,created_at,created_by,owner_id,last_activity_at,photo_path'
 
 export function contactFromRow(row: ContactRow): Contact {
   return {
@@ -22,6 +23,7 @@ export function contactFromRow(row: ContactRow): Contact {
     createdAt: row.created_at,
     ownerId: row.owner_id,
     lastActivityAt: row.last_activity_at ?? undefined,
+    photoPath: row.photo_path ?? undefined,
     jobTitle: '',
     lifecycleStage: 'Lead',
     leadStatus: 'Nuevo',

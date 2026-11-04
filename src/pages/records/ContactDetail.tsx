@@ -10,7 +10,8 @@ import RecordTasks from '../../components/tasks/RecordTasks'
 import RecordInvoices from '../../components/invoices/RecordInvoices'
 import TaskFormDrawer from '../../components/tasks/TaskFormDrawer'
 import { AboutCard, FieldGroupCards, RecordActions, RecordGrid } from '../../components/record/RecordParts'
-import { Avatar, Card, RecordSkeleton } from '../../components/ui'
+import { Card, RecordSkeleton } from '../../components/ui'
+import ContactPhoto from '../../components/ContactPhoto'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { useRecord } from '../../hooks/useRecordData'
 import { useCrm } from '../../context/CrmContext'
@@ -31,7 +32,7 @@ export default function ContactDetail() {
       back={<Link to="/contacts" className="inline-block text-sm text-link-500 hover:text-link-600 mb-4">← Contactos</Link>}
       left={<>
         <Card className="p-5">
-          <div className="flex items-center gap-3 mb-3"><Avatar initials={`${contact.firstName[0] ?? ''}${contact.lastName[0] ?? ''}`} size="lg" /><div className="min-w-0">
+          <div className="flex items-center gap-3 mb-3"><ContactPhoto contact={contact} /><div className="min-w-0">
             <h1 className="text-lg font-semibold text-navy-700 leading-tight">{contact.firstName} {contact.lastName}</h1>
             <a href={`mailto:${contact.email}`} className="block text-sm text-link-500 break-all mt-0.5">{contact.email}</a>
           </div></div>

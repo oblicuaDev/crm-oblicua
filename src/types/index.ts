@@ -48,6 +48,8 @@ export type Contact = {
   lastActivityAt?: string
   lastContacted?: string
   city?: string
+  /** Ruta de la foto en el bucket contact-photos; sin ella se muestran las iniciales. */
+  photoPath?: string
 }
 
 export type LifecycleStage =
