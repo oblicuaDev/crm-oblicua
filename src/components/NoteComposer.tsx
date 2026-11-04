@@ -53,7 +53,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
   const [dragOver, setDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  function addFiles(list: FileList | File[]) {
+  function addFiles(list: FileList | File[], pasted = false) {
     const accepted: File[] = []
     const errors: string[] = []
     for (const file of list) {
@@ -64,6 +64,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
     setFiles((prev) => [...prev, ...accepted])
     setFileErrors(errors)
     if (fileInputRef.current) fileInputRef.current.value = ''
+    if (pasted && accepted.length) toast.success(accepted.length === 1 ? 'Imagen adjuntada a la nota' : `${accepted.length} imágenes adjuntadas a la nota`)
   }
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('https://')
@@ -156,10 +157,12 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       }
       return
     }
-    if (!target || !richTextPlain(html)) return
+    if (!target || (!richTextPlain(html) && !files.length)) return
+    // La nota necesita texto: si solo lleva adjuntos (p. ej. un pantallazo pegado), se describe sola.
+    const body = richTextPlain(html) ? html : `<p>${files.length === 1 ? 'Archivo adjunto' : `${files.length} archivos adjuntos`}</p>`
     setBusy(true)
     try {
-      const { failed } = await addNote({ objectType: target.objectType, id: target.id }, html, files)
+      const { failed } = await addNote({ objectType: target.objectType, id: target.id }, body, files)
       if (failed.length) toast.warning('Nota creada, pero algunos adjuntos no se subieron', { description: failed.join(', ') })
       else toast.success('Nota creada', { description: files.length ? `Para ${target.title} · ${files.length} ${files.length === 1 ? 'adjunto' : 'adjuntos'}` : `Para ${target.title}` })
       onClose()
@@ -169,7 +172,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
     }
   }
 
-  const canSubmit = Boolean(target) && !busy && (meeting ? Boolean(title.trim() && when) : call ? Boolean(participantIds.length === 1 && when) : hasText)
+  const canSubmit = Boolean(target) && !busy && (meeting ? Boolean(title.trim() && when) : call ? Boolean(participantIds.length === 1 && when) : hasText || files.length > 0)
   const toolbarButton = 'w-8 h-8 inline-flex items-center justify-center rounded-full text-sm text-navy-700 hover:bg-canvas'
 
   return (
@@ -289,9 +292,19 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         role="textbox"
         aria-multiline="true"
         aria-label={meeting ? 'Notas de la reunión' : call ? `Notas ${ofCall}` : 'Contenido de la nota'}
-        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? `Notas ${ofCall} (opcional)…` : 'Escribe la nota…'}
+        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? `Notas ${ofCall} (opcional)…` : 'Escribe la nota… (puedes pegar pantallazos)'}
         onInput={() => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? '')))}
-        onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }}
+        onPaste={(e) => {
+          e.preventDefault()
+          // Un pantallazo pegado (Impr Pant, recortes) llega como archivo: se adjunta a la nota.
+          const images = Array.from(e.clipboardData.files).filter((file) => file.type.startsWith('image/'))
+          if (images.length) {
+            const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.')
+            addFiles(images.map((file, index) => new File([file], `Pantallazo ${stamp}${images.length > 1 ? ` (${index + 1})` : ''}.${file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'}`, { type: file.type })), true)
+          }
+          const text = e.clipboardData.getData('text/plain')
+          if (text) document.execCommand('insertText', false, text)
+        }}
         className={`rich-editor ${meeting || call ? 'min-h-40' : 'min-h-56'} max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline`}
       />
 
