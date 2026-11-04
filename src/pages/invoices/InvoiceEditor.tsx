@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { loadRecordLinks } from '../../lib/associationRepository'
-import { invoiceErrorMessage, invoiceTotals, itemAmounts, nextInvoiceNumber, saveInvoice, setInvoiceStatus } from '../../lib/invoiceRepository'
+import { invoiceErrorMessage, invoiceTotals, isInvoiceNumberTaken, itemAmounts, saveInvoice, setInvoiceStatus } from '../../lib/invoiceRepository'
+import { useInvoiceNumberReservation } from '../../hooks/useInvoiceNumberReservation'
 import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
 import { ProductPicker, RecordSearchSelect, RemoveLineButton } from '../../components/invoices/InvoiceParts'
 import { balanceDue } from '../../lib/invoiceDisplay'
@@ -80,9 +81,8 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const termOptions = paymentTermOptions(preset.paymentTerms)
 
   const [number, setNumber] = useState(existing?.number ?? '')
-  // Número que sugirió el sistema al abrir. Si nadie lo cambió y otra persona lo usa
-  // antes de guardar, al guardar se toma el siguiente libre en vez de fallar.
-  const suggestedNumber = useRef<string | null>(null)
+  const numberRef = useRef(number)
+  numberRef.current = number
   const [issueDate, setIssueDate] = useState(existing?.issueDate ?? today())
   const [terms, setTerms] = useState(existing ? (existing.dueDate ? termsFor(termOptions, existing.issueDate, existing.dueDate) : 'custom') : '0')
   const [dueDate, setDueDate] = useState(existing ? existing.dueDate ?? '' : today())
@@ -111,18 +111,19 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   useEffect(() => {
     if (existing) return
     if (params.get('deal')) void prefillFromDeal(params.get('deal')!)
-    // Número sugerido: el siguiente tras la última factura, sin pisar lo que ya se escribió.
-    nextInvoiceNumber().then((next) => {
-      if (!next) return
-      setNumber((current) => {
-        if (current) return current
-        suggestedNumber.current = next
-        return next
-      })
-    }).catch(() => undefined)
     // Solo al abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Número apartado para esta persona mientras crea la factura (como una silla de
+  // cine): nadie más puede usarlo. Se pone en el campo si está vacío o si aún tenía
+  // el apartado anterior; un número escrito a mano no se pisa.
+  const reservation = useInvoiceNumberReservation(!existing && canEdit, (next, previous) => {
+    const current = numberRef.current.trim()
+    if (current && current !== previous) return
+    setNumber(next)
+    if (previous) toast.warning('Cambió el número de la factura', { description: `La reserva de ${previous} venció mientras la pantalla estuvo inactiva. Ahora tienes ${next}.` })
+  })
 
   // Una factura nueva se abre con la sede de quien factura y su ajuste (o el predeterminado):
   // su término y sus comentarios, sin pisar lo ya escrito.
@@ -225,22 +226,22 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
       }
       let savedId = ''
       let finalNumber = number.trim()
-      // Con el número sugerido intacto, un choque significa que otra persona facturó
-      // mientras tanto: se pide el siguiente y se reintenta (hasta 5 veces).
-      const autoNumber = !existing && suggestedNumber.current !== null && finalNumber === suggestedNumber.current.trim()
+      // Con el número apartado intacto no debería haber choque; si lo hay (p. ej. la
+      // reserva venció), se aparta el siguiente libre y se reintenta (hasta 5 veces).
+      const autoNumber = !existing && reservation.reserved !== null && finalNumber === reservation.reserved.trim()
       for (let attempt = 0; ; attempt++) {
         try {
           savedId = await saveInvoice(existing?.id ?? null, { ...input, number: finalNumber })
           break
         } catch (cause) {
-          if (!autoNumber || attempt >= 4 || (cause as { code?: string })?.code !== '23505') throw cause
-          const next = await nextInvoiceNumber()
+          if (!autoNumber || attempt >= 4 || !isInvoiceNumberTaken(cause)) throw cause
+          const next = await reservation.takeNew()
           if (!next || next === finalNumber) throw cause
           finalNumber = next
-          suggestedNumber.current = next
           setNumber(next)
         }
       }
+      if (!existing) reservation.finish(finalNumber)
       bumpInvoices()
       if (issue) {
         try {
@@ -307,7 +308,11 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
               <Input type="date" value={dueDate} min={issueDate} onChange={(e) => changeDueDate(e.target.value)} /></label>
           </div>
           <label className="block sm:w-1/2"><FieldLabel required>Número de factura</FieldLabel>
-            <Input value={number} maxLength={40} onChange={(e) => edit(setNumber)(e.target.value)} placeholder="Ej. CDCVFP-6553" /></label>
+            <Input value={number} maxLength={40} onChange={(e) => edit(setNumber)(e.target.value)} placeholder="Ej. CDCVFP-6553" />
+            {!existing && reservation.reserved && (number.trim() === reservation.reserved
+              ? <span className="block mt-1 text-xs text-success-600">Reservado para ti: nadie más puede usarlo mientras creas la factura.</span>
+              : <span className="block mt-1 text-xs text-navy-500">Número escrito a mano: si ya existe o lo tiene reservado otra persona, no se podrá guardar.{' '}
+                <button type="button" className="text-link-600 underline" onClick={() => edit(setNumber)(reservation.reserved!)}>Usar {reservation.reserved}</button></span>)}</label>
           <label className="block"><FieldLabel>Cédula Cliente</FieldLabel>
             <Input value={clientDocument} maxLength={40} inputMode="numeric" onChange={(e) => edit(setClientDocument)(e.target.value)} /></label>
           <label className="block"><FieldLabel>Correo y teléfono del cliente</FieldLabel>

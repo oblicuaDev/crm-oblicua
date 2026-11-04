@@ -59,6 +59,7 @@ export function invoiceErrorMessage(cause: unknown): string {
   const error = cause as { code?: string; message?: string }
   const message = error?.message ?? ''
   if (error?.code === '23505') return 'Ya existe una factura con ese número.'
+  if (message.includes('está reservado')) return 'Ese número está reservado: otra persona está creando una factura con él. Usa otro.'
   if (message.includes('no está activo en el catálogo')) return 'Uno de los productos ya no está activo en el catálogo. Quítalo o elige otro.'
   if (message.includes('al menos una línea')) return 'La factura necesita al menos una línea.'
   if (message.includes('Cambio de estado')) return 'Ese cambio de estado no está permitido.'
@@ -204,11 +205,28 @@ export async function archiveInvoice(id: string, userId: string) {
   if (!count) throw Object.assign(new Error('No se pudo eliminar la factura'), { code: '42501' })
 }
 
-/** Siguiente número tras la última factura (mismo prefijo, p. ej. CDCVFP-6553); vacío si no hay base. */
-export async function nextInvoiceNumber() {
-  const { data, error } = await supabase.rpc('next_invoice_number')
+/**
+ * Aparta el siguiente número de factura para quien llama por 10 minutos (mismo
+ * prefijo, p. ej. CDCVFP-6553). Con `current` renueva esa reserva; si se perdió,
+ * aparta otro. Null si la cuenta aún no tiene facturas de las que seguir la numeración.
+ */
+export async function reserveInvoiceNumber(current?: string): Promise<{ number: string; renewed: boolean } | null> {
+  const { data, error } = await supabase.rpc('reserve_invoice_number', { p_current: current || null })
   if (error) throw error
-  return (data as string | null) ?? ''
+  const row = data as { number: string; renewed: boolean } | null
+  return row?.number ? { number: row.number, renewed: row.renewed } : null
+}
+
+/** Suelta el número apartado para que lo tome la siguiente persona. */
+export async function releaseInvoiceNumber(number: string) {
+  const { error } = await supabase.rpc('release_invoice_number', { p_number: number })
+  if (error) throw error
+}
+
+/** El guardado falló porque el número ya está en otra factura o apartado por otra persona. */
+export function isInvoiceNumberTaken(cause: unknown) {
+  const error = cause as { code?: string; message?: string; hint?: string }
+  return error?.code === '23505' || error?.hint === 'invoice_number_reserved'
 }
 
 /** Puntos de venta ya usados en la cuenta. */

@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/useAuth'
-import { itemAmounts, nextInvoiceNumber } from '../../lib/invoiceRepository'
+import { itemAmounts } from '../../lib/invoiceRepository'
+import { useInvoiceNumberReservation } from '../../hooks/useInvoiceNumberReservation'
 import {
   archiveQuote, convertQuoteToInvoice, downloadQuotePdf, loadQuoteSends, quoteErrorMessage, sendQuoteEmail, setQuoteStatus, updateQuoteDetails,
   type QuoteSend,
@@ -113,15 +114,19 @@ function QuoteView({ quote }: { quote: Quote }) {
     }
   }
 
+  // Mientras el diálogo esté abierto, el número queda apartado para esta persona.
+  const reservation = useInvoiceNumberReservation(converting, (next, previous) => {
+    setInvoiceNumber((current) => (!current.trim() || current.trim() === previous ? next : current))
+  })
   function openConvert() {
     setInvoiceNumber('')
     setConverting(true)
-    nextInvoiceNumber().then((next) => setInvoiceNumber((current) => current || next)).catch(() => undefined)
   }
   async function convert() {
     setBusy(true)
     try {
       const invoiceId = await convertQuoteToInvoice(quote.id, invoiceNumber)
+      reservation.finish(invoiceNumber)
       bumpQuotes()
       bumpInvoices()
       toast.success('Factura creada en borrador', { description: 'Revísala y créala desde la factura.' })
