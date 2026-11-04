@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { recordHit, useRecord, useRecordSearch } from '../../hooks/useRecordData'
 import { isOverdue } from '../../lib/invoiceDisplay'
-import { INVOICE_STATUS_LABELS, type Invoice, type InvoiceStatus } from '../../types'
+import { cop } from '../../lib/format'
+import { INVOICE_STATUS_LABELS, type Invoice, type InvoiceStatus, type Product } from '../../types'
 import { Input } from '../ui'
+import { TrashIcon } from '../icons'
 
 const STATUS_DOTS: Record<InvoiceStatus, string> = {
   draft: 'bg-navy-300', issued: 'bg-tan-300', paid: 'bg-success-500', cancelled: 'bg-danger-500',
@@ -79,4 +81,66 @@ export function RecordSearchSelect({ type, value, onChange, disabled = false, la
       {!search.loading && search.records.length === 0 && <li className="px-3 py-1.5 text-xs text-navy-500">Sin resultados.</li>}
     </ul>}
   </div>
+}
+
+const normalize = (value: string) => value.toLocaleLowerCase('es-CO').normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+/**
+ * Buscador de la biblioteca de productos: filtra por código, nombre o descripción mientras se
+ * escribe (cada palabra debe aparecer, sin importar tildes), en vez de una lista larga.
+ */
+export function ProductPicker({ products, onPick, disabled = false, placeholder, className = '' }: {
+  products: Product[]
+  onPick: (productId: string) => void
+  disabled?: boolean
+  placeholder: string
+  className?: string
+}) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const terms = normalize(query).split(/\s+/).filter(Boolean)
+  const matches = products.filter((product) => {
+    const text = normalize(`${product.code ?? ''} ${product.name} ${product.description ?? ''}`)
+    return terms.every((term) => text.includes(term))
+  })
+
+  function pick(product: Product) {
+    onPick(product.id)
+    setQuery('')
+    setOpen(false)
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, matches.length - 1)) }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((i) => Math.max(i - 1, 0)) }
+    else if (event.key === 'Enter' && open && matches[active]) { event.preventDefault(); pick(matches[active]) }
+    else if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false) }
+  }
+
+  return <div className={`relative ${className}`}>
+    <Input value={query} disabled={disabled} placeholder={placeholder} aria-label={placeholder} role="combobox"
+      aria-expanded={open} aria-autocomplete="list" type="search"
+      onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true) }} onFocus={() => setOpen(true)}
+      onClick={() => setOpen(true)} onKeyDown={onKeyDown} onBlur={() => setTimeout(() => setOpen(false), 150)} />
+    {open && <ul role="listbox" className="absolute z-30 mt-1 w-full min-w-72 max-h-72 overflow-y-auto rounded-md border border-border-light bg-card shadow-lg py-1 text-left">
+      {matches.slice(0, 50).map((product, index) => <li key={product.id} role="option" aria-selected={index === active}>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => pick(product)}
+          className={`w-full text-left px-3 py-1.5 ${index === active ? 'bg-canvas' : ''}`}>
+          <span className="block text-sm text-navy-700">{product.code && <span className="text-navy-500">{product.code} · </span>}{product.name}</span>
+          <span className="block text-xs text-navy-500">{cop.format(product.unitPrice)}{product.unit ? ` · por ${product.unit}` : ''}</span>
+        </button>
+      </li>)}
+      {matches.length > 50 && <li className="px-3 py-1.5 text-xs text-navy-500">{matches.length - 50} más: escriba para afinar la búsqueda.</li>}
+      {matches.length === 0 && <li className="px-3 py-1.5 text-xs text-navy-500">Ningún producto coincide con «{query}».</li>}
+    </ul>}
+  </div>
+}
+
+/** Botón para quitar una línea del pedido: papelera visible, con área de clic cómoda. */
+export function RemoveLineButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" onClick={onClick} aria-label="Quitar elemento" title="Quitar elemento"
+    className="inline-flex h-9 w-9 items-center justify-center rounded-md text-navy-500 hover:bg-danger-500/10 hover:text-danger-600">
+    <TrashIcon className="h-5 w-5" />
+  </button>
 }

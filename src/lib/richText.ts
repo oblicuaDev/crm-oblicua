@@ -1,5 +1,5 @@
-/** Etiquetas permitidas en notas: negrita, cursiva, subrayado, enlaces y saltos. */
-const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'A', 'BR', 'P', 'DIV'])
+/** Etiquetas permitidas en notas: negrita, cursiva, subrayado, enlaces, saltos y listas. */
+const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'A', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI'])
 const SAFE_URL = /^(https?:|mailto:)/i
 
 /** Sanea HTML con lista blanca: descarta scripts, estilos, atributos y URLs no seguras. */
@@ -42,4 +42,19 @@ export function sanitizeRichText(html: string): string {
 /** Texto visible de un HTML, para validar que la nota no esté vacía. */
 export function richTextPlain(html: string): string {
   return new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? ''
+}
+
+/** Texto que trae etiquetas HTML (p. ej. descripciones de tareas importadas de HubSpot). */
+export function looksLikeHtml(text: string): boolean {
+  return /<\/?(p|div|br|span|strong|b|i|em|u|a|ul|ol|li|table|tr|td|font|h[1-6])\b[^>]*>/i.test(text)
+}
+
+/** HTML a texto plano conservando los saltos de línea de párrafos, listas y <br>. */
+export function htmlToPlainText(html: string): string {
+  const marked = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h[1-6])\s*>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '• ')
+  const text = new DOMParser().parseFromString(marked, 'text/html').body.textContent ?? ''
+  return text.replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }

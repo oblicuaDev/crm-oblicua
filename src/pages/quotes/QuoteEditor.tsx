@@ -6,10 +6,10 @@ import { loadRecordLinks } from '../../lib/associationRepository'
 import { invoiceTotals, itemAmounts } from '../../lib/invoiceRepository'
 import { quoteErrorMessage, saveQuote } from '../../lib/quoteRepository'
 import { useCanEditQuote, useQuote } from '../../hooks/useQuotes'
-import { RecordSearchSelect } from '../../components/invoices/InvoiceParts'
+import { ProductPicker, RecordSearchSelect, RemoveLineButton } from '../../components/invoices/InvoiceParts'
 import { QuoteSummaryCard } from '../../components/quotes/QuoteParts'
 import UserPicker from '../../components/UserPicker'
-import { Button, Card, Input, MoneyInput, Select, Textarea } from '../../components/ui'
+import { Button, Card, Input, MoneyInput, Textarea } from '../../components/ui'
 import { cop } from '../../lib/format'
 import type { InvoiceItem, Quote } from '../../types'
 import { BuildingIcon, UserIcon } from '../../components/icons'
@@ -142,7 +142,6 @@ function QuoteForm({ existing }: { existing?: Quote }) {
 
   const back = existing ? `/quotes/${existing.id}` : dealId ? `/deals/${dealId}` : '/quotes'
   const blocked = busy || !canEdit || problems.length > 0
-  const productOptions = activeProducts.map((product) => ({ value: product.id, label: `${product.code ? `${product.code} · ` : ''}${product.name} — ${cop.format(product.unitPrice)}` }))
 
   return <div className="min-h-full bg-card">
     <div className="sticky top-0 z-30 flex items-center gap-2 sm:gap-3 bg-sidebar px-4 sm:px-6 py-3 text-sidebar-text">
@@ -193,8 +192,8 @@ function QuoteForm({ existing }: { existing?: Quote }) {
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <span className="text-sm text-navy-700">Divisa: <span className="rounded-md border border-border px-3 py-1.5 font-medium">Peso colombiano (COP) $</span></span>
           {lines.length > 0 && <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Select value="" onChange={addFromProduct} disabled={configLoading || !activeProducts.length || !canEdit} aria-label="Añadir desde la biblioteca de productos" className="!rounded-full !py-2 max-w-72"
-              options={[{ value: '', label: activeProducts.length ? 'Añadir de la biblioteca de productos' : 'Sin productos activos' }, ...productOptions]} />
+            <ProductPicker products={activeProducts} onPick={addFromProduct} disabled={configLoading || !activeProducts.length || !canEdit} className="w-72"
+              placeholder={activeProducts.length ? 'Buscar en la biblioteca de productos…' : 'Sin productos activos'} />
             <Button onClick={addCustomLine} disabled={!canEdit}>Añadir elemento personalizado</Button>
           </div>}
         </div>
@@ -203,8 +202,8 @@ function QuoteForm({ existing }: { existing?: Quote }) {
           <p className="text-lg font-semibold text-navy-700">Agrega productos o servicios a la cotización</p>
           <p className="text-sm text-navy-500 mt-1 mb-5">Elige del catálogo o escribe un elemento personalizado.</p>
           <div className="flex flex-col items-center gap-2">
-            <Select value="" onChange={addFromProduct} disabled={configLoading || !activeProducts.length || !canEdit} aria-label="Seleccionar de la biblioteca de productos" className="!rounded-full !py-2 w-full max-w-80 text-center font-medium"
-              options={[{ value: '', label: activeProducts.length ? 'Seleccionar de la biblioteca de productos' : 'No hay productos activos en el catálogo' }, ...productOptions]} />
+            <ProductPicker products={activeProducts} onPick={addFromProduct} disabled={configLoading || !activeProducts.length || !canEdit} className="w-full max-w-80"
+              placeholder={activeProducts.length ? 'Buscar en la biblioteca de productos…' : 'No hay productos activos en el catálogo'} />
             <Button onClick={addCustomLine} disabled={!canEdit} className="w-full max-w-80">Crear elemento personalizado</Button>
           </div>
         </Card> : <Card className="overflow-x-auto">
@@ -216,7 +215,7 @@ function QuoteForm({ existing }: { existing?: Quote }) {
               <th className="py-2.5 px-3 font-medium w-20">Desc. %</th>
               <th className="py-2.5 px-3 font-medium w-20">IVA %</th>
               <th className="py-2.5 px-3 font-medium w-36 text-right">Importe</th>
-              <th className="py-2.5 px-3 w-10"><span className="sr-only">Quitar</span></th>
+              <th className="py-2.5 px-3 w-14"><span className="sr-only">Quitar</span></th>
             </tr></thead>
             <tbody>{lines.map((line) => {
               const product = line.productId ? productById(line.productId) : undefined
@@ -232,7 +231,7 @@ function QuoteForm({ existing }: { existing?: Quote }) {
                 <td className="py-2 px-3"><Input type="number" min={0} max={100} step="any" value={line.taxRate} aria-label="IVA" onChange={(e) => patchLine(line.key, { taxRate: Number(e.target.value) })} /></td>
                 <td className="py-2 px-3 text-right text-navy-700 font-medium whitespace-nowrap">{cop.format(itemAmounts(line).total)}</td>
                 <td className="py-2 px-3 text-right">
-                  <button type="button" onClick={() => { setLines((prev) => prev.filter((item) => item.key !== line.key)); setDirty(true) }} className="text-navy-500 hover:text-danger-500" aria-label="Quitar elemento" title="Quitar elemento">×</button>
+                  <RemoveLineButton onClick={() => { setLines((prev) => prev.filter((item) => item.key !== line.key)); setDirty(true) }} />
                 </td>
               </tr>
             })}</tbody>

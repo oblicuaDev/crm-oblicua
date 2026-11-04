@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { SortIcon } from './icons'
 import { cop } from '../lib/format'
+import { looksLikeHtml, sanitizeRichText } from '../lib/richText'
 
 export function Avatar({ initials, size = 'md' }: { initials: string; size?: 'sm' | 'md' | 'lg' }) {
   const dims = {
@@ -544,4 +545,13 @@ export function PageHeader({ title, subtitle, actions, className = 'mb-5' }: {
     </div>
     {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
   </div>
+}
+
+/** Clases para el HTML saneado de notas y descripciones (enlaces, párrafos y listas). */
+export const RICH_TEXT_CLASSES = '[&_a]:text-link-600 [&_a]:underline [&_p]:mb-1 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5'
+
+/** Texto que puede venir en HTML (importado de HubSpot) o plano: el HTML se muestra saneado, nunca sus etiquetas. */
+export function FormattedText({ text, className = '' }: { text: string; className?: string }) {
+  if (looksLikeHtml(text)) return <div className={`${RICH_TEXT_CLASSES} ${className}`} dangerouslySetInnerHTML={{ __html: sanitizeRichText(text) }} />
+  return <p className={`whitespace-pre-wrap ${className}`}>{text}</p>
 }

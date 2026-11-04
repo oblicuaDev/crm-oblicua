@@ -5,7 +5,7 @@ import { taskErrorMessage } from '../../lib/taskRepository'
 import { useTask } from '../../hooks/useTasks'
 import { TASK_STATUS_LABELS } from '../../types'
 import RecordAssociations from '../record/RecordAssociations'
-import { Avatar, Badge, Button, ConfirmDialog, Drawer } from '../ui'
+import { Avatar, Badge, Button, ConfirmDialog, Drawer, FormattedText } from '../ui'
 import { formatDateTime } from '../../lib/format'
 import TaskFormDrawer from './TaskFormDrawer'
 import { DueLabel, MyPartToggle, ProgressBar } from './TaskParts'
@@ -88,7 +88,7 @@ export default function TaskDrawer({ taskId, onClose }: { taskId: string | null;
 
         <section className="space-y-3 border-t border-border-light pt-4" aria-label="Detalles">
           <div><p className="text-xs text-navy-500">Fecha de vencimiento</p><p className="text-sm"><DueLabel task={task} /></p></div>
-          {task.description && <div><p className="text-xs text-navy-500">Descripción</p><p className="text-sm text-navy-700 whitespace-pre-wrap">{task.description}</p></div>}
+          {task.description && <div><p className="text-xs text-navy-500">Descripción</p><FormattedText text={task.description} className="text-sm text-navy-700" /></div>}
           <div><p className="text-xs text-navy-500">Creada</p><p className="text-sm text-navy-700">{formatDateTime(task.createdAt)} · {userById(task.createdBy)?.name ?? 'usuario no disponible'}</p></div>
           {task.completedAt && <div><p className="text-xs text-navy-500">Terminada</p><p className="text-sm text-navy-700">{formatDateTime(task.completedAt)}</p></div>}
         </section>

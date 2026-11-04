@@ -8,6 +8,7 @@ import { useRecordsById, recordHit } from '../../hooks/useRecordData'
 import type { Task } from '../../types'
 import UserPicker from '../UserPicker'
 import { Avatar, Button, Drawer, Input, Select, Textarea } from '../ui'
+import { htmlToPlainText, looksLikeHtml } from '../../lib/richText'
 
 export type TaskLink = { type: AssociableType; id: string }
 
@@ -31,7 +32,9 @@ export default function TaskFormDrawer({ open, onClose, task, links = [], onCrea
   const [title, setTitle] = useState(task?.title ?? '')
   const [typeId, setTypeId] = useState(task?.typeId ?? '')
   const [dueAt, setDueAt] = useState(toLocalInput(task?.dueAt))
-  const [description, setDescription] = useState(task?.description ?? '')
+  // Una descripción importada en HTML se edita como texto plano, sin etiquetas.
+  const initialDescription = task?.description ? (looksLikeHtml(task.description) ? htmlToPlainText(task.description) : task.description) : ''
+  const [description, setDescription] = useState(initialDescription)
   // Por defecto, quien crea la tarea es su responsable.
   const [assigneeIds, setAssigneeIds] = useState<string[]>(task ? task.assignees.map((a) => a.userId) : [currentUser.id])
   const [busy, setBusy] = useState(false)
@@ -52,7 +55,7 @@ export default function TaskFormDrawer({ open, onClose, task, links = [], onCrea
       if (task) {
         const patch = {
           ...(title.trim() !== task.title && { title }),
-          ...(description.trim() !== (task.description ?? '') && { description }),
+          ...(description.trim() !== initialDescription.trim() && { description }),
           ...(effectiveType !== task.typeId && { typeId: effectiveType }),
           ...(due !== (task.dueAt ? new Date(task.dueAt).toISOString() : '') && { dueAt: due }),
         }

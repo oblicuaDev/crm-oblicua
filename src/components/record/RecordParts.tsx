@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../../lib/richText'
-import { Button, Card, ConfirmDialog, Input, Menu, MenuItem, Skeleton, Tooltip } from '../ui'
+import { Button, Card, ConfirmDialog, FormattedText, Input, Menu, MenuItem, RICH_TEXT_CLASSES, Skeleton, Tooltip } from '../ui'
 import { formatDateTime } from '../../lib/format'
 import { TIMELINE_PAGE_SIZE, useRecordLinks, useRecordTimeline } from '../../hooks/useRecordData'
 import { useTasksById } from '../../hooks/useTasks'
@@ -13,7 +13,8 @@ import { formatProgress } from '../../lib/taskDisplay'
 import { TASK_STATUS_LABELS, type Activity, type Task } from '../../types'
 import { AttachmentChip } from './RecordAttachments'
 import { AVAILABLE_ACTIONS } from './actions'
-import { CalendarIcon, ChatIcon, ClockIcon, MoreIcon, PhoneIcon } from '../icons'
+import { CalendarIcon, ChatIcon, ClockIcon, MoreIcon, NoteIcon, PhoneIcon } from '../icons'
+import NoteComposer from '../NoteComposer'
 import { useRecordsById } from '../../hooks/useRecordData'
 import ImportRecordsModal from '../ImportRecordsModal'
 import CustomFields from '../CustomFields'
@@ -178,17 +179,31 @@ function CallDetails({ activity, author }: { activity: Activity; author: string 
   </p>
 }
 
-/** Desplegable «Acciones» de la cronología; por ahora, importar desde Excel. */
+type ComposerKind = 'note' | 'call' | 'meeting' | 'whatsapp'
+
+/**
+ * «Crear nota» y el desplegable «Acciones» de la cronología, como en HubSpot: crear una nota,
+ * llamada, reunión o WhatsApp en este registro sin volver al panel izquierdo, o importar desde Excel.
+ */
 function TimelineActions({ target }: { target: ActivityTarget }) {
   const { importTimeline } = useCrm()
   const [menu, setMenu] = useState(false)
   const [importing, setImporting] = useState(false)
-  return <div className="ml-auto relative">
+  const [composer, setComposer] = useState<ComposerKind | null>(null)
+  const compose = (kind: ComposerKind) => { setMenu(false); setComposer(kind) }
+  return <div className="ml-auto relative flex items-center gap-3">
+    <button type="button" onClick={() => setComposer('note')}
+      className="inline-flex items-center gap-1 text-xs font-medium text-link-600 hover:underline"><NoteIcon className="w-3.5 h-3.5" /> Crear nota</button>
     <button type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu}
       className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
     <Menu open={menu} onClose={() => setMenu(false)} className="right-0 top-6 w-52">
+      <MenuItem onClick={() => compose('note')}>Crear nota</MenuItem>
+      <MenuItem onClick={() => compose('call')}>Registrar llamada</MenuItem>
+      <MenuItem onClick={() => compose('whatsapp')}>Registrar WhatsApp</MenuItem>
+      <MenuItem onClick={() => compose('meeting')}>Registrar reunión</MenuItem>
       <MenuItem onClick={() => { setMenu(false); setImporting(true) }}>Importar cronología</MenuItem>
     </Menu>
+    {composer && <NoteComposer key={composer} kind={composer} target={target} onClose={() => setComposer(null)} />}
     <ImportRecordsModal open={importing} onClose={() => setImporting(false)} config={TIMELINE_IMPORT}
       title="Importar cronología" noun={{ singular: 'actividad', created: 'creada', ready: 'lista' }}
       intro="Una fila por nota, llamada, reunión o WhatsApp, con su fecha y hora. Las actividades quedan en este registro; los contactos se indican por correo y deben existir en el CRM."
@@ -212,7 +227,7 @@ function TaskEntry({ task }: { task: Task }) {
         task.status === 'done' ? TASK_STATUS_LABELS.done : formatProgress(task.progress),
         task.dueAt && `vence ${formatDateTime(task.dueAt)}`,
       ].filter(Boolean).join(' · ')}</p>
-      {task.description && <p className="mt-2 text-sm text-navy-700 whitespace-pre-wrap">{task.description}</p>}
+      {task.description && <FormattedText text={task.description} className="mt-2 text-sm text-navy-700" />}
     </div>
   </details>
 }
@@ -245,7 +260,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   const q = normalizeText(query.trim())
   // Busca en el texto visible, el asunto, el tipo y el autor de cada entrada.
   const searchable = (entry: TimelineEntry) => entry.kind === 'task'
-    ? [entry.task.title, entry.task.description ?? '', 'Tarea', taskTypeById(entry.task.typeId)?.name ?? '', userById(entry.task.createdBy)?.name ?? '']
+    ? [entry.task.title, richTextPlain(entry.task.description ?? ''), 'Tarea', taskTypeById(entry.task.typeId)?.name ?? '', userById(entry.task.createdBy)?.name ?? '']
     : [
       entry.activity.html ? richTextPlain(entry.activity.body) : entry.activity.body,
       entry.activity.subject ?? '',
@@ -280,7 +295,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
             {(item.activity.type === 'call' || item.activity.type === 'whatsapp') && <CallDetails activity={item.activity} author={userById(item.activity.authorId)?.name ?? 'usuario no disponible'} />}
             {item.activity.subject && <p className="text-sm font-medium text-navy-700 mb-1">{item.activity.subject}</p>}
             {item.activity.html
-              ? <div className="text-sm text-navy-700 [&_a]:text-link-600 [&_a]:underline [&_p]:mb-1" dangerouslySetInnerHTML={{ __html: sanitizeRichText(item.activity.body) }} />
+              ? <div className={`text-sm text-navy-700 ${RICH_TEXT_CLASSES}`} dangerouslySetInnerHTML={{ __html: sanitizeRichText(item.activity.body) }} />
               : <p className="text-sm text-navy-700 whitespace-pre-wrap">{item.activity.body}</p>}
             {noteAttachments(item.activity.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
               {noteAttachments(item.activity.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}

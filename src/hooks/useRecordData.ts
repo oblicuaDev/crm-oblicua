@@ -195,9 +195,15 @@ export function useRecordSearch<T extends AssociableType>(type: T, text: string,
     const timer = setTimeout(() => setDebounced(text.trim()), 250)
     return () => clearTimeout(timer)
   }, [text])
-  const list = useRecordList(type, { search: debounced, sort: 'name', desc: false }, 0, limit, enabled)
-  const records = list.ids.map((id) => recordOf(type, id)).filter((record): record is RecordOf<T> => Boolean(record))
-  return { records, total: list.total, loading: list.loading || debounced !== text.trim() }
+  // Mientras se escribe no se consulta, y solo se muestran los resultados del texto actual:
+  // antes, al empezar a escribir, se veía la respuesta de una búsqueda vacía (todos los
+  // registros por orden alfabético) o la de un texto anterior hasta que llegaba la nueva.
+  const settled = debounced === text.trim()
+  const query = { search: debounced, sort: 'name' as const, desc: false }
+  const list = useRecordList(type, query, 0, limit, enabled && settled)
+  const current = settled && list.signature === JSON.stringify(query)
+  const records = current ? list.ids.map((id) => recordOf(type, id)).filter((record): record is RecordOf<T> => Boolean(record)) : []
+  return { records, total: current ? list.total : 0, loading: !current || list.loading }
 }
 
 /** Empresa activa con ese dominio, consultada al dejar de escribir (avisa de duplicados). */
