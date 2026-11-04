@@ -7,6 +7,7 @@ import { ACCEPT_ATTRIBUTE, attachmentError, formatBytes } from '../lib/attachmen
 import type { ActivityTarget } from '../lib/activityRepository'
 import { recordHit, useGlobalSearch, useRecord, useRecordSearch, useRecordsById } from '../hooks/useRecordData'
 import { LinkIcon, PaperclipIcon } from './icons'
+import { useMentions } from './MentionPicker'
 
 type Option = ActivityTarget & { title: string; subtitle: string }
 
@@ -72,6 +73,8 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
   const windowRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
+  // @ para mencionar a alguien del equipo: la base le deja una notificación al guardar.
+  const mentions = useMentions(editorRef, () => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? ''))))
   // «Para»: búsqueda en la base; el destino elegido se pide por id.
   const { hits: matches } = useGlobalSearch(query, 4)
   const targetRecord = useRecord(targetRef?.objectType ?? 'contact', targetRef?.id).record
@@ -292,8 +295,11 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         role="textbox"
         aria-multiline="true"
         aria-label={meeting ? 'Notas de la reunión' : call ? `Notas ${ofCall}` : 'Contenido de la nota'}
-        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? `Notas ${ofCall} (opcional)…` : 'Escribe la nota… (puedes pegar pantallazos)'}
-        onInput={() => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? '')))}
+        data-placeholder={meeting ? 'Notas de la reunión (opcional)…' : call ? `Notas ${ofCall} (opcional)…` : 'Escribe la nota… (@ para mencionar a alguien; puedes pegar pantallazos)'}
+        onInput={() => { setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? ''))); mentions.detect() }}
+        onKeyDown={(e) => { mentions.onKeyDown(e) }}
+        onClick={mentions.detect}
+        onBlur={mentions.close}
         onPaste={(e) => {
           e.preventDefault()
           // Un pantallazo pegado (Impr Pant, recortes) llega como archivo: se adjunta a la nota.
@@ -307,6 +313,8 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         }}
         className={`rich-editor ${meeting || call ? 'min-h-40' : 'min-h-56'} max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline`}
       />
+
+      {mentions.picker}
 
       {(files.length > 0 || fileErrors.length > 0) && <div className="px-4 pb-3 space-y-1.5">
         {files.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">

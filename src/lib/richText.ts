@@ -1,6 +1,7 @@
 /** Etiquetas permitidas en notas: negrita, cursiva, subrayado, enlaces, saltos y listas. */
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'A', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI'])
 const SAFE_URL = /^(https?:|mailto:)/i
+const MENTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Sanea HTML con lista blanca: descarta scripts, estilos, atributos y URLs no seguras. */
 export function sanitizeRichText(html: string): string {
@@ -12,6 +13,15 @@ export function sanitizeRichText(html: string): string {
       if (child.nodeType === Node.TEXT_NODE) continue
       if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); continue }
       const element = child as HTMLElement
+      // Mención a una persona del equipo: <span data-mention="<id>">@Nombre</span>, solo texto adentro.
+      const mention = element.tagName === 'SPAN' ? element.getAttribute('data-mention') : null
+      if (mention && MENTION_ID.test(mention)) {
+        const text = element.textContent ?? ''
+        for (const attribute of [...element.attributes]) element.removeAttribute(attribute.name)
+        element.setAttribute('data-mention', mention.toLowerCase())
+        element.textContent = text
+        continue
+      }
       if (!ALLOWED.has(element.tagName)) {
         // Conserva el texto de etiquetas no permitidas (p. ej. <span>), salvo script/style.
         if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT'].includes(element.tagName)) { element.remove(); continue }

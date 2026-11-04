@@ -178,6 +178,16 @@ body {
   pointer-events: none;
 }
 
+/* Mención a una persona del equipo (@Nombre) en notas y actividades. */
+[data-mention] {
+  color: var(--color-link-600);
+  background: color-mix(in srgb, var(--color-link-500) 12%, transparent);
+  border-radius: 0.25rem;
+  padding: 0 0.2em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 /*
  * Tailwind 4 deja los botones con cursor de flecha. Todo elemento cliqueable
  * muestra la mano; los deshabilitados indican que no se pueden usar.

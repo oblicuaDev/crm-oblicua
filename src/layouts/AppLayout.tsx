@@ -4,6 +4,7 @@ import { useCrm } from '../context/CrmContext'
 import { readCookie, writeCookie } from '../lib/cookies'
 import { Avatar, Menu, MenuItem } from '../components/ui'
 import GlobalSearch from '../components/GlobalSearch'
+import NotificationBell from '../components/NotificationBell'
 import QuickCreate from '../components/QuickCreate'
 import { useAuth } from '../context/useAuth'
 import { useInstallPrompt } from '../lib/pwa'
@@ -155,6 +156,7 @@ function AppLayout() {
           <QuickCreate />
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
+            <NotificationBell />
             <button
               type="button"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
