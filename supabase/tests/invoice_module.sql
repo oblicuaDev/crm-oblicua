@@ -210,8 +210,38 @@ begin
     raise exception 'Puntos de venta inesperados';
   end if;
   update public.invoices set status = 'issued' where id = own;
+  -- Emitida, el asesor ya no la corrige, ni la anula, ni registra su pago: eso es de «Gestionar facturas».
+  update public.invoices set seller_name = 'OTRO', point_of_sale = null where id = own;
+  update public.invoices set status = 'cancelled' where id = own;
+  if (select row(seller_name, status) from public.invoices where id = own) is distinct from row('ANA'::text, 'issued'::text) then
+    raise exception 'El asesor cambió una factura emitida sin el permiso';
+  end if;
+  begin
+    perform public.register_invoice_payment(own, '2026-10-20');
+    raise exception 'El asesor registró un pago sin el permiso';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('qa.i_own', own::text, true);
+end;
+$$;
+
+-- Con el permiso individual «Gestionar facturas», el mismo asesor corrige la emitida y registra el pago.
+reset role;
+insert into public.user_permissions(user_id, organization_id, can_manage_invoices)
+values (current_setting('qa.i_s')::uuid, current_setting('qa.i_org_a')::uuid, true);
+set local role authenticated;
+do $$
+declare
+  own uuid := current_setting('qa.i_own')::uuid;
+begin
   update public.invoices set seller_name = 'OTRO', point_of_sale = null where id = own;
   if (select seller_name from public.invoices where id = own) <> 'OTRO' then raise exception 'No se corrigió el vendedor tras emitir'; end if;
+  perform public.register_invoice_payment(own, '2026-10-20');
+  if (select row(status, paid_by) from public.invoices where id = own) is distinct from row('paid'::text, current_setting('qa.i_s')::uuid) then
+    raise exception 'No quedó registrado el pago con quien lo hizo';
+  end if;
+  update public.invoices set status = 'issued', paid_on = null where id = own;
+  if (select paid_by from public.invoices where id = own) is not null then raise exception 'Al revertir el pago no se borró quién lo registró'; end if;
 end;
 $$;
 
