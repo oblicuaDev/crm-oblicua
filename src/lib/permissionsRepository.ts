@@ -10,19 +10,19 @@ const full = (): ObjectPermission => ({
 export const defaultPermissions: RolePermissionsMap = {
   admin: {
     contact: full(), company: full(), deal: full(),
-    canManageTeam: true, canExport: true,
+    canManageTeam: true, canExport: true, canManageInvoices: true,
   },
   manager: {
     contact: { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'none' },
     company: { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'none' },
     deal:    { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'all'  },
-    canManageTeam: false, canExport: true,
+    canManageTeam: false, canExport: true, canManageInvoices: true,
   },
   sales: {
     contact: { viewScope: 'all', canCreate: true,  editScope: 'own',  deleteScope: 'none' },
     company: { viewScope: 'all', canCreate: false, editScope: 'none', deleteScope: 'none' },
     deal:    { viewScope: 'all', canCreate: true,  editScope: 'own',  deleteScope: 'none' },
-    canManageTeam: false, canExport: false,
+    canManageTeam: false, canExport: false, canManageInvoices: false,
   },
 }
 
@@ -42,6 +42,7 @@ type DbRow = {
   deal_delete_scope:     ScopeLevel
   can_manage_team:       boolean
   can_export:            boolean
+  can_manage_invoices:   boolean
 }
 
 function rowToObjectPerm(
@@ -64,7 +65,7 @@ export async function fetchRolePermissions(): Promise<RolePermissionsMap> {
       'contact_view_scope', 'contact_can_create', 'contact_edit_scope', 'contact_delete_scope',
       'company_view_scope', 'company_can_create', 'company_edit_scope', 'company_delete_scope',
       'deal_view_scope',    'deal_can_create',    'deal_edit_scope',    'deal_delete_scope',
-      'can_manage_team', 'can_export',
+      'can_manage_team', 'can_export', 'can_manage_invoices',
     ].join(', '))
 
   if (error || !data?.length) return { ...defaultPermissions }
@@ -80,6 +81,7 @@ export async function fetchRolePermissions(): Promise<RolePermissionsMap> {
       deal:    rowToObjectPerm(row, 'deal'),
       canManageTeam: row.can_manage_team,
       canExport:     row.can_export,
+      canManageInvoices: row.can_manage_invoices,
     }
   }
   return result
@@ -102,6 +104,7 @@ export async function saveRolePermissions(permissions: RolePermissionsMap): Prom
     dealDeleteScope:    p.deal.deleteScope,
     canManageTeam:      p.canManageTeam,
     canExport:          p.canExport,
+    canManageInvoices:  p.canManageInvoices,
   }))
   const { error } = await supabase.rpc('save_role_permissions', { p_permissions: payload })
   if (error) throw new Error(error.message)

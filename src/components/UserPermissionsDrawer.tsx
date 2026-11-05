@@ -261,6 +261,15 @@ export default function UserPermissionsDrawer({
                 />
                 Exportar datos
               </label>
+              <label className="flex items-start gap-2 text-sm text-navy-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={perms.canManageInvoices}
+                  onChange={(e) => setPerms({ ...perms, canManageInvoices: e.target.checked })}
+                  className="h-4 w-4 mt-0.5 rounded accent-link-500"
+                />
+                <span>Gestionar facturas<span className="block text-xs text-navy-500">Editar, anular y registrar o revertir el pago de facturas ya creadas</span></span>
+              </label>
             </div>
           )}
 

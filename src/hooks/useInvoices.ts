@@ -76,12 +76,23 @@ export function usePointsOfSale() {
 }
 
 /**
- * Quién puede editar la factura (lo exige la RLS): su asesor, quien la registró
- * o un superadministrador, administrador o gerente.
+ * ¿Tiene el permiso «Gestionar facturas»? Editar, anular y registrar o revertir
+ * el pago de facturas ya creadas. Administradores siempre; los demás según su
+ * permiso (individual o del rol). Lo exige la RLS.
+ */
+export function useCanManageInvoices() {
+  const { profile } = useAuth()
+  const { effectivePermissions } = useCrm()
+  return profile?.role === 'superadmin' || profile?.role === 'admin' || effectivePermissions.canManageInvoices
+}
+
+/**
+ * Quién puede editar la factura (lo exige la RLS): quien gestiona facturas o,
+ * mientras es borrador, quien la registró y su asesor. Sin factura: crear una nueva.
  */
 export function useCanEditInvoice() {
-  const { profile } = useAuth()
   const { currentUser } = useCrm()
-  return (invoice?: Pick<Invoice, 'ownerId' | 'createdBy'>) => !invoice || invoice.ownerId === currentUser.id || invoice.createdBy === currentUser.id
-    || profile?.role === 'superadmin' || profile?.role === 'admin' || profile?.role === 'manager'
+  const canManage = useCanManageInvoices()
+  return (invoice?: Pick<Invoice, 'ownerId' | 'createdBy' | 'status'>) => !invoice || canManage
+    || (invoice.status === 'draft' && (invoice.ownerId === currentUser.id || invoice.createdBy === currentUser.id))
 }

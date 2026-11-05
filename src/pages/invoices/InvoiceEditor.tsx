@@ -278,7 +278,9 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
     </div>
 
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      {!canEdit && <p className="mb-6 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede editar esta factura.</p>}
+      {!canEdit && <p className="mb-6 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">{existing?.status === 'draft'
+        ? 'Solo quien registró este borrador, su asesor o quien gestiona facturas puede editarlo.'
+        : 'Solo quien tiene el permiso «Gestionar facturas» puede editar una factura ya creada.'}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-x-16 gap-y-8">
         <section aria-labelledby="bill-to">

@@ -30,6 +30,8 @@ export type User = {
 export type PermissionSet = Record<ObjectType, ObjectPermission> & {
   canManageTeam: boolean
   canExport: boolean
+  /** Editar, anular y registrar o revertir el pago de facturas ya creadas. */
+  canManageInvoices: boolean
 }
 
 export type Contact = {

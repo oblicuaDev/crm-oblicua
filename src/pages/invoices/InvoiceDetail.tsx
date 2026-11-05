@@ -6,7 +6,7 @@ import {
   archiveInvoice, downloadInvoicePdf, invoiceErrorMessage, itemAmounts, loadInvoiceSends, registerInvoicePayment, sendInvoiceEmail, setInvoiceStatus, updateInvoiceDetails,
   type InvoiceDetailsPatch, type InvoiceSend,
 } from '../../lib/invoiceRepository'
-import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
+import { useCanEditInvoice, useCanManageInvoices, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
 import { formatDay } from '../../lib/invoiceDisplay'
 import { DOCUMENT_FIELDS, MAX_DOCUMENT_FIELDS, documentFieldsFor, presetFor, useInvoicePresets } from '../../lib/invoiceSettings'
 import { useLocations } from '../../lib/locations'
@@ -53,6 +53,9 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const toast = useToast()
   const navigate = useNavigate()
   const canEdit = useCanEditInvoice()(invoice)
+  const canManage = useCanManageInvoices()
+  // Enviar por correo no cambia la factura: también quien la registró y su asesor.
+  const canSend = canManage || invoice.ownerId === currentUser.id || invoice.createdBy === currentUser.id
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | null>(null)
   const [paying, setPaying] = useState(false)
@@ -89,7 +92,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const methodName = (id?: string) => methods.find((method) => method.id === id)?.name
   const { record: contact } = useRecord('contact', invoice.contactId)
   const recipient = contact?.email
-  const sendable = canEdit && (invoice.status === 'issued' || invoice.status === 'paid')
+  const sendable = canSend && (invoice.status === 'issued' || invoice.status === 'paid')
   useEffect(() => {
     let cancelled = false
     loadInvoiceSends(invoice.id).then((rows) => { if (!cancelled) setSends(rows) }).catch(() => undefined)
@@ -143,11 +146,13 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         {invoice.status === 'paid' && <Button onClick={() => { void changeStatus('issued', 'Pago revertido') }} disabled={busy}>Revertir pago</Button>}
         {open && <Button onClick={() => setConfirm('cancel')} disabled={busy}>Anular</Button>}
       </>}
-      {/* Cualquier persona de la cuenta registra el pago (caja, otra sede). */}
-      {invoice.status === 'issued' && <Button variant="primary" onClick={() => { setPaidMethodId(invoice.paymentMethodId ?? ''); setPaying(true) }} disabled={busy}>Registrar pago</Button>}
+      {/* Pasa una factura abierta a pagada: solo quien gestiona facturas. */}
+      {invoice.status === 'issued' && canManage && <Button variant="primary" onClick={() => { setPaidMethodId(invoice.paymentMethodId ?? ''); setPaying(true) }} disabled={busy}>Registrar pago</Button>}
       </div>
     </div>
-    {!canEdit && invoice.status !== 'cancelled' && <p className="mb-4 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede modificar esta factura.{invoice.status === 'issued' ? ' Sí puedes registrar su pago.' : ''}</p>}
+    {!canEdit && invoice.status !== 'cancelled' && <p className="mb-4 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">{invoice.status === 'draft'
+      ? 'Solo quien registró este borrador, su asesor o quien gestiona facturas puede modificarlo.'
+      : 'Solo quien tiene el permiso «Gestionar facturas» puede editar, anular o registrar el pago de esta factura.'}</p>}
 
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
       <div className="space-y-4">

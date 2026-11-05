@@ -27,6 +27,7 @@ export const rolePermissions: Record<Role, PermissionSet> = {
     deal:    fullAccess,
     canManageTeam: true,
     canExport: true,
+    canManageInvoices: true,
   },
   manager: {
     contact: { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'none' },
@@ -34,6 +35,7 @@ export const rolePermissions: Record<Role, PermissionSet> = {
     deal:    { viewScope: 'all', canCreate: true,  editScope: 'all',  deleteScope: 'all'  },
     canManageTeam: false,
     canExport: true,
+    canManageInvoices: true,
   },
   sales: {
     contact: { viewScope: 'all', canCreate: true,  editScope: 'own',  deleteScope: 'none' },
@@ -41,6 +43,7 @@ export const rolePermissions: Record<Role, PermissionSet> = {
     deal:    { viewScope: 'all', canCreate: true,  editScope: 'own',  deleteScope: 'none' },
     canManageTeam: false,
     canExport: false,
+    canManageInvoices: false,
   },
 }
 

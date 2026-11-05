@@ -18,6 +18,7 @@ type DbRow = {
   deal_delete_scope:   ScopeLevel
   can_manage_team:     boolean
   can_export:          boolean
+  can_manage_invoices: boolean
 }
 
 function rowToObjectPerm(row: DbRow, prefix: ObjectType): ObjectPermission {
@@ -36,6 +37,7 @@ function rowToPermSet(row: DbRow): PermissionSet {
     deal:    rowToObjectPerm(row, 'deal'),
     canManageTeam: row.can_manage_team,
     canExport:     row.can_export,
+    canManageInvoices: row.can_manage_invoices,
   }
 }
 
@@ -92,6 +94,7 @@ export async function saveUserPermissions(
       deal_delete_scope:   p.deal.deleteScope,
       can_manage_team:     p.canManageTeam,
       can_export:          p.canExport,
+      can_manage_invoices: p.canManageInvoices,
     }, { onConflict: 'user_id' })
 
   if (error) throw new Error(error.message)

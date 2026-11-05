@@ -124,6 +124,16 @@ function RoleCard({
             />
             Exportar datos
           </label>
+          <label className="flex items-center gap-1.5 select-none" title="Editar, anular y registrar o revertir el pago de facturas ya creadas">
+            <input
+              type="checkbox"
+              disabled={disabled}
+              checked={perm.canManageInvoices}
+              onChange={(e) => onChange({ canManageInvoices: e.target.checked })}
+              className="h-4 w-4 pointer-coarse:h-5 pointer-coarse:w-5 accent-link-500"
+            />
+            Gestionar facturas
+          </label>
         </div>
       </div>
       {/* Solo se desplaza en pantallas angostas; en escritorio la tabla cabe completa. */}
