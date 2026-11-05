@@ -209,6 +209,8 @@ export type Invoice = {
   paymentMethodId?: string
   /** Método con que se pagó (al registrar el pago). */
   paidMethodId?: string
+  /** Quién registró el pago. */
+  paidBy?: string
   /** Ajuste preestablecido con que se presenta; sin valor, el predeterminado. */
   presetId?: string
   /** Datos propios de su documento; sin valor usa los del ajuste. */

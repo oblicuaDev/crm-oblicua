@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import {
-  archiveInvoice, downloadInvoicePdf, invoiceErrorMessage, itemAmounts, loadInvoiceSends, sendInvoiceEmail, setInvoiceStatus, updateInvoiceDetails,
+  archiveInvoice, downloadInvoicePdf, invoiceErrorMessage, itemAmounts, loadInvoiceSends, registerInvoicePayment, sendInvoiceEmail, setInvoiceStatus, updateInvoiceDetails,
   type InvoiceDetailsPatch, type InvoiceSend,
 } from '../../lib/invoiceRepository'
 import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
@@ -140,13 +140,14 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <Button onClick={() => navigate(`/invoices/${invoice.id}/edit`)} disabled={busy}>Editar</Button>
           <Button variant="primary" onClick={() => { void changeStatus('issued', 'Factura creada') }} disabled={busy}>Crear factura</Button>
         </>}
-        {invoice.status === 'issued' && <Button variant="primary" onClick={() => { setPaidMethodId(invoice.paymentMethodId ?? ''); setPaying(true) }} disabled={busy}>Registrar pago</Button>}
         {invoice.status === 'paid' && <Button onClick={() => { void changeStatus('issued', 'Pago revertido') }} disabled={busy}>Revertir pago</Button>}
         {open && <Button onClick={() => setConfirm('cancel')} disabled={busy}>Anular</Button>}
       </>}
+      {/* Cualquier persona de la cuenta registra el pago (caja, otra sede). */}
+      {invoice.status === 'issued' && <Button variant="primary" onClick={() => { setPaidMethodId(invoice.paymentMethodId ?? ''); setPaying(true) }} disabled={busy}>Registrar pago</Button>}
       </div>
     </div>
-    {!canEdit && invoice.status !== 'cancelled' && <p className="mb-4 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede modificar esta factura.</p>}
+    {!canEdit && invoice.status !== 'cancelled' && <p className="mb-4 rounded-md bg-tan-100 border border-tan-300 px-4 py-3 text-sm text-tan-700">Solo el asesor, quien la registró o un administrador puede modificar esta factura.{invoice.status === 'issued' ? ' Sí puedes registrar su pago.' : ''}</p>}
 
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
       <div className="space-y-4">
@@ -154,7 +155,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <Field label="Contacto de facturación" value={invoice.contactId && <RecordLink type="contact" id={invoice.contactId} />} />
           <Field label="Empresa" value={invoice.companyId && <RecordLink type="company" id={invoice.companyId} />} />
           <Field label="Fecha de la factura" value={formatDay(invoice.issueDate)} />
-          <Field label="Pagado el" value={invoice.paidOn && <>{formatDay(invoice.paidOn)}{methodName(invoice.paidMethodId) && <span className="text-navy-500"> · {methodName(invoice.paidMethodId)}</span>}</>} />
+          <Field label="Pagado el" value={invoice.paidOn && <>{formatDay(invoice.paidOn)}{methodName(invoice.paidMethodId) && <span className="text-navy-500"> · {methodName(invoice.paidMethodId)}</span>}{invoice.paidBy && <span className="block text-xs text-navy-500">Registró {userById(invoice.paidBy)?.name ?? '—'}</span>}</>} />
         </Card>
 
         <Card className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
@@ -275,7 +276,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     <Modal open={paying} title="Registrar pago" onClose={() => setPaying(false)}>
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault()
-        void changeStatus('paid', 'Pago registrado', paidOn, paidMethodId).then((ok) => { if (ok) setPaying(false) })
+        void run(() => registerInvoicePayment(invoice.id, paidOn, paidMethodId), 'Pago registrado').then((ok) => { if (ok) setPaying(false) })
       }}>
         <div><Label>Fecha de pago</Label><Input type="date" required value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
         {methods.length > 0 && <div><Label>Método de pago</Label>

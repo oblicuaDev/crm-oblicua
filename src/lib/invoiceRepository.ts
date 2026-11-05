@@ -8,14 +8,14 @@ type ItemRow = {
 type InvoiceRow = {
   id: string; number: string; status: InvoiceStatus; issue_date: string; due_date: string | null; paid_on: string | null
   owner_id: string; contact_id: string | null; company_id: string | null; deal_id: string | null; notes: string | null
-  client_document: string | null; client_contact_info: string | null; seller_name: string | null; point_of_sale: string | null; location_id: string | null; payment_method_id: string | null; paid_method_id: string | null; preset_id: string | null; document_fields: DocumentField[] | null
+  client_document: string | null; client_contact_info: string | null; seller_name: string | null; point_of_sale: string | null; location_id: string | null; payment_method_id: string | null; paid_method_id: string | null; paid_by: string | null; preset_id: string | null; document_fields: DocumentField[] | null
   subtotal: number | string; discount_total: number | string; tax_total: number | string; total: number | string
   created_by: string; created_at: string; invoice_items: ItemRow[]
 }
 
 // Las líneas vienen con la factura; las archivadas (versiones anteriores) se descartan al leer.
 const INVOICE_COLUMNS = 'id,number,status,issue_date,due_date,paid_on,owner_id,contact_id,company_id,deal_id,notes,'
-  + 'client_document,client_contact_info,seller_name,point_of_sale,location_id,payment_method_id,paid_method_id,preset_id,document_fields,subtotal,discount_total,tax_total,total,created_by,created_at,'
+  + 'client_document,client_contact_info,seller_name,point_of_sale,location_id,payment_method_id,paid_method_id,paid_by,preset_id,document_fields,subtotal,discount_total,tax_total,total,created_by,created_at,'
   + 'invoice_items(product_id,position,name,description,unit,quantity,unit_price,discount_pct,tax_rate,deleted_at)'
 
 function invoiceFromRow(row: InvoiceRow): Invoice {
@@ -24,7 +24,7 @@ function invoiceFromRow(row: InvoiceRow): Invoice {
     paidOn: row.paid_on ?? undefined, ownerId: row.owner_id, contactId: row.contact_id ?? undefined,
     companyId: row.company_id ?? undefined, dealId: row.deal_id ?? undefined, notes: row.notes ?? undefined,
     clientDocument: row.client_document ?? undefined, clientContactInfo: row.client_contact_info ?? undefined,
-    sellerName: row.seller_name ?? undefined, pointOfSale: row.point_of_sale ?? undefined, locationId: row.location_id ?? undefined, paymentMethodId: row.payment_method_id ?? undefined, paidMethodId: row.paid_method_id ?? undefined,
+    sellerName: row.seller_name ?? undefined, pointOfSale: row.point_of_sale ?? undefined, locationId: row.location_id ?? undefined, paymentMethodId: row.payment_method_id ?? undefined, paidMethodId: row.paid_method_id ?? undefined, paidBy: row.paid_by ?? undefined,
     presetId: row.preset_id ?? undefined, documentFields: row.document_fields ?? undefined,
     subtotal: Number(row.subtotal), discountTotal: Number(row.discount_total), taxTotal: Number(row.tax_total), total: Number(row.total),
     createdBy: row.created_by, createdAt: row.created_at,
@@ -173,6 +173,16 @@ export async function setInvoiceStatus(id: string, status: InvoiceStatus, paidOn
       paid_method_id: status === 'paid' ? paidMethodId || null : null })
     .eq('id', id).select('id').single()
   if (error || !data) throw error ?? new Error('No se pudo cambiar el estado')
+}
+
+/**
+ * Registra el pago de una factura abierta. Lo puede hacer cualquier persona de
+ * la cuenta, no solo quien puede editar la factura (quien recibe el dinero no
+ * siempre es quien la hizo); la base guarda quién lo registró.
+ */
+export async function registerInvoicePayment(id: string, paidOn: string, paidMethodId?: string) {
+  const { error } = await supabase.rpc('register_invoice_payment', { p_invoice_id: id, p_paid_on: paidOn, p_paid_method_id: paidMethodId || null })
+  if (error) throw error
 }
 
 export type InvoiceDetailsPatch = Partial<Pick<Invoice, 'ownerId' | 'dealId' | 'dueDate' | 'notes'
