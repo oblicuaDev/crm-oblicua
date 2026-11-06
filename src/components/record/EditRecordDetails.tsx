@@ -15,8 +15,8 @@ export function EditDetailsButton({ label, onClick }: { label: string; onClick: 
   </button>
 }
 
-/** Nombre, apellido, correo y teléfono del contacto. */
-export function EditContactDrawer({ contact, open, onClose }: { contact: Contact; open: boolean; onClose: () => void }) {
+/** Nombre, apellido, correo y teléfono del contacto. `focus` elige el campo que recibe el foco al abrir. */
+export function EditContactDrawer({ contact, open, onClose, focus = 'firstName' }: { contact: Contact; open: boolean; onClose: () => void; focus?: 'firstName' | 'phone' }) {
   const { updateContactFields } = useCrm()
   const toast = useToast()
   const [form, setForm] = useState({ firstName: contact.firstName, lastName: contact.lastName, email: contact.email, phone: contact.phone })
@@ -44,13 +44,13 @@ export function EditContactDrawer({ contact, open, onClose }: { contact: Contact
   </div>}>
     <form id="edit-contact-form" onSubmit={submit} className="space-y-4">
       <label className="block text-xs font-medium text-navy-500">Nombre
-        <Input className="mt-1" required autoFocus maxLength={80} value={form.firstName} disabled={busy} onChange={set('firstName')} /></label>
+        <Input className="mt-1" required autoFocus={focus === 'firstName'} maxLength={80} value={form.firstName} disabled={busy} onChange={set('firstName')} /></label>
       <label className="block text-xs font-medium text-navy-500">Apellido
         <Input className="mt-1" required maxLength={80} value={form.lastName} disabled={busy} onChange={set('lastName')} /></label>
       <label className="block text-xs font-medium text-navy-500">Correo electrónico
         <Input className="mt-1" type="email" required maxLength={254} value={form.email} disabled={busy} onChange={set('email')} /></label>
       <label className="block text-xs font-medium text-navy-500">Número telefónico
-        <Input className="mt-1" type="tel" required minLength={3} maxLength={40} value={form.phone} disabled={busy} onChange={set('phone')} /></label>
+        <Input className="mt-1" type="tel" required autoFocus={focus === 'phone'} minLength={3} maxLength={40} value={form.phone} disabled={busy} onChange={set('phone')} /></label>
       <p className="text-xs text-navy-500">El propietario y los campos personalizados se editan directamente en la ficha.</p>
       {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
     </form>
