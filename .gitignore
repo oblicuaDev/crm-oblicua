@@ -35,3 +35,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Capturas y documentos para clientes (se comparten fuera del repo)
+docs/capturas/
+docs/*.docx

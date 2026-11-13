@@ -22,8 +22,11 @@ propia lógica de negocio. Por eso:
 - El código solo define el **comportamiento genérico** (cómo se muestra un campo
   de tipo «lista», cómo se mueve un negocio entre etapas…), nunca el contenido
   específico de una cuenta. Ejemplo correcto: el campo «Documento de identidad»
-  de Visa Fácil se creó como fila en `custom_fields`; ninguna línea de código lo
-  menciona.
+  de Visa Fácil se creó como fila en `custom_fields`. **Excepción pendiente:** la
+  factura lee la cédula del contacto por la clave `documento_de_identidad`
+  (`contactDocument` en `lib/invoiceSettings.ts` y en la función
+  `invoice-document`); lo correcto sería elegir ese campo en el ajuste
+  preestablecido de facturas.
 - **No** se agregan columnas a las tablas de objetos para una necesidad de una
   cuenta: para eso existen los campos personalizados.
 - Las reglas que deben cumplirse siempre (validaciones, permisos, aislamiento
@@ -142,16 +145,27 @@ sola transacción (trigger `oblicua_register_account`); el fundador queda como
 `superadmin`. Logo JPG/PNG opcional de máx. 200 KB, se sube tras confirmar el
 correo. La sesión dura 30 días desde su inicio (límite del cliente). Los miembros
 de una empresa existente llegan por la invitación de Configuración → Equipo.
+Las cuentas compartidas de Oblicua dentro del CRM de un cliente (soporte@,
+proyectos@ e info@oblicua.co) se llaman «Equipo Oblicua», no con el nombre de
+una persona (migración `20261202110000`); una cuenta nueva de ese tipo debe
+crearse con ese nombre.
 
 ### Contactos (`/contacts`, `/contacts/:id`)
 
-- Campos fijos: **correo** (primero), nombre, apellido, teléfono, **propietario**
+- Campos fijos: **correo** (primero), nombre, apellido, **teléfono principal**
+  (así se rotula para distinguirlo del campo «Teléfono móvil» de Visa Fácil), **propietario**
   (por defecto quien crea; editable en tabla, vista previa y ficha) y **fecha de
   última actividad** (la calcula la base).
 - Al crear un contacto con correo corporativo, la base **crea la empresa del
   dominio si no existe** («oblicua.co» → «Oblicua.co») y **asocia** contacto y
   empresa. Los correos gratuitos (Gmail, Hotmail, Outlook, Yahoo, iCloud, ISP
   de hogar…) no generan empresa (`oblicua_private.is_free_email_domain`).
+- **Un solo documento de identidad** (Visa Fácil): la importación había dejado
+  «Documento de identidad» (cédulas, solo dígitos) y «Número de documento»
+  (`numero_de_cedula`: pasaportes, NIT con guion). La migración
+  `20261202100000` unió ambos en «Documento de identidad», que ahora es de
+  texto; si un contacto tenía los dos distintos quedan como «A / B». El campo
+  viejo y sus valores quedaron archivados.
 
 ### Empresas (`/companies`, `/companies/:id`)
 
@@ -239,18 +253,34 @@ tabla y en `lib/attachments.ts` (deben coincidir).
 **Adjuntos en notas:** la ventana de nota acepta archivos con el botón 📎 de la
 barra de formato o arrastrándolos sobre la ventana (mismas reglas). Se suben al
 crear la nota y quedan con `attachments.activity_id` apuntando a la nota **y**
-asociados al mismo registro, así que se abren desde la nota (chips en la
-cronología) o desde la caja de adjuntos, donde se marcan «desde una nota». Un
-trigger exige que el adjunto y la nota pertenezcan al mismo registro.
+asociados al mismo registro, así que se abren desde la nota o desde la caja de
+adjuntos, donde se marcan «desde una nota». Un trigger exige que el adjunto y la
+nota pertenezcan al mismo registro. Un pantallazo pegado en el editor
+(Impr Pant, recortes) se adjunta igual y se ve como miniatura mientras se
+escribe. En la cronología, **las imágenes de una nota se muestran dentro de
+ella** (URLs firmadas de una hora, `attachmentUrls`) y se amplían con un clic;
+los demás archivos van como chips.
+
+**Abrir sin descargar** (`hooks/useAttachmentOpener.tsx` y
+`components/record/AttachmentViewer.tsx`): las imágenes y los **Word `.docx`**
+se ven en un visor dentro del CRM; el `.docx` lo dibuja `docx-preview` en el
+navegador (la librería se carga solo la primera vez y el archivo no sale a
+terceros). Los PDF se abren en una pestaña nueva. Los `.doc` antiguos, Excel,
+PowerPoint y ZIP se descargan como antes. «Descargar» siempre es una acción
+aparte (↓ en la caja de adjuntos o el botón del visor).
 
 ### Actividades (cronología)
 
 Todas las actividades tienen autor (`created_by`), pertenecen a **un** registro
 (contacto, empresa o negocio: el «Para»), son plegables, se buscan en la
-cronología y solo su autor las elimina (borrado lógico). Se crean desde las
+cronología y solo su autor las elimina (borrado lógico). Su **texto** lo edita
+su autor o un administrador de la cuenta (`superadmin`/`admin`): «Acciones ▾ →
+Editar» en la cronología abre el editor en línea (con menciones; Ctrl + Enter
+guarda, Esc cancela). Se crean desde las
 acciones rápidas con la misma ventana flotante (`NoteComposer`), con texto
 enriquecido saneado (negrita, cursiva, subrayado, enlaces http/https/mailto) y
-adjuntos. La cronología carga de a 20 con «Ver más» e intercala por fecha de
+adjuntos. El texto se ajusta al ancho del editor y de la nota (la ventana
+reinicia el `white-space: nowrap` que hereda de la barra de la cronología). La cronología carga de a 20 con «Ver más» e intercala por fecha de
 creación las tareas asociadas al registro.
 
 La columna central de la ficha tiene cuatro pestañas (`components/record/RecordTabs.tsx`)
@@ -289,6 +319,20 @@ el navegador; los correos se buscan en la base y deben ser contactos existentes.
 Las filas con error se listan y se omiten. Las actividades quedan en el
 registro desde el que se importa, a nombre de quien importa y con la fecha de
 su fila (`created_at`), para que la cronología quede en el orden real.
+
+### Menciones y notificaciones (campana del encabezado)
+
+- En notas, llamadas, reuniones y WhatsApp, «@» seguido de letras abre la
+  lista del equipo (`components/MentionPicker.tsx`); la mención se guarda como
+  `<span data-mention="<id>">@Nombre</span>`. Cada quien puede **mencionarse a
+  sí mismo** (aparece al final, con «(tú)»), útil como recordatorio personal.
+- Al guardar o editar la actividad, el trigger `activities_notify_mentions` crea
+  una fila en `notifications` por persona mencionada (al editar, solo por las
+  nuevas; el autor de la notificación es quien edita). Solo dentro del CRM.
+- La campana (`components/NotificationBell.tsx`) revisa las no leídas cada
+  minuto y al volver a la pestaña. Muestra «X te mencionó…», «Te mencionaste…»
+  y los **recordatorios de citas** (ver avisos de tareas). Abrir una la marca
+  como leída y lleva a la ficha, o a la tarea en los recordatorios.
 
 ### Correos transaccionales
 
@@ -338,6 +382,17 @@ await sendEmail({
   y avisa a cada responsable que **no ha completado su parte** cuando la tarea
   por hacer vence dentro de **1 hora**. Si la tarea se reprograma, la nueva
   fecha genera otro aviso; la misma fecha nunca se avisa dos veces.
+- **Recordatorio de citas un día antes** (`20261202120000`): el mismo trabajo
+  de cada 5 minutos corre `oblicua_private.enqueue_appointment_reminders`. Es
+  cita toda tarea de tipo **Reunión** (`system_key = 'meeting'`) o de un tipo
+  cuyo nombre contenga «cita». Cuando la cita entra en las próximas 24 horas,
+  cada responsable que no completó su parte recibe un aviso en la **campana**
+  (`notifications.kind = 'task_reminder'`, con la tarea y su primer contacto) y
+  un **correo** (`task_notifications.kind = 'day_before'`, «Recordatorio: cita
+  mañana · …»). El vencimiento sigue siendo la fecha real de la cita. No se
+  avisa si la tarea se creó con menos de un día de anticipación ni si falta
+  menos de 1 hora (para eso está el aviso de vencimiento). Reprogramar genera
+  un recordatorio nuevo; la misma fecha nunca se recuerda dos veces.
 - **Bandeja de salida** `task_notifications`: los triggers y el cron solo
   encolan (con `dedupe_key` único) y piden el envío; la Edge Function reserva
   los avisos con `SKIP LOCKED` (`claim_task_notifications`), comprueba que
@@ -345,7 +400,7 @@ await sendEmail({
   la fecha no cambió ni pasó) y envía con la plantilla base. Los fallidos se
   reintentan en las pasadas siguientes con espera creciente (máx. 5 intentos);
   los que ya no aplican quedan `skipped` con el motivo.
-- Correo: asunto «Nueva tarea asignada: …» o «Tarea por vencer: …», tarea, tipo,
+- Correo: asunto «Nueva tarea asignada: …», «Tarea por vencer: …» o «Recordatorio: cita mañana · …», tarea, tipo,
   fecha en la zona de la cuenta (`APP_TIME_ZONE`, por defecto
   `America/Bogota`), descripción y botón «Ver tarea» (`/tasks?task=<id>`).
 - **Configuración:**
@@ -729,6 +784,14 @@ vencimiento), elementos de pedido, «Resumen» y «Comentarios».
   la factura como la muestra HubSpot (logo, empresa, «Facturar a», número y
   fechas, productos y servicios, totales y comentarios), fuera del menú de la
   app. «Descargar» abre la impresión del navegador (guardar como PDF).
+- **Identificación del cliente:** «Facturar a» lleva siempre el nombre del
+  contacto y «Cédula: …», luego la empresa y el correo (documento web y PDF).
+  La cédula es la de la factura (`client_document`) o, si está vacía, el
+  «Documento de identidad» del contacto; si va en «Facturar a», no se repite
+  entre los campos del documento. En el editor, «Cédula Cliente» se llena con
+  la del contacto de facturación y se reemplaza si cambia el contacto (nunca
+  una escrita a mano); si no coincide con la del contacto, un aviso ofrece
+  usarla.
 - **Ajustes preestablecidos** (Configuración → Objetos → Facturas, solo
   administradores; tabla `invoice_presets`): varios por cuenta con nombre
   único y **uno predeterminado** (`set_default_invoice_preset`); el
@@ -908,10 +971,11 @@ erDiagram
 | `*_custom_values` | `<objeto>_id`, `field_id`, `value` (texto) | Trigger valida tipo y opciones del campo |
 | `google_calendar_connections` | `user_id`, `google_account`, `scopes`, `access_token_encrypted`, `refresh_token_encrypted`, `access_token_expires_at` | Una activa por usuario; tokens cifrados (formato `v1.<iv>.<cifrado>`, la activa exige ambos y al desconectar se borran); sin permisos para el cliente, solo `service_role` sin DELETE |
 | `task_notifications` | `task_id`, `user_id`, `kind` (`assigned`/`due_soon`), `dedupe_key`, `actor_id`, `due_at`, `recipient_email`, `status`, `attempts`, `next_attempt_at`, `last_error`, `sent_at` | Bandeja de avisos por correo; `dedupe_key` único (un aviso nunca se repite); `service_role` solo lee y la procesa con `claim_task_notifications` y `complete_task_notification`; sin permisos para el cliente |
+| `notifications` | `user_id`, `actor_id`, `kind` (`mention`/`task_reminder`), `activity_id`, `task_id`, `object_type`, `object_id`, `excerpt`, `read_at` | Campana del CRM; las crea la base (menciones y recordatorios de citas); cada quien ve y marca como leídas solo las suyas |
 | `task_calendar_events` | `task_id`, `user_id`, `google_event_id`, `synced_task_updated_at`, `locked_until`, `dirty` | Un evento por tarea y responsable, con bloqueo para una sola sincronización a la vez; solo lo escribe `google-calendar-sync` (`service_role`); sin permisos para el cliente |
 | `google_oauth_states` | `state_hash`, `code_verifier_encrypted`, `return_origin`, `expires_at`, `used_at` | Hash SHA-256 del `state`, 10 minutos y un solo uso; máx. 10 por usuario por hora; sin permisos para el cliente |
 | `email_messages` | `recipients` (text[]), `subject`, `status`, `error` | Lo escribe la función `send-email` con la sesión de quien envía; máx. 100 por usuario por hora |
-| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; solo el autor edita o archiva |
+| `activities` | `activity_type`, `contact_id` / `company_id` / `deal_id`, `body_html`, `related_type`, `related_id`, `title`, `occurred_at`, `participant_contact_ids` (uuid[]), `call_direction` (`inbound`/`outbound`) | Exactamente un registro destino; `association`/`attachment` las crea la base; reunión exige título y fecha; llamada y WhatsApp exigen un contacto, sentido y fecha; los participantes deben ser contactos activos de la cuenta, sin repetir; el autor o un administrador edita, y la interfaz solo deja archivar al autor |
 
 | `task_types` | `name`, `system_key` (`call`/`email`/`meeting` o nulo), `position` | Tipos base sembrados por cuenta (trigger en `organizations`), no se renombran ni archivan; nombre activo único; solo superadmin crea y archiva; no se archiva un tipo con tareas activas |
 | `tasks` | `title`, `description`, `task_type_id`, `status` (`todo`/`done`), `progress` (0–100), `due_at`, `completed_at` | Tipo activo de la cuenta (FK compuesta + trigger); `progress` y `completed_at` los calcula la base; con responsables el estado se deriva de ellos |
@@ -1008,6 +1072,14 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 - `20261120090000_file_custom_fields.sql` — tipo de campo «Archivos» (`attachments.custom_field_id`: el archivo sigue siendo un adjunto del registro) y `custom_fields.position` para ordenar los campos dentro de su caja.
 - `20261121090000_organization_logos_policies.sql` — corrige las políticas del bucket `organization-logos`: comparaban la carpeta con `organizations.name` y ningún logo se podía subir ni leer. Ahora la carpeta debe ser la de la cuenta y suben `superadmin` y `admin`.
 - `20261122090000_fix_apply_deal_automation.sql` — corrige `apply_deal_automation`: guardaba el resultado con `apply_deal_automation.result`, que PL/pgSQL no admite para variables del `DECLARE` («missing FROM-clause entry»), así que toda ejecución fallaba y se deshacía. La variable pasa a `v_result`.
+- `20261129090000_mentions_notifications.sql` — `notifications` (campana del CRM) y trigger `activities_notify_mentions` para las menciones con @.
+- `20261202090000_self_mentions_note_editing.sql` — mencionarse a uno mismo notifica; al editar, el autor de la notificación es quien edita; la política `activities_update` deja editar al autor o a un administrador.
+- `20261202100000_unify_contact_document.sql` — une «Número de documento» (`numero_de_cedula`) en «Documento de identidad» (pasa a texto) y archiva el campo viejo; pausa el trigger de webhooks de valores durante el traslado.
+- `20261202110000_equipo_oblicua_users.sql` — las cuentas soporte@, proyectos@ e info@oblicua.co se llaman «Equipo Oblicua».
+- `20261202120000_appointment_reminders.sql` — recordatorio de citas un día antes: `notifications.task_id` y `kind = 'task_reminder'`, `task_notifications.kind = 'day_before'`, `is_appointment_type`, `enqueue_appointment_reminders` y el paso nuevo en el trabajo `task-notifications`.
+
+Las cuatro `20261202*` se aplicaron el 2026-11-13 con psql (la CLI no conectaba
+con el pooler) y quedaron registradas en `supabase_migrations.schema_migrations`.
 
 Las migraciones 30, 33 y 35 se crearon con las versiones `20261106090000`, `20261107090000`
 y `20261108090000`, que chocaban con las de la rama `calendar`. Se renumeraron
@@ -1035,7 +1107,8 @@ for t in account_registration contact_module contact_owner activities company_mo
          contact_company_association last_activity deal_module associations attachments association_activities \
          server_side_lists meeting_activities call_activities timeline_import email_messages \
          task_isolation record_permissions user_view_filters user_table_columns custom_field_groups file_custom_fields search_custom_fields task_progress google_calendar google_calendar_sync task_reassign task_notifications \
-         product_catalog invoice_module invoice_presets locations_payment_methods organization_logos webhooks_api visafacil_deal_automation sales_reports report_exports; do
+         product_catalog invoice_module invoice_presets locations_payment_methods organization_logos webhooks_api visafacil_deal_automation sales_reports report_exports \
+         notes_mentions_reminders; do
   DO_NOT_TRACK=1 supabase db query --linked --file supabase/tests/$t.sql
 done
 ```
