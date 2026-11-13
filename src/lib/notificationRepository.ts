@@ -1,12 +1,14 @@
 import { supabase } from './supabase'
 import type { AssociableType } from './associationRepository'
 
-/** Notificación dentro del CRM (hoy solo menciones con @ en actividades). */
+/** Notificación dentro del CRM: menciones con @ en actividades y recordatorios de citas. */
 export type CrmNotification = {
   id: string
-  kind: 'mention'
+  kind: 'mention' | 'task_reminder'
   actorId: string | null
   activityId: string | null
+  /** Tarea del recordatorio (solo en task_reminder). */
+  taskId: string | null
   objectType: AssociableType | null
   objectId: string | null
   excerpt: string
@@ -15,18 +17,18 @@ export type CrmNotification = {
 }
 
 type Row = {
-  id: string; kind: 'mention'; actor_id: string | null; activity_id: string | null
+  id: string; kind: 'mention' | 'task_reminder'; actor_id: string | null; activity_id: string | null; task_id: string | null
   object_type: AssociableType | null; object_id: string | null; excerpt: string; created_at: string; read_at: string | null
 }
 
 /** Las más recientes de quien inició sesión (la RLS solo deja ver las propias). */
 export async function loadNotifications(limit = 30): Promise<CrmNotification[]> {
   const { data, error } = await supabase.from('notifications')
-    .select('id,kind,actor_id,activity_id,object_type,object_id,excerpt,created_at,read_at')
+    .select('id,kind,actor_id,activity_id,task_id,object_type,object_id,excerpt,created_at,read_at')
     .order('created_at', { ascending: false }).limit(limit)
   if (error) throw error
   return (data as Row[]).map((row) => ({
-    id: row.id, kind: row.kind, actorId: row.actor_id, activityId: row.activity_id, objectType: row.object_type,
+    id: row.id, kind: row.kind, actorId: row.actor_id, activityId: row.activity_id, taskId: row.task_id, objectType: row.object_type,
     objectId: row.object_id, excerpt: row.excerpt, createdAt: row.created_at, readAt: row.read_at,
   }))
 }

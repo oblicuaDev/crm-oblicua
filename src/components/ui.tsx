@@ -1,8 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 import { SortIcon } from './icons'
 import { cop } from '../lib/format'
 import { looksLikeHtml, sanitizeRichText } from '../lib/richText'
+import { closeOnEscape, useDialogFocus } from '../hooks/useDialog'
 
 export function Avatar({ initials, size = 'md' }: { initials: string; size?: 'sm' | 'md' | 'lg' }) {
   const dims = {
@@ -108,29 +109,6 @@ export function Select({
   )
 }
 
-
-/**
- * Al abrir un diálogo el foco entra en él (salvo que un campo ya lo haya
- * tomado con autoFocus) y al cerrarlo vuelve a donde estaba.
- */
-function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    if (!open) return
-    const previous = document.activeElement as HTMLElement | null
-    const panel = ref.current
-    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }) }
-  }, [open, ref])
-}
-
-/** Escape cierra solo el diálogo de más arriba, no el panel que lo contiene. */
-function closeOnEscape(onClose: () => void) {
-  return (event: React.KeyboardEvent) => {
-    if (event.key !== 'Escape') return
-    event.stopPropagation()
-    onClose()
-  }
-}
 
 function CloseButton({ onClick }: { onClick: () => void }) {
   return (

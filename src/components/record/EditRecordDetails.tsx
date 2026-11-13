@@ -49,7 +49,7 @@ export function EditContactDrawer({ contact, open, onClose, focus = 'firstName' 
         <Input className="mt-1" required maxLength={80} value={form.lastName} disabled={busy} onChange={set('lastName')} /></label>
       <label className="block text-xs font-medium text-navy-500">Correo electrónico
         <Input className="mt-1" type="email" required maxLength={254} value={form.email} disabled={busy} onChange={set('email')} /></label>
-      <label className="block text-xs font-medium text-navy-500">Número telefónico
+      <label className="block text-xs font-medium text-navy-500">Teléfono principal
         <Input className="mt-1" type="tel" required autoFocus={focus === 'phone'} minLength={3} maxLength={40} value={form.phone} disabled={busy} onChange={set('phone')} /></label>
       <p className="text-xs text-navy-500">El propietario y los campos personalizados se editan directamente en la ficha.</p>
       {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}

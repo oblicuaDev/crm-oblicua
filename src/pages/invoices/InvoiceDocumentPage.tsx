@@ -4,7 +4,7 @@ import { useCrm } from '../../context/CrmContext'
 import { useInvoice } from '../../hooks/useInvoices'
 import { downloadInvoicePdf } from '../../lib/invoiceRepository'
 import { recordHit, useRecord } from '../../hooks/useRecordData'
-import { DOCUMENT_FIELDS, documentFieldsFor, presetFor, useInvoicePresets, type InvoiceSettings } from '../../lib/invoiceSettings'
+import { contactDocument, DOCUMENT_FIELDS, documentFieldsFor, presetFor, useInvoicePresets, type InvoiceSettings } from '../../lib/invoiceSettings'
 import { COMPANY_FIELDS, hasCompanyInfo, useLocations } from '../../lib/locations'
 import { usePaymentMethods } from '../../lib/paymentMethods'
 import { useToast } from '../../context/ToastContext'
@@ -15,14 +15,16 @@ import type { DocumentField, Invoice } from '../../types'
 
 /** Documento de una factura con sus datos de cliente y los campos elegidos, ya resueltos. */
 function useDocumentData(invoice: Invoice, settings: InvoiceSettings): InvoiceDocumentData {
-  const { userById } = useCrm()
+  const { userById, valuesFor } = useCrm()
   const { record: contact } = useRecord('contact', invoice.contactId)
   const { record: company } = useRecord('company', invoice.companyId)
   const { record: deal } = useRecord('deal', invoice.dealId)
   const { methods } = usePaymentMethods()
   const method = methods.find((item) => item.id === invoice.paymentMethodId)
+  // Cédula del cliente: la de la factura o, si no tiene, la del contacto asociado.
+  const clientDocument = invoice.clientDocument?.trim() || (contact ? contactDocument(valuesFor('contact', contact.id)) : '')
   const values: Record<DocumentField, string | undefined> = {
-    client_document: invoice.clientDocument,
+    client_document: clientDocument,
     client_contact_info: invoice.clientContactInfo,
     seller_name: invoice.sellerName,
     point_of_sale: invoice.pointOfSale,
@@ -32,10 +34,14 @@ function useDocumentData(invoice: Invoice, settings: InvoiceSettings): InvoiceDo
   const contactHit = contact && recordHit('contact', contact)
   return {
     ...invoice,
-    billTo: [company && recordHit('company', company).title, contactHit?.title, contactHit?.subtitle].filter((line): line is string => Boolean(line)),
+    // Identificación del cliente siempre visible: nombre y cédula, luego empresa y correo.
+    billTo: [contactHit?.title, clientDocument && `Cédula: ${clientDocument}`, company && recordHit('company', company).title, contactHit?.subtitle]
+      .filter((line): line is string => Boolean(line)),
     fields: [
       ...(method ? [{ label: 'Método de pago', value: method.name }] : []),
-      ...documentFieldsFor(invoice, settings).map((key) => ({ label: DOCUMENT_FIELDS.find((field) => field.key === key)!.label, value: values[key] ?? '' })),
+      // La cédula ya va en «Facturar a»: no se repite entre los datos.
+      ...documentFieldsFor(invoice, settings).filter((key) => key !== 'client_document' || !clientDocument)
+        .map((key) => ({ label: DOCUMENT_FIELDS.find((field) => field.key === key)!.label, value: values[key] ?? '' })),
     ],
   }
 }

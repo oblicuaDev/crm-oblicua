@@ -2,6 +2,7 @@
 // (migración 20261108090000_task_notifications.sql):
 //   assigned  te asignaron una tarea (lo encola el trigger de task_assignees)
 //   due_soon  una tarea tuya vence pronto (lo encola pg_cron cada 5 minutos)
+//   day_before  mañana tienes una cita: recordatorio un día antes (pg_cron; migración 20261202120000)
 //
 // La llama la base (trigger y pg_cron vía pg_net) sin sesión de usuario: se
 // despliega con verify_jwt = false y exige el secreto TASK_NOTIFICATIONS_SECRET
@@ -17,7 +18,7 @@ type Notification = {
   id: string
   task_id: string
   user_id: string
-  kind: 'assigned' | 'due_soon'
+  kind: 'assigned' | 'due_soon' | 'day_before'
   actor_id: string | null
   due_at: string | null
   recipient_email: string
@@ -75,6 +76,18 @@ function emailFor(notification: Notification, task: TaskRow, recipient: ProfileR
     }
     return { subject, content }
   }
+  if (notification.kind === 'day_before') {
+    const subject = `Recordatorio: cita mañana · ${task.title}`.slice(0, 200)
+    const content: EmailContent = {
+      title: 'Tienes una cita mañana',
+      preheader: `«${task.title}» es el ${formatWhen(task.due_at!)}.`.slice(0, 200),
+      paragraphs: [`Hola ${recipient.first_name},`, `Mañana tienes la cita «${task.title}» (${formatWhen(task.due_at!)}).`, ...description,
+        'Es un buen momento para contactar al cliente y confirmar o recordarle su asistencia.'],
+      details,
+      action: { label: 'Ver tarea', url },
+    }
+    return { subject, content }
+  }
   const subject = `Tarea por vencer: ${task.title}`.slice(0, 200)
   const content: EmailContent = {
     title: 'Una tarea está por vencer',
@@ -92,7 +105,7 @@ function staleReason(notification: Notification, task: TaskRow | undefined, assi
   if (!task || task.deleted_at) return 'La tarea fue eliminada'
   if (!assignee) return 'El usuario ya no es responsable'
   if (!recipient || recipient.deleted_at) return 'El usuario ya no está activo'
-  if (notification.kind === 'due_soon') {
+  if (notification.kind === 'due_soon' || notification.kind === 'day_before') {
     if (task.status === 'done' || assignee.is_completed) return 'La parte ya está completada'
     if (!task.due_at || new Date(task.due_at).getTime() !== new Date(notification.due_at!).getTime()) return 'La tarea se reprogramó'
     if (new Date(task.due_at).getTime() < Date.now()) return 'La tarea ya venció'

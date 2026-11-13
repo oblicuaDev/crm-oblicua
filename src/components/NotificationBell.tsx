@@ -11,11 +11,12 @@ const PATHS: Record<AssociableType, string> = { contact: '/contacts', company: '
 const NOUNS: Record<AssociableType, string> = { contact: 'el contacto', company: 'la empresa', deal: 'el negocio' }
 
 /**
- * Campana del encabezado: menciones con @ que recibió quien inició sesión. Al
- * abrir una, se marca como leída y se va a la ficha del registro.
+ * Campana del encabezado: menciones con @ que recibió quien inició sesión y
+ * recordatorios de citas (un día antes). Al abrir una, se marca como leída y se
+ * va a la ficha del registro (o a la tarea, en los recordatorios).
  */
 export default function NotificationBell() {
-  const { userById, recordOf, requestRecords } = useCrm()
+  const { userById, recordOf, requestRecords, currentUser } = useCrm()
   const navigate = useNavigate()
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)
@@ -74,7 +75,8 @@ export default function NotificationBell() {
       void markNotificationsRead([item.id]).catch(() => undefined)
     }
     setOpen(false)
-    if (item.objectType && item.objectId) navigate(`${PATHS[item.objectType]}/${item.objectId}`)
+    if (item.kind === 'task_reminder' && item.taskId) navigate(`/tasks?task=${item.taskId}`)
+    else if (item.objectType && item.objectId) navigate(`${PATHS[item.objectType]}/${item.objectId}`)
   }
 
   function markAll() {
@@ -99,17 +101,22 @@ export default function NotificationBell() {
           <div className="max-h-[26rem] overflow-y-auto">
             {error && <p className="px-4 py-6 text-sm text-danger-500">No se pudieron cargar las notificaciones. Revisa la conexión.</p>}
             {!error && items === null && <p className="px-4 py-6 text-sm text-navy-500">Cargando…</p>}
-            {!error && items?.length === 0 && <p className="px-4 py-6 text-sm text-navy-500">Aún no tienes notificaciones. Cuando alguien te mencione con @ en una nota, aparecerá aquí.</p>}
+            {!error && items?.length === 0 && <p className="px-4 py-6 text-sm text-navy-500">Aún no tienes notificaciones. Cuando alguien te mencione con @ en una nota o tengas una cita al día siguiente, aparecerá aquí.</p>}
             {!error && items && items.length > 0 && <ul>
               {items.map((item) => {
+                const self = item.actorId === currentUser.id
                 const actor = item.actorId ? userById(item.actorId)?.name ?? 'Alguien' : 'Alguien'
                 const title = recordTitle(item)
+                const where = item.objectType ? <> en {NOUNS[item.objectType]}{title ? <> <strong className="font-semibold">{title}</strong></> : null}</> : null
                 return <li key={item.id}>
                   <button type="button" onClick={() => openItem(item)}
                     className={`w-full text-left px-4 py-3 border-b border-border-light last:border-b-0 hover:bg-canvas flex gap-3 ${item.readAt ? '' : 'bg-link-500/5'}`}>
                     <span aria-hidden="true" className={`mt-1.5 w-2 h-2 shrink-0 rounded-full ${item.readAt ? 'bg-transparent' : 'bg-link-500'}`} />
                     <span className="min-w-0">
-                      <span className="block text-sm"><strong className="font-semibold">{actor}</strong> te mencionó{item.objectType ? <> en {NOUNS[item.objectType]}{title ? <> <strong className="font-semibold">{title}</strong></> : null}</> : null}</span>
+                      <span className="block text-sm">{item.kind === 'task_reminder'
+                        ? <><strong className="font-semibold">Recordatorio:</strong> mañana tienes una cita{title ? <> con <strong className="font-semibold">{title}</strong></> : null}</>
+                        : self ? <>Te mencionaste{where}</>
+                          : <><strong className="font-semibold">{actor}</strong> te mencionó{where}</>}</span>
                       {item.excerpt && <span className="block mt-0.5 text-xs text-navy-500 line-clamp-2">{item.excerpt}</span>}
                       <span className="block mt-1 text-[11px] text-navy-500">{formatDateTime(item.createdAt)}{item.readAt ? '' : ' · sin leer'}</span>
                     </span>

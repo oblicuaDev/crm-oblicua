@@ -12,6 +12,18 @@ export const DOCUMENT_FIELDS: { key: DocumentField; label: string; sample: strin
   { key: 'deal', label: 'Negocio', sample: 'Visa de turismo' },
 ]
 
+/**
+ * Campos del contacto con su documento de identidad. «numero_de_cedula» es el
+ * campo viejo de HubSpot (pasaportes y otros), unificado en «documento_de_identidad»
+ * por la migración 20261202100000; se mantiene como respaldo mientras exista.
+ */
+export const CONTACT_DOCUMENT_KEYS = ['documento_de_identidad', 'numero_de_cedula'] as const
+
+/** Documento de identidad de un contacto según sus campos personalizados ('' si no tiene). */
+export function contactDocument(values: Record<string, string>) {
+  return CONTACT_DOCUMENT_KEYS.map((key) => values[key]?.trim()).find(Boolean) ?? ''
+}
+
 /** Hasta cuántos datos van en el documento (como en HubSpot). */
 export const MAX_DOCUMENT_FIELDS = 4
 

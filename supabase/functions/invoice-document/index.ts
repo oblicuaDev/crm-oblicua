@@ -34,9 +34,24 @@ async function one(query: PromiseLike<{ data: Row | null }>) {
   return (await query).data ?? null
 }
 
+// Documento de identidad del contacto (igual que contactDocument en src/lib/invoiceSettings.ts):
+// «numero_de_cedula» es el campo viejo de HubSpot, de respaldo mientras exista.
+const CONTACT_DOCUMENT_KEYS = ['documento_de_identidad', 'numero_de_cedula']
+
+async function contactDocument(supabase: SupabaseClient, contactId: string) {
+  const { data: fields } = await supabase.from('custom_fields').select('id, field_key')
+    .eq('object_type', 'contact').in('field_key', CONTACT_DOCUMENT_KEYS).is('deleted_at', null)
+  if (!fields?.length) return ''
+  const { data: values } = await supabase.from('contact_custom_values').select('field_id, value')
+    .eq('contact_id', contactId).in('field_id', fields.map((field) => field.id)).is('deleted_at', null)
+  const byKey = new Map((fields as Row[]).map((field) => [str(field.id), str(field.field_key)]))
+  const found = ((values ?? []) as Row[]).map((row) => ({ key: byKey.get(str(row.field_id)) ?? '', value: str(row.value).trim() })).filter((row) => row.value)
+  return CONTACT_DOCUMENT_KEYS.map((key) => found.find((row) => row.key === key)?.value).find(Boolean) ?? ''
+}
+
 /** Datos ya resueltos del documento, como los arma la app (InvoiceDocumentPage). */
 async function documentData(supabase: SupabaseClient, invoice: Row) {
-  const [presets, location, organization, contact, company, deal, members, methods] = await Promise.all([
+  const [presets, location, organization, contact, company, deal, members, methods, contactDoc] = await Promise.all([
     supabase.from('invoice_presets').select('*').is('deleted_at', null).then((r) => (r.data ?? []) as Row[]),
     invoice.location_id ? one(supabase.from('locations').select('*').eq('id', invoice.location_id).maybeSingle()) : null,
     one(supabase.from('organizations').select('name, nit, logo_path').eq('id', invoice.organization_id).maybeSingle()),
@@ -45,7 +60,10 @@ async function documentData(supabase: SupabaseClient, invoice: Row) {
     invoice.deal_id ? one(supabase.from('deals').select('name').eq('id', invoice.deal_id).maybeSingle()) : null,
     supabase.rpc('organization_members').then((r) => (r.data ?? []) as Row[]),
     supabase.from('payment_methods').select('id, name').then((r) => (r.data ?? []) as Row[]),
+    invoice.contact_id && !str(invoice.client_document).trim() ? contactDocument(supabase, str(invoice.contact_id)) : '',
   ])
+  // Cédula del cliente: la de la factura o, si no tiene, la del contacto asociado.
+  const clientDocument = str(invoice.client_document).trim() || contactDoc
   // El ajuste de la factura si sigue activo; si no, el predeterminado; sin ninguno, los de fábrica.
   const preset: Row = presets.find((p) => p.id === invoice.preset_id) ?? presets.find((p) => p.is_default) ?? {
     document_title: null, document_fields: [], allow_field_changes: false, company_name: organization?.name ?? null,
@@ -55,7 +73,7 @@ async function documentData(supabase: SupabaseClient, invoice: Row) {
   const place = location && COMPANY_COLUMNS.some((key) => str(location[key])) ? location : preset
   const owner = members.find((m) => m.id === invoice.owner_id)
   const values: Record<string, string> = {
-    client_document: str(invoice.client_document), client_contact_info: str(invoice.client_contact_info),
+    client_document: clientDocument, client_contact_info: str(invoice.client_contact_info),
     seller_name: str(invoice.seller_name), point_of_sale: str(invoice.point_of_sale),
     owner: owner ? `${str(owner.first_name)} ${str(owner.last_name)}`.trim() : '', deal: str(deal?.name),
   }
@@ -82,13 +100,16 @@ async function documentData(supabase: SupabaseClient, invoice: Row) {
         ...((preset.tax_ids as { type?: string; number?: string }[]) ?? []).map((tax) => `${tax.type ? `${tax.type} ` : ''}${tax.number ?? ''}`),
       ].filter(Boolean),
     },
-    billTo: [str(company?.name), contactName, str(contact?.email)].filter(Boolean),
+    // Identificación del cliente siempre visible: nombre y cédula, luego empresa y correo.
+    billTo: [contactName, clientDocument && `Cédula: ${clientDocument}`, str(company?.name), str(contact?.email)].filter(Boolean),
     meta: [
       { label: 'Número de factura', value: str(invoice.number) },
       { label: 'Fecha de la factura', value: longDay(invoice.issue_date) },
       { label: 'Fecha de vencimiento', value: longDay(invoice.due_date) },
       ...(method ? [{ label: 'Método de pago', value: str(method.name) }] : []),
-      ...fields.map((key) => ({ label: FIELD_LABELS[key] ?? key, value: values[key] ?? '' })),
+      // La cédula ya va en «Facturar a»: no se repite entre los datos.
+      ...fields.filter((key) => key !== 'client_document' || !clientDocument)
+        .map((key) => ({ label: FIELD_LABELS[key] ?? key, value: values[key] ?? '' })),
     ],
     total: Number(invoice.total),
     subtotal: Number(invoice.subtotal), discountTotal: Number(invoice.discount_total), taxTotal: Number(invoice.tax_total),

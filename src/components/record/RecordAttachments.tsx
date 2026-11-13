@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import type { AssociableType } from '../../lib/associationRepository'
-import { ACCEPT_ATTRIBUTE, attachmentError, attachmentUrl, formatBytes, type Attachment } from '../../lib/attachments'
+import { ACCEPT_ATTRIBUTE, attachmentError, attachmentUrls, formatBytes, isImageAttachment, type Attachment } from '../../lib/attachments'
+import { useAttachmentOpener } from '../../hooks/useAttachmentOpener'
 import { Button, Card, ConfirmDialog, Drawer } from '../ui'
 import { formatDate } from '../../lib/format'
 import type { CustomField } from '../../types'
@@ -20,16 +21,38 @@ function FileTypeIcon({ name, className = 'w-4 h-4 shrink-0 text-navy-500' }: { 
   return <Icon className={className} />
 }
 
-/** Adjunto como chip (p. ej. dentro de una nota): clic para abrirlo. */
-export function AttachmentChip({ attachment }: { attachment: Attachment }) {
-  const toast = useToast()
-  return <button type="button" title={`Abrir ${attachment.fileName}`}
-    onClick={() => { void attachmentUrl(attachment).then((url) => window.open(url, '_blank', 'noopener')).catch(() => toast.error('No se pudo abrir el archivo')) }}
-    className="inline-flex items-center gap-1 rounded-full border border-border-light bg-card px-3 py-1 text-xs text-link-600 hover:bg-canvas hover:underline">
-    <FileTypeIcon name={attachment.fileName} className="w-3.5 h-3.5 shrink-0 text-navy-500" />
-    <span className="max-w-56 truncate">{attachment.fileName}</span>
-    <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>
-  </button>
+/** Adjuntos de una nota: las imágenes se ven dentro de la nota; el resto, como chips. Clic para abrir o ampliar. */
+export function NoteAttachments({ attachments }: { attachments: Attachment[] }) {
+  const { open, viewer } = useAttachmentOpener()
+  const images = attachments.filter(isImageAttachment)
+  const files = attachments.filter((attachment) => !isImageAttachment(attachment))
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const paths = images.map((image) => image.storagePath).join('|')
+  useEffect(() => {
+    if (!paths) return
+    let cancelled = false
+    attachmentUrls(paths.split('|')).then((map) => { if (!cancelled) setUrls(map) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [paths])
+  return <>
+    {images.length > 0 && <div className="mt-3 flex flex-wrap gap-2" aria-label="Imágenes de la nota">
+      {images.map((image) => <button key={image.id} type="button" onClick={() => { void open(image) }} title={`Ampliar ${image.fileName}`}
+        className="block overflow-hidden rounded-md border border-border-light bg-canvas hover:border-link-500 focus-visible:border-link-500">
+        {urls[image.storagePath]
+          ? <img src={urls[image.storagePath]} alt={image.fileName} loading="lazy" className="block max-h-72 max-w-full sm:max-w-md object-contain" />
+          : <span className="flex h-24 w-40 items-center justify-center text-xs text-navy-500"><ImageIcon className="w-5 h-5" /></span>}
+      </button>)}
+    </div>}
+    {files.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
+      {files.map((attachment) => <button key={attachment.id} type="button" title={`Abrir ${attachment.fileName}`} onClick={() => { void open(attachment) }}
+        className="inline-flex items-center gap-1 rounded-full border border-border-light bg-card px-3 py-1 text-xs text-link-600 hover:bg-canvas hover:underline">
+        <FileTypeIcon name={attachment.fileName} className="w-3.5 h-3.5 shrink-0 text-navy-500" />
+        <span className="max-w-56 truncate">{attachment.fileName}</span>
+        <span className="text-navy-500">{formatBytes(attachment.sizeBytes)}</span>
+      </button>)}
+    </div>}
+    {viewer}
+  </>
 }
 
 function AttachmentRow({ item, onOpen, onRemove }: { item: Attachment; onOpen: (download: boolean) => void; onRemove?: () => void }) {
@@ -59,10 +82,7 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
   // Solo los adjuntos de este registro, consultados al abrir la ficha.
   const { items, loading } = useRecordAttachments(objectType, objectId)
 
-  async function openFile(attachment: Attachment, download = false) {
-    try { window.open(await attachmentUrl(attachment, download), '_blank', 'noopener') }
-    catch { toast.error('No se pudo abrir el archivo') }
-  }
+  const { open: openFile, viewer } = useAttachmentOpener()
 
   async function confirmRemove() {
     if (!removing) return
@@ -94,6 +114,7 @@ export default function RecordAttachments({ objectType, objectId }: { objectType
       })}
     </div></div>
     {open && <AttachDrawer objectType={objectType} objectId={objectId} onClose={() => setOpen(false)} />}
+    {viewer}
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar adjunto" confirmLabel="Quitar"
       message={<>¿Quitar <strong>{removing?.fileName}</strong> de este registro?</>}
       onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
@@ -130,10 +151,7 @@ export function FileFields({ objectType, objectId, fields }: { objectType: Assoc
     if (done) toast.success(done === 1 ? 'Archivo adjuntado' : `${done} archivos adjuntados`, { description: field.label })
   }
 
-  async function open(item: Attachment, download: boolean) {
-    try { window.open(await attachmentUrl(item, download), '_blank', 'noopener') }
-    catch { toast.error('No se pudo abrir el archivo') }
-  }
+  const { open, viewer } = useAttachmentOpener()
 
   async function confirmRemove() {
     if (!removing) return
@@ -169,6 +187,7 @@ export function FileFields({ objectType, objectId, fields }: { objectType: Assoc
     <ConfirmDialog open={Boolean(removing)} busy={busy} title="Quitar adjunto" confirmLabel="Quitar"
       message={<>¿Quitar <strong>{removing?.fileName}</strong> de este registro?</>}
       onCancel={() => setRemoving(null)} onConfirm={() => { void confirmRemove() }} />
+    {viewer}
   </>
 }
 

@@ -100,6 +100,15 @@ export async function createCall(organizationId: string, userId: string, target:
   return activityFromRow(data as ActivityRow)
 }
 
+/** Cambia el texto de una actividad. Su autor o un administrador de la cuenta (RLS). */
+export async function updateActivityBody(activityId: string, bodyHtml: string) {
+  const { error, count } = await supabase.from('activities')
+    .update({ body_html: bodyHtml }, { count: 'exact' })
+    .eq('id', activityId)
+  if (error) throw error
+  if (!count) throw new Error('Solo el autor o un administrador puede editar esta actividad')
+}
+
 /** Borrado lógico: la actividad deja de verse pero queda auditada. Solo el autor puede hacerlo (RLS). */
 export async function archiveActivity(activityId: string, userId: string) {
   // Sin RETURNING: la fila archivada ya no cumple la política de lectura.

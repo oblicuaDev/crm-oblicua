@@ -118,6 +118,26 @@ export async function attachmentUrl(attachment: Attachment, download = false) {
   return data.signedUrl
 }
 
+/** Imagen que el navegador muestra (capturas pegadas en una nota, fotos…). */
+export function isImageAttachment(attachment: Pick<Attachment, 'fileName'>) {
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extensionOf(attachment.fileName))
+}
+
+/** Word que se puede ver dentro del CRM. El .doc antiguo (binario) no: se descarga. */
+export function isWordPreviewable(attachment: Pick<Attachment, 'fileName'>) {
+  return extensionOf(attachment.fileName) === 'docx'
+}
+
+/** URLs firmadas de varios adjuntos a la vez (para mostrar imágenes), por ruta. */
+export async function attachmentUrls(paths: string[], seconds = 3600) {
+  if (!paths.length) return {}
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, seconds)
+  if (error) throw error
+  const urls: Record<string, string> = {}
+  for (const item of data ?? []) if (item.path && item.signedUrl) urls[item.path] = item.signedUrl
+  return urls
+}
+
 export async function archiveAttachment(attachmentId: string, userId: string) {
   const { error, count } = await supabase.from('attachments')
     .update({ deleted_at: new Date().toISOString(), deleted_by: userId }, { count: 'exact' }).eq('id', attachmentId)

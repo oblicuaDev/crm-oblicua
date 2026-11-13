@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../lib/richText'
@@ -65,7 +65,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
     setFiles((prev) => [...prev, ...accepted])
     setFileErrors(errors)
     if (fileInputRef.current) fileInputRef.current.value = ''
-    if (pasted && accepted.length) toast.success(accepted.length === 1 ? 'Imagen adjuntada a la nota' : `${accepted.length} imágenes adjuntadas a la nota`)
+    if (pasted && accepted.length) toast.success(accepted.length === 1 ? 'Imagen agregada a la nota' : `${accepted.length} imágenes agregadas a la nota`)
   }
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('https://')
@@ -187,7 +187,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
       onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragOver(false); addFiles(event.dataTransfer.files) } }}
-      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] bg-card border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
+      className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] whitespace-normal bg-card border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
     >
       {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-card/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
       <div onPointerDown={startDrag} className="flex items-center gap-2 px-4 py-2.5 bg-sidebar text-sidebar-text rounded-t-lg cursor-move select-none">
@@ -302,7 +302,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         onBlur={mentions.close}
         onPaste={(e) => {
           e.preventDefault()
-          // Un pantallazo pegado (Impr Pant, recortes) llega como archivo: se adjunta a la nota.
+          // Un pantallazo pegado (Impr Pant, recortes) llega como archivo: se adjunta y se ve dentro de la nota.
           const images = Array.from(e.clipboardData.files).filter((file) => file.type.startsWith('image/'))
           if (images.length) {
             const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.')
@@ -311,14 +311,20 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           const text = e.clipboardData.getData('text/plain')
           if (text) document.execCommand('insertText', false, text)
         }}
-        className={`rich-editor ${meeting || call ? 'min-h-40' : 'min-h-56'} max-h-96 overflow-y-auto px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline`}
+        className={`rich-editor ${meeting || call ? 'min-h-40' : 'min-h-56'} max-h-96 overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 text-sm text-navy-700 focus:outline-none [&_a]:text-link-600 [&_a]:underline`}
       />
 
       {mentions.picker}
 
       {(files.length > 0 || fileErrors.length > 0) && <div className="px-4 pb-3 space-y-1.5">
-        {files.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
-          {files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-1 rounded-full border border-border-light bg-canvas pl-3 pr-1 py-0.5 text-xs text-navy-700">
+        {files.length > 0 && <ul className="flex flex-wrap items-start gap-1.5" aria-label="Adjuntos de la nota">
+          {files.map((file, index) => file.type.startsWith('image/')
+            ? <li key={`${file.name}-${index}`} className="relative">
+              <ImagePreview file={file} />
+              <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`}
+                className="absolute -right-1.5 -top-1.5 w-5 h-5 rounded-full border border-border-light bg-card text-xs leading-none text-navy-500 shadow hover:text-danger-500">×</button>
+            </li>
+            : <li key={`${file.name}-${index}`} className="flex items-center gap-1 rounded-full border border-border-light bg-canvas pl-3 pr-1 py-0.5 text-xs text-navy-700">
             <PaperclipIcon className="w-3.5 h-3.5 shrink-0 text-navy-500" /> <span className="max-w-48 truncate">{file.name}</span> <span className="text-navy-500">{formatBytes(file.size)}</span>
             <button type="button" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))} aria-label={`Quitar ${file.name}`} className="w-5 h-5 rounded-full text-navy-500 hover:bg-card">×</button>
           </li>)}
@@ -348,4 +354,19 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       </div>
     </div>
   )
+}
+
+/** Miniatura de una imagen por adjuntar (p. ej. un pantallazo pegado). */
+function ImagePreview({ file }: { file: File }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    // Como data URL: no hay que liberarla al quitar la imagen.
+    const reader = new FileReader()
+    reader.onload = () => setUrl(typeof reader.result === 'string' ? reader.result : '')
+    reader.readAsDataURL(file)
+    return () => reader.abort()
+  }, [file])
+  return <span className="block overflow-hidden rounded-md border border-border-light bg-canvas" title={file.name}>
+    {url && <img src={url} alt={file.name} className="block h-20 max-w-40 object-cover" />}
+  </span>
 }

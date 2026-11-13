@@ -4,7 +4,7 @@ import { rolePermissions as seedRolePermissions } from '../data/seed'
 import { fetchRolePermissions } from '../lib/permissionsRepository'
 import { fetchMyPermissions } from '../lib/userPermissionsRepository'
 import { useAuth } from './useAuth'
-import { archiveActivity, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
+import { archiveActivity, updateActivityBody, createCall, createMeeting, createNote, loadLastActivity, type ActivityTarget, type CallInput, type MeetingInput } from '../lib/activityRepository'
 import {
   archivePipeline, archiveStage, createDeal, createPipeline, createStage, importDeals as importDealRows, loadPipelines,
   renamePipeline, updateDeal, updateStage, type DealImportRow, type DealInput,
@@ -118,6 +118,8 @@ type CrmState = {
   /** Importa filas de la plantilla de cronología al registro; devuelve cuántas actividades creó. */
   importTimeline: (target: ActivityTarget, rows: ImportRow[], onProgress?: (done: number) => void) => Promise<number>
   deleteActivity: (activity: Activity) => Promise<void>
+  /** Cambia el texto (HTML saneado) de una nota, llamada, reunión o WhatsApp. */
+  editActivity: (activity: Activity, bodyHtml: string) => Promise<void>
   addContact: (c: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<string>
   setRecordOwner: (objectType: 'contact' | 'company' | 'deal', id: string, ownerId: string) => Promise<void>
   /** Cambia la foto del contacto (`null` la quita). */
@@ -597,6 +599,13 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     }
   }, [currentUserId, bump, syncLastActivity])
 
+  const editActivity = useCallback(async (activity: Activity, bodyHtml: string) => {
+    await updateActivityBody(activity.id, bodyHtml)
+    if (activity.objectType === 'contact' || activity.objectType === 'company' || activity.objectType === 'deal') {
+      bump([activity.objectType, activity.objectId], ...(activity.participantIds ?? []).map((id): [AssociableType, string] => ['contact', id]))
+    }
+  }, [bump])
+
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)))
   }, [])
@@ -966,6 +975,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       addCall,
       importTimeline,
       deleteActivity,
+      editActivity,
       addContact,
       setRecordOwner,
       updateContactPhoto,
@@ -1012,7 +1022,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       users, recordOf, fetchRecords, requestRecords, isMissing, listVersion, revisionOf, addAttachment, removeAttachment, associate, dissociate, activities, customFields,
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
       products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quoteVersion, bumpQuotes,
-      rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity,
+      rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity, editActivity,
       addContact, setRecordOwner, updateContactPhoto, updateContactFields, updateCompanyFields, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,

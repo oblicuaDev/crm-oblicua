@@ -95,7 +95,7 @@ export default function NewContactDrawer({
         <label className="block text-xs font-medium text-navy-500">Apellido
           <Input className="mt-1" required maxLength={80} value={lastName} disabled={Boolean(createdId) || busy} onChange={(e) => setLastName(e.target.value)} />
         </label>
-        <label className="block text-xs font-medium text-navy-500">Número telefónico
+        <label className="block text-xs font-medium text-navy-500">Teléfono principal
           <Input className="mt-1" type="tel" required minLength={3} maxLength={40} value={phone} disabled={Boolean(createdId) || busy} onChange={(e) => setPhone(e.target.value)} />
         </label>
         <CustomFieldsForm fields={fields} values={values} onChange={setValue} />

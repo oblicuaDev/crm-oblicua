@@ -42,8 +42,8 @@ export default function ContactDetail() {
           <RecordActions onNote={() => setNoteOpen('note')} onCall={() => setNoteOpen('call')} onMeeting={() => setNoteOpen('meeting')} onWhatsapp={() => setNoteOpen('whatsapp')} onTask={() => setTaskOpen(true)} />
         </Card>
         <AboutCard>
-          <div><p className="text-xs text-navy-500">Número telefónico</p>{/* Sin enlace tel:: en Windows lo abre WhatsApp. Clic = editar el número. */}
-            <button type="button" onClick={() => setEditing('phone')} title="Editar número telefónico"
+          <div><p className="text-xs text-navy-500">Teléfono principal</p>{/* Sin enlace tel:: en Windows lo abre WhatsApp. Clic = editar el número. */}
+            <button type="button" onClick={() => setEditing('phone')} title="Editar teléfono principal"
               className="group inline-flex items-center gap-1.5 text-sm text-navy-700 hover:text-link-500 text-left">
               {contact.phone || '—'}<PencilIcon className="w-3.5 h-3.5 text-navy-300 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
             </button></div>
@@ -59,7 +59,7 @@ export default function ContactDetail() {
         info={[
           { label: 'Nombre', value: `${contact.firstName} ${contact.lastName}` },
           { label: 'Correo electrónico', value: contact.email || '—' },
-          { label: 'Número telefónico', value: contact.phone || '—' },
+          { label: 'Teléfono principal', value: contact.phone || '—' },
           { label: 'Propietario del contacto', value: userById(contact.ownerId)?.name ?? '—' },
           { label: 'Fecha de creación', value: formatDate(contact.createdAt) },
           { label: 'Fecha de última actividad', value: contact.lastActivityAt ? formatDateTime(contact.lastActivityAt) : '—' },

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
@@ -11,10 +11,11 @@ import { useActivityComments } from '../../hooks/useComments'
 import CommentThread from '../CommentThread'
 import { formatProgress } from '../../lib/taskDisplay'
 import { TASK_STATUS_LABELS, type Activity, type Task } from '../../types'
-import { AttachmentChip } from './RecordAttachments'
+import { NoteAttachments } from './RecordAttachments'
 import { AVAILABLE_ACTIONS } from './actions'
 import { CalendarIcon, ChatIcon, ClockIcon, MoreIcon, NoteIcon, PhoneIcon } from '../icons'
 import NoteComposer from '../NoteComposer'
+import { useMentions } from '../MentionPicker'
 import { useRecordsById } from '../../hooks/useRecordData'
 import ImportRecordsModal from '../ImportRecordsModal'
 import CustomFields from '../CustomFields'
@@ -108,7 +109,7 @@ export function RecordActions({ onNote, onCall, onMeeting, onWhatsapp, onTask }:
   </div>
 }
 
-function ActivityActions({ activity }: { activity: Activity }) {
+function ActivityActions({ activity, onEdit }: { activity: Activity; onEdit?: () => void }) {
   const { currentUser, deleteActivity } = useCrm()
   const toast = useToast()
   const [open, setOpen] = useState(false)
@@ -132,6 +133,7 @@ function ActivityActions({ activity }: { activity: Activity }) {
     <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
       className="text-xs font-medium text-link-600 hover:underline">Acciones ▾</button>
     <Menu open={open} onClose={() => setOpen(false)} className="right-0 top-6 w-40">
+      {onEdit && <MenuItem onClick={() => { setOpen(false); onEdit() }}>Editar</MenuItem>}
       <MenuItem tone="danger" disabled={!isAuthor} title={isAuthor ? undefined : 'Solo el autor puede eliminarla'}
         onClick={() => { setOpen(false); setConfirming(true) }}>Eliminar</MenuItem>
       {!isAuthor && <p className="px-3 pb-2 text-xs text-navy-500">Solo su autor puede eliminarla.</p>}
@@ -139,6 +141,80 @@ function ActivityActions({ activity }: { activity: Activity }) {
     <ConfirmDialog open={confirming} busy={busy} title={`Eliminar ${label}`}
       message={<>¿Seguro que quieres eliminar esta {label}? Dejará de verse en la cronología.</>}
       onConfirm={() => { void remove() }} onCancel={() => setConfirming(false)} />
+  </div>
+}
+
+/** Texto de una actividad para editarlo: el HTML saneado, o el texto plano con sus saltos de línea. */
+function editableHtml(activity: Activity) {
+  if (activity.html) return sanitizeRichText(activity.body)
+  return activity.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
+}
+
+/** Edición en línea del texto de una nota, llamada, reunión o WhatsApp (con menciones @). */
+function ActivityEditor({ activity, onDone }: { activity: Activity; onDone: () => void }) {
+  const { editActivity } = useCrm()
+  const toast = useToast()
+  const editorRef = useRef<HTMLDivElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [hasText, setHasText] = useState(true)
+  const refresh = () => setHasText(Boolean(richTextPlain(editorRef.current?.innerHTML ?? '')))
+  const mentions = useMentions(editorRef, refresh)
+  // Una nota necesita texto; en llamadas, reuniones y WhatsApp las notas son opcionales.
+  const required = activity.type === 'note'
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    editor.innerHTML = editableHtml(activity)
+    editor.focus()
+    // Cursor al final del texto.
+    const range = document.createRange()
+    range.selectNodeContents(editor)
+    range.collapse(false)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    // Solo al abrir: si la cronología se recarga mientras se edita, el borrador no se pisa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activity.id])
+
+  async function save() {
+    const html = sanitizeRichText(editorRef.current?.innerHTML ?? '')
+    if (required && !richTextPlain(html)) return
+    setBusy(true)
+    try {
+      await editActivity(activity, richTextPlain(html) ? html : '')
+      toast.success(`${activityLabels[activity.type]} actualizada`)
+      onDone()
+    } catch {
+      toast.error(`No se pudo editar la ${activityLabels[activity.type].toLowerCase()}`, { description: 'Solo su autor o un administrador puede editarla.' })
+      setBusy(false)
+    }
+  }
+
+  return <div className="space-y-2">
+    <div ref={editorRef} contentEditable={!busy} suppressContentEditableWarning role="textbox" aria-multiline="true"
+      aria-label={`Editar ${activityLabels[activity.type].toLowerCase()}`}
+      data-placeholder="Escribe la nota… (@ para mencionar a alguien)"
+      onInput={() => { refresh(); mentions.detect() }}
+      onKeyDown={(event) => {
+        if (mentions.onKeyDown(event)) return
+        if (event.key === 'Escape') { event.preventDefault(); onDone() }
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void save() }
+      }}
+      onClick={mentions.detect}
+      onBlur={mentions.close}
+      onPaste={(event) => {
+        // Solo texto: el formato pegado de otras páginas no se conserva.
+        event.preventDefault()
+        const text = event.clipboardData.getData('text/plain')
+        if (text) document.execCommand('insertText', false, text)
+      }}
+      className={`rich-editor min-h-24 max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border-light px-3 py-2 text-sm text-navy-700 focus:outline-none focus:border-link-500 ${RICH_TEXT_CLASSES}`} />
+    {mentions.picker}
+    <div className="flex justify-end gap-2">
+      <Button size="sm" disabled={busy} onClick={onDone}>Cancelar</Button>
+      <Button size="sm" variant="primary" disabled={busy || (required && !hasText)} onClick={() => { void save() }}>{busy ? 'Guardando…' : 'Guardar'}</Button>
+    </div>
   </div>
 }
 
@@ -253,7 +329,7 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   objectId: string
   description: string
 }) {
-  const { userById, taskTypeById } = useCrm()
+  const { userById, taskTypeById, currentUser } = useCrm()
   const { idsOf } = useRecordLinks(objectType, objectId)
   // La cronología de un contacto incluye las actividades y tareas de sus negocios.
   const dealIds = objectType === 'contact' ? idsOf('deal') : []
@@ -274,6 +350,11 @@ export function ActivityTimeline({ objectType, objectId, description }: {
   const noteAttachments = (activityId: string) => attachments.filter((a) => a.activityId === activityId)
   const comments = useActivityComments(activities.filter((activity) => COMMENTABLE.has(activity.type)).map((activity) => activity.id))
   const [query, setQuery] = useState('')
+  // Actividad cuyo texto se está editando.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  // Su autor o un administrador de la cuenta pueden editar el texto.
+  const canEdit = (activity: Activity) => COMMENTABLE.has(activity.type) && activity.type !== 'email'
+    && (activity.authorId === currentUser.id || currentUser.role === 'admin')
   const q = normalizeText(query.trim())
   // Busca en el texto visible, el asunto, el tipo y el autor de cada entrada.
   const searchable = (entry: TimelineEntry) => entry.kind === 'task'
@@ -308,16 +389,16 @@ export function ActivityTimeline({ objectType, objectId, description }: {
             <time className="ml-auto shrink-0 text-xs text-navy-500">{formatDateTime(item.activity.createdAt)}</time>
           </summary>
           <div className="px-4 pb-4">
-            <ActivityActions activity={item.activity} />
+            <ActivityActions activity={item.activity} onEdit={canEdit(item.activity) && editingId !== item.activity.id ? () => setEditingId(item.activity.id) : undefined} />
             {item.activity.type === 'meeting' && <MeetingDetails activity={item.activity} />}
             {(item.activity.type === 'call' || item.activity.type === 'whatsapp') && <CallDetails activity={item.activity} author={userById(item.activity.authorId)?.name ?? 'usuario no disponible'} />}
             {item.activity.subject && <p className="text-sm font-medium text-navy-700 mb-1">{item.activity.subject}</p>}
-            {item.activity.html
-              ? <div className={`text-sm text-navy-700 ${RICH_TEXT_CLASSES}`} dangerouslySetInnerHTML={{ __html: sanitizeRichText(item.activity.body) }} />
-              : <p className="text-sm text-navy-700 whitespace-pre-wrap">{item.activity.body}</p>}
-            {noteAttachments(item.activity.id).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Adjuntos de la nota">
-              {noteAttachments(item.activity.id).map((attachment) => <AttachmentChip key={attachment.id} attachment={attachment} />)}
-            </div>}
+            {editingId === item.activity.id
+              ? <ActivityEditor activity={item.activity} onDone={() => setEditingId(null)} />
+              : item.activity.html
+                ? <div className={`text-sm text-navy-700 break-words ${RICH_TEXT_CLASSES}`} dangerouslySetInnerHTML={{ __html: sanitizeRichText(item.activity.body) }} />
+                : <p className="text-sm text-navy-700 whitespace-pre-wrap break-words">{item.activity.body}</p>}
+            {noteAttachments(item.activity.id).length > 0 && <NoteAttachments attachments={noteAttachments(item.activity.id)} />}
             {COMMENTABLE.has(item.activity.type) && <CommentThread comments={comments.commentsFor(item.activity.id)}
               onAdd={(body) => comments.add(item.activity.id, body)} onEdit={comments.edit} onRemove={comments.remove} />}
           </div>

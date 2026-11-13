@@ -8,7 +8,8 @@ import { useInvoiceNumberReservation } from '../../hooks/useInvoiceNumberReserva
 import { useCanEditInvoice, useInvoice, usePointsOfSale } from '../../hooks/useInvoices'
 import { ProductPicker, RecordSearchSelect, RemoveLineButton } from '../../components/invoices/InvoiceParts'
 import { balanceDue } from '../../lib/invoiceDisplay'
-import { paymentTermLabel, presetFor, useInvoicePresets, type InvoicePreset } from '../../lib/invoiceSettings'
+import { contactDocument, paymentTermLabel, presetFor, useInvoicePresets, type InvoicePreset } from '../../lib/invoiceSettings'
+import { useRecord } from '../../hooks/useRecordData'
 import { useLocations } from '../../lib/locations'
 import { paymentMethodOptions, usePaymentMethods } from '../../lib/paymentMethods'
 import UserPicker from '../../components/UserPicker'
@@ -68,7 +69,7 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const toast = useToast()
-  const { users, currentUser, products, productById, bumpInvoices, configLoading } = useCrm()
+  const { users, currentUser, products, productById, bumpInvoices, configLoading, valuesFor } = useCrm()
   const canEdit = useCanEditInvoice()(existing)
   const pointsOfSale = usePointsOfSale()
   const { presets, loading: presetsLoading } = useInvoicePresets()
@@ -98,6 +99,17 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
   const [lines, setLines] = useState<Line[]>(existing?.items.length ? existing.items.map((item) => ({ ...item, key: lineKey() })) : [])
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
+
+  // Cédula del cliente: se toma del contacto de facturación. Si se cambia el
+  // contacto, se reemplaza la que se había tomado del anterior (nunca una escrita a mano).
+  const { record: billingContact } = useRecord('contact', contactId || undefined)
+  const contactDoc = billingContact ? contactDocument(valuesFor('contact', billingContact.id)) : ''
+  const autoDocument = useRef(existing?.clientDocument ?? '')
+  useEffect(() => {
+    if (!canEdit || (contactId && !billingContact)) return
+    setClientDocument((current) => (!current.trim() || current === autoDocument.current ? contactDoc : current))
+    autoDocument.current = contactDoc
+  }, [canEdit, contactId, billingContact, contactDoc])
 
   // Al elegir un negocio se completan el contacto y la empresa vacíos con los asociados a él.
   async function prefillFromDeal(deal: string) {
@@ -316,7 +328,12 @@ function InvoiceForm({ existing }: { existing?: Invoice }) {
               : <span className="block mt-1 text-xs text-navy-500">Número escrito a mano: si ya existe o lo tiene reservado otra persona, no se podrá guardar.{' '}
                 <button type="button" className="text-link-600 underline" onClick={() => edit(setNumber)(reservation.reserved!)}>Usar {reservation.reserved}</button></span>)}</label>
           <label className="block"><FieldLabel>Cédula Cliente</FieldLabel>
-            <Input value={clientDocument} maxLength={40} inputMode="numeric" onChange={(e) => edit(setClientDocument)(e.target.value)} /></label>
+            <Input value={clientDocument} maxLength={40} onChange={(e) => edit(setClientDocument)(e.target.value)} />
+            {contactDoc && clientDocument.trim() === contactDoc && <span className="block mt-1 text-xs text-navy-500">Tomada del contacto de facturación.</span>}
+            {contactDoc && clientDocument.trim() && clientDocument.trim() !== contactDoc && <span className="block mt-1 text-xs text-tan-700">
+              No coincide con el documento del contacto ({contactDoc}).{' '}
+              <button type="button" className="text-link-600 underline" onClick={() => edit(setClientDocument)(contactDoc)}>Usar {contactDoc}</button></span>}
+            {billingContact && !contactDoc && !clientDocument.trim() && <span className="block mt-1 text-xs text-navy-500">El contacto no tiene documento de identidad registrado.</span>}</label>
           <label className="block"><FieldLabel>Correo y teléfono del cliente</FieldLabel>
             <Input value={clientContactInfo} maxLength={300} onChange={(e) => edit(setClientContactInfo)(e.target.value)} /></label>
           <label className="block"><FieldLabel>Vendedor</FieldLabel>

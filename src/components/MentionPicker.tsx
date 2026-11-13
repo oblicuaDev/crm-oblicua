@@ -19,9 +19,11 @@ export function useMentions(editorRef: RefObject<HTMLDivElement | null>, onInser
 
   const candidates = (query: string): User[] => {
     const q = normalize(query)
+    // Cada quien puede mencionarse a sí mismo (recordatorios personales); va al final de la lista.
     return users
-      .filter((user) => user.active && user.id !== currentUser.id)
+      .filter((user) => user.active)
       .filter((user) => !q || normalize(user.name).split(/\s+/).some((word) => word.startsWith(q)) || normalize(user.name).includes(q))
+      .sort((a, b) => Number(a.id === currentUser.id) - Number(b.id === currentUser.id))
       .slice(0, 6)
   }
 
@@ -84,7 +86,7 @@ export function useMentions(editorRef: RefObject<HTMLDivElement | null>, onInser
         <li key={user.id} role="option" aria-selected={index === open.index}>
           <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(user)}
             className={`w-full text-left px-3 py-1.5 ${index === open.index ? 'bg-canvas' : 'hover:bg-canvas'}`}>
-            <span className="block text-sm text-navy-700">{user.name}</span>
+            <span className="block text-sm text-navy-700">{user.name}{user.id === currentUser.id && <span className="text-navy-500"> (tú)</span>}</span>
             {(user.jobTitle || user.email) && <span className="block text-xs text-navy-500 truncate">{user.jobTitle || user.email}</span>}
           </button>
         </li>

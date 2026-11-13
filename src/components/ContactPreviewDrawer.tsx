@@ -39,7 +39,7 @@ export default function ContactPreviewDrawer({ contactId, onClose }: { contactId
         <div className="border-t border-border-light pt-4 space-y-3">
           <p className="text-sm font-semibold text-navy-700">Acerca de este contacto</p>
           <Field label="Correo electrónico" value={contact.email} />
-          <Field label="Número telefónico" value={contact.phone} />
+          <Field label="Teléfono principal" value={contact.phone} />
           <Field label="Propietario del contacto" value={<RecordOwnerSelect objectType="contact" recordId={contact.id} className="w-full" inline />} />
           <Field label="Creado" value={formatDate(contact.createdAt)} />
           <Field label="Fecha de última actividad" value={contact.lastActivityAt ? formatDateTime(contact.lastActivityAt) : '—'} />

@@ -18,7 +18,7 @@ export default function Contacts() {
         avatar={<Avatar initials={`${c.firstName[0] ?? ''}${c.lastName[0] ?? ''}`} size="md" />} />,
     },
     { key: 'email', label: 'Correo electrónico', sortable: true, render: (c) => c.email },
-    { key: 'phone', label: 'Número telefónico', sortable: true, render: (c) => c.phone },
+    { key: 'phone', label: 'Teléfono principal', sortable: true, render: (c) => c.phone },
     {
       key: 'owner', label: 'Propietario', className: 'py-2 px-4',
       sortable: true,
