@@ -1,0 +1,419 @@
+{
+  "$schema_note": "Sistema de diseño de Oblicua CRM extraído del código para replicarlo en otras aplicaciones. Valores ya resueltos (hex) para la marca por defecto brands/oblicua.",
+  "meta": {
+    "name": "Oblicua CRM",
+    "version": "2026-11-10",
+    "brand_id": "oblicua",
+    "framework": "React 19 + Tailwind CSS 4 (sin tailwind.config: los tokens viven en @theme de src/index.css)",
+    "sources": [
+      "src/index.css (@theme, :root[data-theme='dark'], animaciones y estilos base)",
+      "brands/oblicua/brand.json (colores y tipografía de la marca; reemplazan --color-* y --font-*)",
+      "src/lib/theme.ts (modo oscuro y color de marca por cuenta en tiempo de ejecución)",
+      "src/components/ui.tsx (componentes base; no existe una carpeta src/components/ui/)",
+      "src/components/icons.tsx, src/context/ToastContext.tsx, src/components/reports/chartTheme.ts"
+    ],
+    "token_naming": "Cada color es la variable CSS --color-<nombre> y la clase Tailwind bg-<nombre>, text-<nombre>, border-<nombre>. Los nombres «navy» y «tan» son heredados: hoy son grises neutros y la escala de advertencia.",
+    "white_label": "Cada cliente puede reemplazar estos valores con brands/<id>/brand.json («colors», «darkColors», «fonts»). Además, cada cuenta puede fijar su color de marca en Configuración → Marca (ver brand.runtime_brand_color)."
+  },
+
+  "brand": {
+    "primary_indigo": { "value": "#4824e4", "hover": "#3a1bc4", "soft": "#ece9fd", "text_on": "#ffffff", "role": "Acción principal, enlaces, pestaña y sección activas" },
+    "chrome_graphite": { "value": "#333333", "hover": "#424242", "text_on": "#ffffff", "role": "Menú lateral y barra superior (mismo color, estilo HubSpot)" },
+    "ink_black": { "value": "#111114", "role": "Tooltips, overlays y fondo del ícono de la app" },
+    "status": {
+      "success": { "soft": "#e7f8ef", "base": "#12b76a", "strong": "#0e9f5b" },
+      "danger": { "soft": "#fdecec", "base": "#e5484d", "strong": "#c93a3f" },
+      "warning": { "soft": "#fef6e7", "base": "#f5a524", "strong": "#8a5a00" }
+    },
+    "status_note": "Los colores de estado no cambian por marca. Siempre van con ícono o texto, nunca solo color.",
+    "runtime_brand_color": {
+      "description": "Si la cuenta define un color propio, reemplaza primary, brand-*, link-*, accent-* y sidebar-active. Las variantes se derivan así:",
+      "light": {
+        "primary": "C",
+        "primary-hover": "mezcla(C, #000000, 15 %)",
+        "primary-text": "#111114 si la luminancia relativa de C > 0.45; si no, #ffffff",
+        "brand-50 / link-50 / accent-50": "mezcla(C, #ffffff, 90 %)",
+        "brand-600 / link-600": "mezcla(C, #000000, 15 %)"
+      },
+      "dark": {
+        "link-500": "mezcla(C, #ffffff, 45 %)",
+        "link-600": "mezcla(C, #ffffff, 65 %)",
+        "brand-50 / link-50 / accent-50": "mezcla(C, #1b1c20, 80 %)"
+      }
+    }
+  },
+
+  "theme": {
+    "light": {
+      "background": "#f4f5f7",
+      "foreground": "#333333",
+      "card": "#ffffff",
+      "card_foreground": "#333333",
+      "popover": "#ffffff",
+      "popover_foreground": "#333333",
+      "primary": "#4824e4",
+      "primary_hover": "#3a1bc4",
+      "primary_foreground": "#ffffff",
+      "secondary": "#ffffff",
+      "secondary_hover": "#f7f8fa",
+      "secondary_foreground": "#333333",
+      "muted": "#f7f8fa",
+      "muted_foreground": "#585858",
+      "subtle_foreground": "#6b7280",
+      "accent": "#ece9fd",
+      "accent_foreground": "#4824e4",
+      "link": "#4824e4",
+      "link_hover": "#3a1bc4",
+      "border": "#e2e4e8",
+      "border_light": "#eef0f3",
+      "input": "#e2e4e8",
+      "input_background": "#ffffff",
+      "ring": "#4824e4",
+      "ring_halo": "#4824e433",
+      "selected": "#333333",
+      "selected_foreground": "#ffffff",
+      "destructive": "#e5484d",
+      "destructive_hover": "#c93a3f",
+      "destructive_foreground": "#ffffff",
+      "success": "#12b76a",
+      "success_soft": "#e7f8ef",
+      "success_text": "#0e9f5b",
+      "danger_soft": "#fdecec",
+      "danger_text": "#c93a3f",
+      "warning": "#f5a524",
+      "warning_soft": "#fef6e7",
+      "warning_text": "#8a5a00",
+      "info_soft": "#ece9fd",
+      "info_text": "#3a1bc4",
+      "overlay_modal": "#11111466",
+      "overlay_drawer": "#11111459",
+      "tooltip_background": "#111114",
+      "tooltip_foreground": "#ffffff",
+      "avatar_background": "#6b7280",
+      "skeleton": "#eef0f3",
+      "sidebar": "#333333",
+      "sidebar_hover": "#424242",
+      "sidebar_foreground": "#ffffff",
+      "sidebar_active": "#4824e4",
+      "sidebar_active_foreground": "#ffffff",
+      "header": "#333333",
+      "header_hover": "#424242",
+      "header_foreground": "#ffffff",
+      "header_border": "#424242",
+      "auth_background": "#f4f5f7"
+    },
+    "dark": {
+      "background": "#121316",
+      "foreground": "#e4e4e7",
+      "card": "#1b1c20",
+      "card_foreground": "#e4e4e7",
+      "popover": "#1b1c20",
+      "popover_foreground": "#e4e4e7",
+      "primary": "#4824e4",
+      "primary_hover": "#3a1bc4",
+      "primary_foreground": "#ffffff",
+      "secondary": "#1b1c20",
+      "secondary_hover": "#25262b",
+      "secondary_foreground": "#e4e4e7",
+      "muted": "#25262b",
+      "muted_foreground": "#a1a1aa",
+      "subtle_foreground": "#8b8b94",
+      "accent": "#221a4a",
+      "accent_foreground": "#4824e4",
+      "link": "#a593ff",
+      "link_hover": "#c4b8ff",
+      "border": "#34353c",
+      "border_light": "#2a2b30",
+      "input": "#34353c",
+      "input_background": "#1b1c20",
+      "ring": "#a593ff",
+      "ring_halo": "#a593ff33",
+      "selected": "#e4e4e7",
+      "selected_foreground": "#121316",
+      "destructive": "#f2555a",
+      "destructive_hover": "#ff8b8f",
+      "destructive_foreground": "#ffffff",
+      "success": "#12b76a",
+      "success_soft": "#10291c",
+      "success_text": "#4ade80",
+      "danger_soft": "#331517",
+      "danger_text": "#ff8b8f",
+      "warning": "#f5a524",
+      "warning_soft": "#33260b",
+      "warning_text": "#f5c56b",
+      "info_soft": "#221a4a",
+      "info_text": "#c4b8ff",
+      "overlay_modal": "#00000066",
+      "overlay_drawer": "#00000059",
+      "tooltip_background": "#000000",
+      "tooltip_foreground": "#ffffff",
+      "avatar_background": "#8b8b94",
+      "skeleton": "#2a2b30",
+      "sidebar": "#17181b",
+      "sidebar_hover": "#25262b",
+      "sidebar_foreground": "#e4e4e7",
+      "sidebar_active": "#4824e4",
+      "sidebar_active_foreground": "#ffffff",
+      "header": "#17181b",
+      "header_hover": "#25262b",
+      "header_foreground": "#e4e4e7",
+      "header_border": "#25262b",
+      "auth_background": "#121316"
+    },
+    "dark_mode": {
+      "activation": "Atributo data-theme=\"dark\" en <html> (y color-scheme: dark). Sin elección guardada sigue prefers-color-scheme del sistema.",
+      "storage_key": "crm-theme (localStorage, por dispositivo)",
+      "note": "El modo oscuro redefine fondos, textos, bordes, menú y barra superior; conserva primary, sidebar-active y accent-500 de la marca."
+    },
+    "css_variables": {
+      "light": {
+        "--color-surface": "#f4f5f7",
+        "--color-card": "#ffffff",
+        "--color-canvas": "#f7f8fa",
+        "--color-border": "#e2e4e8",
+        "--color-border-light": "#eef0f3",
+        "--color-navy-900": "#111114",
+        "--color-navy-800": "#27272e",
+        "--color-navy-700": "#333333",
+        "--color-navy-500": "#585858",
+        "--color-navy-300": "#6b7280",
+        "--color-primary": "#4824e4",
+        "--color-primary-hover": "#3a1bc4",
+        "--color-primary-text": "#ffffff",
+        "--color-brand-50": "#ece9fd",
+        "--color-brand-500": "#4824e4",
+        "--color-brand-600": "#3a1bc4",
+        "--color-link-50": "#ece9fd",
+        "--color-link-500": "#4824e4",
+        "--color-link-600": "#3a1bc4",
+        "--color-accent-50": "#ece9fd",
+        "--color-accent-500": "#4824e4",
+        "--color-selected": "#333333",
+        "--color-selected-text": "#ffffff",
+        "--color-success-50": "#e7f8ef",
+        "--color-success-500": "#12b76a",
+        "--color-success-600": "#0e9f5b",
+        "--color-danger-50": "#fdecec",
+        "--color-danger-500": "#e5484d",
+        "--color-danger-600": "#c93a3f",
+        "--color-tan-100": "#fef6e7",
+        "--color-tan-300": "#f5a524",
+        "--color-tan-700": "#8a5a00",
+        "--color-sidebar": "#333333",
+        "--color-sidebar-hover": "#424242",
+        "--color-sidebar-text": "#ffffff",
+        "--color-sidebar-active": "#4824e4",
+        "--color-sidebar-active-text": "#ffffff",
+        "--color-header": "#333333",
+        "--color-header-hover": "#424242",
+        "--color-header-text": "#ffffff",
+        "--color-header-border": "#424242",
+        "--color-auth": "#f4f5f7"
+      },
+      "dark_overrides": {
+        "--color-surface": "#121316",
+        "--color-card": "#1b1c20",
+        "--color-canvas": "#25262b",
+        "--color-border": "#34353c",
+        "--color-border-light": "#2a2b30",
+        "--color-header": "#17181b",
+        "--color-header-hover": "#25262b",
+        "--color-header-text": "#e4e4e7",
+        "--color-header-border": "#25262b",
+        "--color-sidebar": "#17181b",
+        "--color-sidebar-hover": "#25262b",
+        "--color-sidebar-text": "#e4e4e7",
+        "--color-auth": "#121316",
+        "--color-selected": "#e4e4e7",
+        "--color-selected-text": "#121316",
+        "--color-navy-900": "#000000",
+        "--color-navy-700": "#e4e4e7",
+        "--color-navy-500": "#a1a1aa",
+        "--color-navy-300": "#8b8b94",
+        "--color-brand-50": "#221a4a",
+        "--color-accent-50": "#221a4a",
+        "--color-link-50": "#221a4a",
+        "--color-link-500": "#a593ff",
+        "--color-link-600": "#c4b8ff",
+        "--color-success-50": "#10291c",
+        "--color-success-600": "#4ade80",
+        "--color-danger-50": "#331517",
+        "--color-danger-500": "#f2555a",
+        "--color-danger-600": "#ff8b8f",
+        "--color-tan-100": "#33260b",
+        "--color-tan-700": "#f5c56b"
+      }
+    },
+    "data_visualization": {
+      "note": "Validados para daltonismo (todos los pares) sobre fondo blanco. El verde y el rojo de estado no se usan en gráficas porque no se distinguen con deuteranopía.",
+      "outcome": { "won": "#2a78d6", "open": "#1baf7a", "lost": "#eb6834" },
+      "single_series": "link-500 (light #4824e4, dark #a593ff)",
+      "axis_text": "navy-500",
+      "hover_cursor": "canvas",
+      "bar": { "thickness_px": 18, "radius_px": 4, "gap_px": 8, "row_height_px": 34 }
+    }
+  },
+
+  "typography": {
+    "families": {
+      "sans": "\"Montserrat\", \"Helvetica Neue\", Arial, sans-serif",
+      "serif": "\"Montserrat\", Georgia, \"Times New Roman\", serif",
+      "note": "Una sola familia para toda la interfaz; «serif» solo existe para que una marca pueda tener otra fuente de títulos.",
+      "stylesheet": "https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap"
+    },
+    "base": { "body_size": "0.875rem (14px, text-sm)", "body_color": "foreground", "mobile_inputs": "16px en pantallas táctiles de hasta 767px (evita el zoom de Safari en iPhone)" },
+    "scale": {
+      "9px": { "size": "9px", "use": "iniciales del avatar pequeño" },
+      "10px": { "size": "10px", "use": "iniciales del avatar mediano" },
+      "11px": { "size": "11px", "use": "tooltips" },
+      "xs": { "size": "0.75rem", "line_height": "1rem", "use": "etiquetas de campos, badges, textos de ayuda y encabezados de tablas compactas" },
+      "sm": { "size": "0.875rem", "line_height": "1.25rem", "use": "texto base: tablas, formularios, botones, menús" },
+      "base": { "size": "1rem", "line_height": "1.5rem", "use": "poco uso" },
+      "lg": { "size": "1.125rem", "line_height": "1.75rem", "use": "títulos de sección" },
+      "xl": { "size": "1.25rem", "line_height": "1.75rem", "use": "título de página (PageHeader, h1)" },
+      "2xl": { "size": "1.5rem", "line_height": "2rem", "use": "valores de métricas (KPI)" },
+      "3xl": { "size": "1.875rem", "line_height": "2.25rem", "use": "cifra destacada (tasa de conversión)" }
+    },
+    "weights": {
+      "normal": 400,
+      "medium": { "value": 500, "use": "botones, etiquetas, encabezados de tabla, badges (el más usado después del normal)" },
+      "semibold": { "value": 600, "use": "títulos (h1, h2), totales, valores destacados" },
+      "bold": { "value": 700, "use": "solo símbolos de toasts" }
+    },
+    "line_heights": { "none": 1, "tight": 1.25, "snug": 1.375 },
+    "numbers": "tabular-nums en columnas de montos; cifras grandes con números proporcionales",
+    "locale": "es-CO: moneda «$ 15.000.000» (COP sin decimales), fechas «4 nov 2026»"
+  },
+
+  "layout": {
+    "breakpoints": {
+      "sm": "640px (40rem)",
+      "md": "768px (48rem)",
+      "lg": "1024px (64rem)",
+      "xl": "1280px (80rem)",
+      "2xl": "1536px (96rem)",
+      "note": "Los de Tailwind 4 sin cambios; mobile-first."
+    },
+    "radius": {
+      "sm": { "value": "0.25rem (4px)", "class": "rounded", "use": "badges, skeleton, barras de gráficas" },
+      "md": { "value": "0.375rem (6px)", "class": "rounded-md", "use": "inputs, selects, textareas, tooltips, ítems del menú lateral" },
+      "lg": { "value": "0.5rem (8px)", "class": "rounded-lg", "use": "tarjetas, modales, menús desplegables, toasts" },
+      "xl": { "value": "0.75rem (12px)", "class": "rounded-xl", "use": "uso puntual" },
+      "full": { "value": "9999px", "class": "rounded-full", "use": "botones (todas las variantes), buscadores, avatares, interruptores segmentados" }
+    },
+    "shadows": {
+      "sm": { "class": "shadow", "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)" },
+      "lg": { "class": "shadow-lg", "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)", "use": "menús, popovers, tooltips, toasts" },
+      "xl": { "class": "shadow-xl", "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)", "use": "modales y paneles laterales" },
+      "cards": "Las tarjetas no llevan sombra: se separan con un borde de 1px border_light sobre el fondo background."
+    },
+    "borders": { "width": "1px", "default": "border", "subtle": "border_light", "totals_row": "2px border en la parte superior" },
+    "focus": {
+      "keyboard": "outline 2px link-500, offset 2px (solo :focus-visible)",
+      "fields": "borde link-500 + halo de 2px link-500 al 20 % (ring_halo), sin outline"
+    },
+    "spacing": {
+      "base_unit": "4px (escala de Tailwind: 0.25rem por paso)",
+      "page_padding": "24px (p-6); 16px en móvil (p-4)",
+      "card_padding": "16–20px (p-4 / p-5)",
+      "dialog_header": "12–16px vertical, 20px horizontal",
+      "field_padding": "8px vertical, 12px horizontal",
+      "gap_default": "12–16px entre bloques; 8px entre botones"
+    },
+    "containers": {
+      "page_max_width": "1500px (centrado)",
+      "sidebar_width": { "expanded": "224px (w-56)", "collapsed": "64px (w-16)" },
+      "header_height": "56px (h-14)",
+      "nav_item_height": "44px (h-11)",
+      "modal_max_width": "512px (max-w-lg), alto máximo 85vh",
+      "drawer_width": { "md": "448px (max-w-md)", "lg": "576px (max-w-xl)" },
+      "record_layout": "3 columnas: 280px | flexible | 280px (xl); 2 columnas desde lg; 1 en móvil"
+    },
+    "z_index": { "click_catcher": 10, "menu": 20, "tooltip": 30, "sticky_layers": 40, "modal_drawer": 50, "toasts": 60 },
+    "motion": {
+      "fade_in": { "keyframes": "opacity 0 → 1", "duration": "120–150ms ease-out", "use": "modales, menús, avisos" },
+      "drawer_enter": "translateX(100%) → 0, 300ms cubic-bezier(0.32, 0.72, 0, 1); fondo a 35 % de opacidad",
+      "drawer_exit": "200ms cubic-bezier(0.4, 0, 1, 1)",
+      "collapse": "250ms cubic-bezier(0.32, 0.72, 0, 1) (cajas desplegables <details>)",
+      "colors": "transition-colors 150ms en botones e ítems",
+      "skeleton": "animate-pulse",
+      "tooltip_delay": "75ms",
+      "reduced_motion": "Con prefers-reduced-motion se quitan desplazamientos y pulsos; solo cambia la opacidad."
+    },
+    "cursor": "pointer en todo lo cliqueable (botones, opciones, summary, selects, checkboxes); not-allowed en deshabilitados",
+    "disabled": "opacity 50 % (botones) o 60 % (campos)"
+  },
+
+  "iconography": {
+    "style": "Trazo, sin relleno",
+    "viewbox": "0 0 24 24",
+    "stroke_width": 1.8,
+    "linecap": "round",
+    "linejoin": "round",
+    "color": "currentColor",
+    "default_size": "16px (w-4 h-4); 20px en el menú lateral",
+    "set": ["Sort", "Note", "Phone", "Calendar", "Chat", "Task", "Mail", "Send", "Filter", "Building", "User", "Clock", "More", "Paperclip", "Link", "File", "Image", "Sheet", "Slides", "Archive", "Plus", "Trash", "ChevronDown", "ExternalLink", "Camera", "Pencil"]
+  },
+
+  "components_inventory": {
+    "note": "Componentes base en src/components/ui.tsx (un solo archivo, no hay carpeta ui/). Clases de Tailwind tal como están en el código.",
+    "base": [
+      {
+        "name": "Button",
+        "variants": {
+          "primary": "bg primary · hover primary_hover · texto primary_foreground · sin borde",
+          "secondary": "bg card · hover muted · texto foreground · borde border (variante por defecto)",
+          "ghost": "transparente · hover muted · texto link"
+        },
+        "sizes": { "sm": "px 10px · py 4px · text-xs", "md": "px 16px · py 8px · text-sm" },
+        "shape": "rounded-full, borde 1px, font-medium, transition-colors, deshabilitado opacity 50 %",
+        "destructive": "En ConfirmDialog: bg destructive · hover destructive_hover · texto blanco"
+      },
+      { "name": "Card", "style": "bg card · borde 1px border_light · rounded-lg · sin sombra; padding lo pone quien la usa (p-4 / p-5)" },
+      {
+        "name": "Badge",
+        "style": "inline-block · borde 1px · rounded (4px) · px 8px · py 2px · text-xs · font-medium",
+        "tones": {
+          "neutral": "bg muted · texto foreground · borde border_light",
+          "success": "bg success_soft · texto success_text · borde success al 25 %",
+          "danger": "bg danger_soft · texto danger_text · borde destructive al 25 %",
+          "warning": "bg warning al 25 % · texto warning_text · borde warning al 40 %",
+          "info": "bg info_soft · texto info_text · borde link al 25 %"
+        }
+      },
+      { "name": "Input", "style": "bg card · borde border · rounded-md (buscador: rounded-full) · px 12px · py 8px · text-sm · placeholder subtle_foreground · foco: borde link + halo 2px link 20 %" },
+      { "name": "Textarea", "style": "igual a Input, ancho completo" },
+      { "name": "Select", "style": "<select> nativo con el estilo de Input · px 10px · py 8px" },
+      { "name": "MoneyInput", "style": "Input numérico que se formatea mientras se escribe en pesos colombianos («$ 15.000.000»)" },
+      { "name": "Label", "style": "block · text-xs · font-medium · muted_foreground · margen inferior 4px" },
+      { "name": "Field", "style": "Par etiqueta / valor de solo lectura: etiqueta text-xs muted_foreground, valor text-sm foreground; vacío muestra «—»" },
+      { "name": "Avatar", "style": "Círculo con iniciales blancas sobre avatar_background · tamaños sm 20px, md 28px, lg 40px" },
+      { "name": "Modal", "style": "Overlay overlay_modal + fade-in · panel bg card · rounded-lg · shadow-xl · max-w 512px · encabezado con borde inferior border_light y botón × redondo · cuerpo p 20px" },
+      { "name": "Drawer", "style": "Panel lateral derecho (448 o 576px) · bg card · shadow-xl · encabezado y pie con borde border_light · entra deslizándose (ver motion)" },
+      { "name": "ConfirmDialog", "style": "Modal con mensaje y botones Cancelar (secondary) + confirmar (destructive o primary)" },
+      { "name": "Menu / MenuItem", "style": "Desplegable bg card · borde border_light · rounded-lg · shadow-lg · py 4px; ítem px 12px py 8px text-sm, hover muted; tono danger en rojo · navegación con flechas" },
+      { "name": "Tooltip", "style": "bg tooltip_background · texto blanco 11px medium · rounded-md · px 8px py 4px · shadow-lg · aparece al pasar el mouse o al enfocar" },
+      { "name": "SortableHeader", "style": "Encabezado de tabla ordenable: font-medium, flecha ↑/↓ visible al estar activo" },
+      { "name": "SortMenu", "style": "Botón «Ordenar por» + popover con select y control segmentado (opción elegida en selected / selected_foreground)" },
+      { "name": "Skeleton / TableSkeleton / RecordSkeleton", "style": "Bloques skeleton con animate-pulse con la forma del contenido final" },
+      { "name": "PageHeader", "style": "h1 text-xl semibold + subtítulo text-sm muted_foreground; acciones alineadas a la derecha" },
+      { "name": "FormattedText", "style": "Texto plano o HTML saneado: enlaces link_hover subrayados, listas con viñetas" }
+    ],
+    "feedback": [
+      { "name": "Toast", "style": "Arriba al centro (max-w 448px) · rounded-lg · borde · shadow-lg · círculo de 20px con ✓ o ! · título text-sm semibold + descripción text-sm", "tones": { "success": "bg success_soft · borde success 40 %", "error": "bg danger_soft · borde destructive 40 %", "warning": "bg warning_soft · borde warning" }, "duration": "5 s (error: 8 s)" }
+    ],
+    "navigation": [
+      { "name": "Sidebar", "style": "bg sidebar · ítems de 44px rounded-md · activo bg sidebar_active · se repliega a 64px" },
+      { "name": "Header", "style": "56px · bg header · borde inferior header_border · búsqueda global, creación rápida, tema, configuración y menú de cuenta" },
+      { "name": "Segmented control", "style": "Grupo rounded-full con borde; opción activa bg muted (widgets) o selected (selectores)" }
+    ],
+    "composites": [
+      "RecordListPage + Pagination (src/components/list): lista con búsqueda, filtros, orden y paginación del lado del servidor",
+      "RecordTabs, RecordParts, RecordAssociations, RecordAttachments, EditRecordDetails (src/components/record): ficha de registro de 3 columnas",
+      "UserPicker, RecordOwnerSelect: selección de usuarios",
+      "NoteComposer, CommentThread: notas y comentarios con texto enriquecido",
+      "ImportRecordsModal: importación desde Excel",
+      "ReportWidget, KpiTile, HorizontalBarChart, ExportButton (src/components/reports): panel de informes"
+    ]
+  }
+}
