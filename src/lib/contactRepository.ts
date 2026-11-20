@@ -137,7 +137,18 @@ export function contactErrorMessage(cause: unknown): string {
   if (message.includes('contacts_phone_check')) return 'El teléfono debe tener entre 3 y 40 caracteres.'
   if (message.includes('first_name_check') || message.includes('last_name_check')) return 'El nombre y el apellido son obligatorios (máximo 80 caracteres).'
   if ((cause as { code?: string })?.code === 'PGRST116') return 'No tienes permiso para editar este contacto.'
+  if ((cause as { code?: string })?.code === '42501') return 'No tienes permiso para eliminar este contacto.'
+  if (message === 'No se pudo eliminar el contacto') return 'No tienes permiso para eliminar este contacto, o ya fue eliminado.'
   return 'No se pudo guardar el contacto. Revisa los datos y la conexión.'
+}
+
+/** Eliminar es borrado lógico (`deleted_at`/`deleted_by`); la RLS exige permiso de eliminar. */
+export async function archiveContact(contactId: string, userId: string) {
+  const { error, count } = await supabase.from('contacts')
+    .update({ deleted_at: new Date().toISOString(), deleted_by: userId }, { count: 'exact' })
+    .eq('id', contactId).is('deleted_at', null)
+  if (error) throw error
+  if (!count) throw new Error('No se pudo eliminar el contacto')
 }
 
 export async function updateContactOwner(contactId: string, ownerId: string) {

@@ -23,7 +23,7 @@ import { createCompany, importCompanies as importCompanyRows, updateCompanyDetai
 import { loadRecordsByIds, type RecordOf } from '../lib/recordQueries'
 import { importTimeline as importTimelineRows } from '../lib/timelineImport'
 import type { ImportRow } from '../lib/recordExcel'
-import { archiveCustomField, createContact, createCustomField, loadCustomFields, loadOrganizationUsers, saveFieldValue, updateContactDetails, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
+import { archiveContact, archiveCustomField, createContact, createCustomField, loadCustomFields, loadOrganizationUsers, saveFieldValue, updateContactDetails, updateContactOwner, importContacts as importContactRows, type ContactImportRow } from '../lib/contactRepository'
 import type {
   Activity,
   Company,
@@ -126,6 +126,8 @@ type CrmState = {
   updateContactPhoto: (contactId: string, file: File | null) => Promise<void>
   /** Guarda nombre, apellido, correo y teléfono del contacto. */
   updateContactFields: (contactId: string, patch: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'phone'>) => Promise<void>
+  /** Elimina (borrado lógico) un contacto; la base exige permiso de eliminar. */
+  removeContact: (contactId: string) => Promise<void>
   /** Guarda nombre y dominio de la empresa. */
   updateCompanyFields: (companyId: string, patch: Pick<Company, 'name' | 'domain'>) => Promise<void>
   importContacts: (rows: ContactImportRow[], onProgress?: (done: number) => void) => Promise<number>
@@ -656,6 +658,22 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     bumpList('contact')
   }, [patchRecord, bumpList])
 
+  // Eliminar es borrado lógico: el contacto desaparece al instante y vuelve si la base lo rechaza.
+  const removeContact = useCallback(async (contactId: string) => {
+    setMissing((prev) => new Set(prev).add(`contact:${contactId}`))
+    try {
+      await archiveContact(contactId, currentUserId)
+    } catch (cause) {
+      setMissing((prev) => {
+        const next = new Set(prev)
+        next.delete(`contact:${contactId}`)
+        return next
+      })
+      throw cause
+    }
+    bumpList('contact')
+  }, [currentUserId, bumpList])
+
   const updateCompanyFields = useCallback(async (companyId: string, patch: Pick<Company, 'name' | 'domain'>) => {
     await updateCompanyDetails(companyId, patch)
     patchRecord('company', companyId, { name: patch.name.trim(), domain: normalizeDomain(patch.domain) })
@@ -980,6 +998,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       setRecordOwner,
       updateContactPhoto,
       updateContactFields,
+      removeContact,
       updateCompanyFields,
       importContacts,
       addCompany,
@@ -1023,7 +1042,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
       taskTypes, taskTypeById, taskOf, fetchTasks, requestTasks, isTaskMissing, taskListVersion, addTask, updateTaskFields, setTaskAssignees, setMyTaskPart, removeTask,
       products, productById, addProduct, editProduct, removeProduct, invoiceVersion, bumpInvoices, quoteVersion, bumpQuotes,
       rolePermissions, effectivePermissions, currentUser, logout, addActivity, addNote, addMeeting, addCall, importTimeline, deleteActivity, editActivity,
-      addContact, setRecordOwner, updateContactPhoto, updateContactFields, updateCompanyFields, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
+      addContact, setRecordOwner, updateContactPhoto, updateContactFields, removeContact, updateCompanyFields, importContacts, addCompany, importCompanies, addDeal, updateDealFields, importDeals, configLoading, configError, pipelines, stages,
       stagesFor, stageById, pipelineById,
       addPipeline, renamePipelineById, removePipeline, addStage, editStage, moveStage, removeStage,
       moveDeal, updateUser, setRolePermission, addCustomField, updateCustomField,
