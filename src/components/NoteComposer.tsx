@@ -3,7 +3,7 @@ import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { richTextPlain, sanitizeRichText } from '../lib/richText'
 import { Button } from './ui'
-import { ACCEPT_ATTRIBUTE, attachmentError, formatBytes } from '../lib/attachments'
+import { NOTE_ACCEPT_ATTRIBUTE, formatBytes, noteAttachmentError } from '../lib/attachments'
 import type { ActivityTarget } from '../lib/activityRepository'
 import { recordHit, useGlobalSearch, useRecord, useRecordSearch, useRecordsById } from '../hooks/useRecordData'
 import { LinkIcon, PaperclipIcon } from './icons'
@@ -54,17 +54,20 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
   const [dragOver, setDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  function addFiles(list: FileList | File[], pasted = false) {
+  async function addFiles(list: FileList | File[], pasted = false) {
+    // Copia antes de limpiar el input: la lista del input se vacía con él.
+    const pending = [...list]
+    if (fileInputRef.current) fileInputRef.current.value = ''
     const accepted: File[] = []
     const errors: string[] = []
-    for (const file of list) {
-      const error = attachmentError(file)
+    // Los audios tardan un instante: el navegador lee su duración.
+    for (const file of pending) {
+      const error = await noteAttachmentError(file)
       if (error) errors.push(`${file.name}: ${error}`)
       else accepted.push(file)
     }
     setFiles((prev) => [...prev, ...accepted])
     setFileErrors(errors)
-    if (fileInputRef.current) fileInputRef.current.value = ''
     if (pasted && accepted.length) toast.success(accepted.length === 1 ? 'Imagen agregada a la nota' : `${accepted.length} imágenes agregadas a la nota`)
   }
   const [linkOpen, setLinkOpen] = useState(false)
@@ -186,7 +189,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
       style={position ? { left: position.x, top: position.y } : { right: 24, bottom: 24 }}
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false) }}
-      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragOver(false); addFiles(event.dataTransfer.files) } }}
+      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragOver(false); void addFiles(event.dataTransfer.files) } }}
       className={`fixed z-[55] w-[546px] max-w-[calc(100vw-32px)] whitespace-normal bg-card border rounded-lg shadow-2xl flex flex-col ${dragOver ? 'border-link-500 ring-2 ring-link-500/30' : 'border-border'}`}
     >
       {dragOver && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-card/85 text-sm font-medium text-link-600">Suelta los archivos para adjuntarlos a la nota</div>}
@@ -306,7 +309,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
           const images = Array.from(e.clipboardData.files).filter((file) => file.type.startsWith('image/'))
           if (images.length) {
             const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.')
-            addFiles(images.map((file, index) => new File([file], `Pantallazo ${stamp}${images.length > 1 ? ` (${index + 1})` : ''}.${file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'}`, { type: file.type })), true)
+            void addFiles(images.map((file, index) => new File([file], `Pantallazo ${stamp}${images.length > 1 ? ` (${index + 1})` : ''}.${file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'}`, { type: file.type })), true)
           }
           const text = e.clipboardData.getData('text/plain')
           if (text) document.execCommand('insertText', false, text)
@@ -338,7 +341,7 @@ export default function NoteComposer({ kind = 'note', target: initialTarget, onC
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => format('underline')} aria-label="Subrayado" title="Subrayado" className={`${toolbarButton} underline`}>U</button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openLink} aria-label="Enlace" title="Enlace" className={toolbarButton}><LinkIcon className="w-4 h-4" /></button>
         <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="Adjuntar archivos" title="Adjuntar archivos (o arrástralos a la nota)" className={toolbarButton}><PaperclipIcon className="w-4 h-4" /></button>
-        <input ref={fileInputRef} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" tabIndex={-1} onChange={(event) => { if (event.target.files) addFiles(event.target.files) }} />
+        <input ref={fileInputRef} type="file" multiple accept={NOTE_ACCEPT_ATTRIBUTE} className="sr-only" tabIndex={-1} onChange={(event) => { if (event.target.files) void addFiles(event.target.files) }} />
         {linkOpen && (
           <div className="flex items-center gap-1 ml-1 flex-1">
             <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} aria-label="URL del enlace"

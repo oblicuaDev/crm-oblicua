@@ -7,6 +7,16 @@ import CustomFieldsForm from './CustomFieldsForm'
 import { missingRequired } from '../lib/customFields'
 import { companyDomainFromEmail, companyNameFromDomain } from '../lib/domain'
 import { findCompanyByDomain } from '../lib/recordQueries'
+import { findContactDuplicates, type DuplicateContactField } from '../lib/contactRepository'
+import { CONTACT_DOCUMENT_KEYS } from '../lib/invoiceSettings'
+
+/** «El correo electrónico y el teléfono ya pertenecen a un contacto existente.» */
+function duplicateMessage(fields: DuplicateContactField[], documentLabel = 'Documento de identidad') {
+  const names = { document: `el campo «${documentLabel}»`, email: 'el correo electrónico', phone: 'el teléfono' }
+  const list = fields.map((field) => names[field])
+  const joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}` : list[0]
+  return `${joined[0].toUpperCase()}${joined.slice(1)} ${list.length > 1 ? 'ya pertenecen' : 'ya pertenece'} a un contacto existente. Verifica la información.`
+}
 
 export default function NewContactDrawer({
   open,
@@ -46,6 +56,13 @@ export default function NewContactDrawer({
     if (missing) { setError(`Completa el campo «${missing.label}».`); return }
     setBusy(true)
     let id = createdId
+    // Cédula, correo y teléfono no pueden pertenecer ya a otro contacto.
+    if (!id) {
+      const documentField = fields.find((field) => (CONTACT_DOCUMENT_KEYS as readonly string[]).includes(field.key))
+      const duplicated = await findContactDuplicates({ email, phone, document: documentField ? values[documentField.key] ?? '' : '' }).catch(() => null)
+      if (!duplicated) { setError('No se pudo verificar si el contacto ya existe. Revisa la conexión e inténtalo de nuevo.'); setBusy(false); return }
+      if (duplicated.length) { setError(duplicateMessage(duplicated, documentField?.label)); setBusy(false); return }
+    }
     // Empresa existente del dominio del correo, consultada antes de que la base cree una nueva.
     const domain = companyDomainFromEmail(email)
     const existing = domain && !id ? await findCompanyByDomain(domain).catch(() => undefined) : undefined

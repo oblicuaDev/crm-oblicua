@@ -4,7 +4,7 @@ import type { CustomField } from '../types'
 /** Primer campo obligatorio sin diligenciar, o undefined si todo está completo. */
 export function missingRequired(fields: CustomField[], values: Record<string, string>) {
   return fields.find((field) => field.required &&
-    (!values[field.key] || (field.type === 'checkbox' && values[field.key] !== 'true')))
+    (!values[field.key]?.trim() || (field.type === 'checkbox' && values[field.key] !== 'true')))
 }
 
 /** Atributos de entrada por tipo de campo; «Solo dígitos» filtra todo lo que no sea 0-9. */

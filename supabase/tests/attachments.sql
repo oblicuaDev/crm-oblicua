@@ -54,6 +54,25 @@ begin
     raise exception 'Se aceptó más de 20 MB';
   exception when check_violation then null;
   end;
+  -- Audio de una nota: hasta 25 MB.
+  insert into public.attachments(organization_id, contact_id, activity_id, storage_path, file_name, mime_type, size_bytes, created_by)
+  select org, contact, a.id, org || '/contact/' || contact || '/llamada.mp3', 'Llamada.mp3', 'audio/mpeg', 26214400, current_setting('qa.at_a')::uuid
+  from public.activities a where a.body_html = 'con adjunto';
+  -- Audio de más de 25 MB.
+  begin
+    insert into public.attachments(organization_id, contact_id, activity_id, storage_path, file_name, mime_type, size_bytes, created_by)
+    select org, contact, a.id, org || '/contact/' || contact || '/larga.m4a', 'larga.m4a', 'audio/mp4', 26214401, current_setting('qa.at_a')::uuid
+    from public.activities a where a.body_html = 'con adjunto';
+    raise exception 'Se aceptó un audio de más de 25 MB';
+  exception when check_violation then null;
+  end;
+  -- Audio fuera de una nota (caja de adjuntos): no permitido.
+  begin
+    insert into public.attachments(organization_id, contact_id, storage_path, file_name, mime_type, size_bytes, created_by)
+    values (org, contact, org || '/contact/' || contact || '/suelto.mp3', 'suelto.mp3', 'audio/mpeg', 10, current_setting('qa.at_a')::uuid);
+    raise exception 'Se aceptó un audio fuera de una nota';
+  exception when check_violation then null;
+  end;
   -- Ruta fuera de la carpeta de la cuenta.
   begin
     insert into public.attachments(organization_id, contact_id, storage_path, file_name, mime_type, size_bytes, created_by)
@@ -83,5 +102,5 @@ begin
 end;
 $$;
 reset role;
-select 'PASS: adjuntos por cuenta, tipos, 20 MB, rutas, notas y borrado lógico' as result;
+select 'PASS: adjuntos por cuenta, tipos, 20 MB, audios de notas (25 MB), rutas, notas y borrado lógico' as result;
 rollback;

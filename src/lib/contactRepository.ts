@@ -62,6 +62,20 @@ export async function createContact(
   return contactFromRow(data as ContactRow)
 }
 
+export type DuplicateContactField = 'document' | 'email' | 'phone'
+
+/**
+ * Datos que ya pertenecen a otro contacto de la cuenta, incluidos los eliminados.
+ * La base compara normalizado y no dice de qué contacto son (20261204110000_contact_duplicates.sql).
+ */
+export async function findContactDuplicates(input: { email: string; phone: string; document: string }) {
+  const { data, error } = await supabase.rpc('contact_duplicate_fields', {
+    p_email: input.email, p_phone: input.phone, p_document: input.document,
+  })
+  if (error) throw error
+  return (data ?? []) as DuplicateContactField[]
+}
+
 export async function createCustomField(
   organizationId: string, userId: string, input: Omit<CustomField, 'id' | 'createdAt'>,
 ) {
