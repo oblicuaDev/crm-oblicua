@@ -251,7 +251,12 @@ Storage se conserva. Las reglas de tipo y tamaño están en el bucket, en la
 tabla y en `lib/attachments.ts` (deben coincidir).
 
 **Adjuntos en notas:** la ventana de nota acepta archivos con el botón 📎 de la
-barra de formato o arrastrándolos sobre la ventana (mismas reglas). Se suben al
+barra de formato o arrastrándolos sobre la ventana (mismas reglas). Además
+acepta **audios** (MP3, M4A, WAV, OGG, OPUS, WEBM, AAC) de **máximo 25 MB y 30
+minutos**, para conservar grabaciones de conversaciones con el cliente: solo en
+notas, nunca en la caja de adjuntos ni en campos de archivos. La duración la lee
+el navegador antes de aceptar el archivo (si no puede leerla, lo rechaza); el
+tipo y el tamaño también los valida la base. Se suben al
 crear la nota y quedan con `attachments.activity_id` apuntando a la nota **y**
 asociados al mismo registro, así que se abren desde la nota o desde la caja de
 adjuntos, donde se marcan «desde una nota». Un trigger exige que el adjunto y la

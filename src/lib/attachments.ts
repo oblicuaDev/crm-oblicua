@@ -21,6 +21,18 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 export const ACCEPTED_EXTENSIONS = Object.keys(MIME_BY_EXTENSION)
 export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`).join(',')
 
+/**
+ * Audios: solo como adjunto de una nota (evidencia de conversaciones con el cliente).
+ * Deben coincidir con 20261204090000_note_audio_attachments.sql. .opus es la nota
+ * de voz de WhatsApp.
+ */
+const AUDIO_MIME_BY_EXTENSION: Record<string, string> = {
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', aac: 'audio/aac',
+}
+export const MAX_AUDIO_BYTES = 25 * 1024 * 1024
+export const MAX_AUDIO_SECONDS = 30 * 60
+export const NOTE_ACCEPT_ATTRIBUTE = [...ACCEPTED_EXTENSIONS, ...Object.keys(AUDIO_MIME_BY_EXTENSION)].map((ext) => `.${ext}`).join(',')
+
 export type Attachment = {
   id: string
   objectType: AssociableType
@@ -66,6 +78,40 @@ export function attachmentError(file: File): string | null {
   return null
 }
 
+/** Como attachmentError, pero para una nota: también acepta audios de hasta 25 MB y 30 minutos. */
+export async function noteAttachmentError(file: File): Promise<string | null> {
+  if (!AUDIO_MIME_BY_EXTENSION[extensionOf(file.name)]) {
+    return MIME_BY_EXTENSION[extensionOf(file.name)] ? attachmentError(file) : 'Tipo no permitido. Usa imágenes, PDF, Word, Excel, PowerPoint, ZIP o audio.'
+  }
+  if (file.size === 0) return 'El archivo está vacío.'
+  if (file.size > MAX_AUDIO_BYTES) return 'Supera el máximo de 25 MB para audios.'
+  if (file.name.length > 255) return 'El nombre del archivo es demasiado largo.'
+  const seconds = await audioDuration(file)
+  if (seconds === null) return 'No se pudo leer la duración del audio. Prueba con otro formato (mp3 o m4a).'
+  if (seconds > MAX_AUDIO_SECONDS) return 'Supera el máximo de 30 minutos para audios.'
+  return null
+}
+
+/** Duración en segundos que informa el navegador, o null si no puede leer el audio. */
+function audioDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const audio = document.createElement('audio')
+    const url = URL.createObjectURL(file)
+    const done = (seconds: number | null) => { URL.revokeObjectURL(url); audio.removeAttribute('src'); resolve(seconds) }
+    const timer = window.setTimeout(() => done(null), 10000)
+    const finish = (seconds: number | null) => { window.clearTimeout(timer); done(seconds) }
+    audio.preload = 'metadata'
+    audio.onerror = () => finish(null)
+    audio.onloadedmetadata = () => {
+      if (Number.isFinite(audio.duration)) { finish(audio.duration); return }
+      // Las grabaciones .webm a veces no traen la duración: se obtiene saltando al final.
+      audio.ondurationchange = () => { if (Number.isFinite(audio.duration)) finish(audio.duration) }
+      audio.currentTime = Number.MAX_SAFE_INTEGER
+    }
+    audio.src = url
+  })
+}
+
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
@@ -95,7 +141,7 @@ export async function loadAttachmentsFor(activityIds: string[], attachmentIds: s
 
 /** Sube el archivo al bucket privado y registra la fila que lo asocia al registro. */
 export async function uploadAttachment(organizationId: string, userId: string, objectType: AssociableType, objectId: string, file: File, activityId?: string, customFieldId?: string) {
-  const contentType = MIME_BY_EXTENSION[extensionOf(file.name)]
+  const contentType = MIME_BY_EXTENSION[extensionOf(file.name)] ?? AUDIO_MIME_BY_EXTENSION[extensionOf(file.name)]
   // El nombre del objeto no lleva caracteres que Storage rechace; el nombre original queda en la tabla.
   const safeName = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-120)
   const path = `${organizationId}/${objectType}/${objectId}/${crypto.randomUUID()}-${safeName}`
