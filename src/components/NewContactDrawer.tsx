@@ -1,22 +1,33 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useCrm } from '../context/CrmContext'
 import { useToast } from '../context/ToastContext'
 import { Button, Drawer, Input } from './ui'
 import CustomFieldsForm from './CustomFieldsForm'
 import { missingRequired } from '../lib/customFields'
+import { reportFieldError, validationHandlers } from '../lib/formValidation'
 import { companyDomainFromEmail, companyNameFromDomain } from '../lib/domain'
 import { findCompanyByDomain } from '../lib/recordQueries'
 import { findContactDuplicates, type DuplicateContactField } from '../lib/contactRepository'
 import { CONTACT_DOCUMENT_KEYS } from '../lib/invoiceSettings'
 
-/** «El correo electrónico y el teléfono ya pertenecen a un contacto existente.» */
-function duplicateMessage(fields: DuplicateContactField[], documentLabel = 'Documento de identidad') {
-  const names = { document: `el campo «${documentLabel}»`, email: 'el correo electrónico', phone: 'el teléfono' }
-  const list = fields.map((field) => names[field])
-  const joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}` : list[0]
-  return `${joined[0].toUpperCase()}${joined.slice(1)} ${list.length > 1 ? 'ya pertenecen' : 'ya pertenece'} a un contacto existente. Verifica la información.`
+/** Mensaje junto a cada dato que ya pertenece a otro contacto. */
+const DUPLICATE_MESSAGES: Record<DuplicateContactField, string> = {
+  document: 'Este documento ya pertenece a un contacto existente. Verifica la información.',
+  email: 'Este correo ya pertenece a un contacto existente. Verifica la información.',
+  phone: 'Este teléfono ya pertenece a un contacto existente. Verifica la información.',
 }
+
+/**
+ * Formato de cada dato, revisado por el navegador como el del correo. Los patrones
+ * usan la sintaxis de `pattern` (bandera v): «-», «(» y «)» van escapados.
+ */
+const NAME_RULES = { pattern: String.raw`[\p{L}\p{M}' .\-]+`, 'data-message': 'Usa solo letras, espacios, guiones o apóstrofos.' }
+const EMAIL_RULES = { pattern: String.raw`[^@\s]+@[^@\s]+\.[^@\s]+`, 'data-message': 'Escribe un correo válido, por ejemplo nombre@dominio.com.' }
+const PHONE_RULES = { pattern: String.raw`\+?[\s\(\)\-]*([0-9][\s\(\)\-]*){7,15}`, 'data-message': 'Escribe un teléfono válido: de 7 a 15 números, con o sin indicativo (+57).' }
+const DOCUMENT_RULES = { pattern: String.raw`[\s.\-]*([A-Za-z0-9][\s.\-]*){5,20}`, 'data-message': 'Escribe un documento válido: de 5 a 20 números o letras (pasaporte).' }
+const ADDRESS_RULES = { minLength: 5, maxLength: 200 }
 
 export default function NewContactDrawer({
   open,
@@ -48,9 +59,12 @@ export default function NewContactDrawer({
     setValues((previous) => ({ ...previous, [key]: value }))
   }
 
-  async function submit(event: React.FormEvent) {
+  const documentField = fields.find((field) => (CONTACT_DOCUMENT_KEYS as readonly string[]).includes(field.key))
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    const form = event.currentTarget
     setError('')
     const missing = missingRequired(fields, values)
     if (missing) { setError(`Completa el campo «${missing.label}».`); return }
@@ -58,10 +72,16 @@ export default function NewContactDrawer({
     let id = createdId
     // Cédula, correo y teléfono no pueden pertenecer ya a otro contacto.
     if (!id) {
-      const documentField = fields.find((field) => (CONTACT_DOCUMENT_KEYS as readonly string[]).includes(field.key))
       const duplicated = await findContactDuplicates({ email, phone, document: documentField ? values[documentField.key] ?? '' : '' }).catch(() => null)
       if (!duplicated) { setError('No se pudo verificar si el contacto ya existe. Revisa la conexión e inténtalo de nuevo.'); setBusy(false); return }
-      if (duplicated.length) { setError(duplicateMessage(duplicated, documentField?.label)); setBusy(false); return }
+      if (duplicated.length) {
+        // Igual que los demás errores: el globo del navegador sobre cada dato repetido.
+        for (const field of duplicated) reportFieldError(form, field === 'document' ? documentField?.key ?? '' : field, DUPLICATE_MESSAGES[field])
+        // Los campos deshabilitados no muestran el aviso: se reactivan antes.
+        flushSync(() => setBusy(false))
+        form.reportValidity()
+        return
+      }
     }
     // Empresa existente del dominio del correo, consultada antes de que la base cree una nueva.
     const domain = companyDomainFromEmail(email)
@@ -102,20 +122,21 @@ export default function NewContactDrawer({
         <Button type="submit" form="new-contact-form" variant="primary" disabled={busy}>{busy ? 'Guardando…' : createdId ? 'Reintentar guardado' : 'Crear contacto'}</Button>
       </div>
   const body = (<>
-      <form id="new-contact-form" onSubmit={submit} className="space-y-4">
-        <label className="block text-xs font-medium text-navy-500">Correo electrónico
-          <Input className="mt-1" type="email" required autoFocus maxLength={254} value={email} disabled={Boolean(createdId) || busy} onChange={(e) => setEmail(e.target.value)} />
+      <form id="new-contact-form" onSubmit={submit} {...validationHandlers} className="space-y-4">
+        <label className="block text-xs font-medium text-navy-500">Correo electrónico *
+          <Input className="mt-1" type="email" name="email" required autoFocus maxLength={254} {...EMAIL_RULES} value={email} disabled={Boolean(createdId) || busy} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label className="block text-xs font-medium text-navy-500">Nombre
-          <Input className="mt-1" required maxLength={80} value={firstName} disabled={Boolean(createdId) || busy} onChange={(e) => setFirstName(e.target.value)} />
+        <label className="block text-xs font-medium text-navy-500">Nombre *
+          <Input className="mt-1" required maxLength={80} {...NAME_RULES} value={firstName} disabled={Boolean(createdId) || busy} onChange={(e) => setFirstName(e.target.value)} />
         </label>
-        <label className="block text-xs font-medium text-navy-500">Apellido
-          <Input className="mt-1" required maxLength={80} value={lastName} disabled={Boolean(createdId) || busy} onChange={(e) => setLastName(e.target.value)} />
+        <label className="block text-xs font-medium text-navy-500">Apellido *
+          <Input className="mt-1" required maxLength={80} {...NAME_RULES} value={lastName} disabled={Boolean(createdId) || busy} onChange={(e) => setLastName(e.target.value)} />
         </label>
-        <label className="block text-xs font-medium text-navy-500">Teléfono principal
-          <Input className="mt-1" type="tel" required minLength={3} maxLength={40} value={phone} disabled={Boolean(createdId) || busy} onChange={(e) => setPhone(e.target.value)} />
+        <label className="block text-xs font-medium text-navy-500">Teléfono principal *
+          <Input className="mt-1" type="tel" name="phone" required maxLength={40} {...PHONE_RULES} value={phone} disabled={Boolean(createdId) || busy} onChange={(e) => setPhone(e.target.value)} />
         </label>
-        <CustomFieldsForm fields={fields} values={values} onChange={setValue} />
+        <CustomFieldsForm fields={fields} values={values} onChange={setValue}
+          rules={{ ...(documentField && { [documentField.key]: DOCUMENT_RULES }), direccion: ADDRESS_RULES }} />
         {error && <p role="alert" className="text-sm text-danger-500">{error}</p>}
       </form>
   </>)
