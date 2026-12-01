@@ -382,11 +382,12 @@ await sendEmail({
 - **Asignación:** al insertar en `task_assignees` a alguien distinto de quien
   asigna (`created_by`), se le avisa por correo. Asignarse a uno mismo no envía
   nada.
-- **Vencimiento:** `pg_cron` corre cada 5 minutos
-  (`oblicua_private.enqueue_task_due_reminders`, trabajo `task-notifications`)
-  y avisa a cada responsable que **no ha completado su parte** cuando la tarea
-  por hacer vence dentro de **1 hora**. Si la tarea se reprograma, la nueva
-  fecha genera otro aviso; la misma fecha nunca se avisa dos veces.
+- **Vencimiento (desactivado desde `20261205090000`):** en operaciones grandes
+  generaba demasiados correos, así que el trabajo `task-notifications` ya no
+  corre `oblicua_private.enqueue_task_due_reminders` y no se envía «Tarea por
+  vencer». La función se conserva: avisaba a cada responsable que **no había
+  completado su parte** cuando la tarea por hacer vencía dentro de **1 hora**.
+  Para reactivarla, volver a incluirla en el `cron.schedule` del trabajo.
 - **Recordatorio de citas un día antes** (`20261202120000`): el mismo trabajo
   de cada 5 minutos corre `oblicua_private.enqueue_appointment_reminders`. Es
   cita toda tarea de tipo **Reunión** (`system_key = 'meeting'`) o de un tipo
@@ -1082,6 +1083,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 - `20261202100000_unify_contact_document.sql` — une «Número de documento» (`numero_de_cedula`) en «Documento de identidad» (pasa a texto) y archiva el campo viejo; pausa el trigger de webhooks de valores durante el traslado.
 - `20261202110000_equipo_oblicua_users.sql` — las cuentas soporte@, proyectos@ e info@oblicua.co se llaman «Equipo Oblicua».
 - `20261202120000_appointment_reminders.sql` — recordatorio de citas un día antes: `notifications.task_id` y `kind = 'task_reminder'`, `task_notifications.kind = 'day_before'`, `is_appointment_type`, `enqueue_appointment_reminders` y el paso nuevo en el trabajo `task-notifications`.
+- `20261205090000_disable_due_soon_emails.sql` — el trabajo `task-notifications` deja de encolar los correos «Tarea por vencer» (`due_soon`) y descarta los pendientes; siguen el aviso de asignación y el recordatorio de citas.
 
 Las cuatro `20261202*` se aplicaron el 2026-11-13 con psql (la CLI no conectaba
 con el pooler) y quedaron registradas en `supabase_migrations.schema_migrations`.

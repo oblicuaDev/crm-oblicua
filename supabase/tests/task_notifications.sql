@@ -165,7 +165,11 @@ begin
   if not exists (select 1 from cron.job where jobname = 'task-notifications' and schedule = '*/5 * * * *') then
     raise exception 'Falta el trabajo de pg_cron';
   end if;
+  -- Los correos de «Tarea por vencer» están desactivados (20261205090000).
+  if exists (select 1 from cron.job where jobname = 'task-notifications' and command like '%enqueue_task_due_reminders%') then
+    raise exception 'El cron sigue encolando avisos de vencimiento';
+  end if;
 end;
 $$;
-select 'PASS: avisos de asignación y de vencimiento, sin repetir, con reserva y reintentos' as result;
+select 'PASS: avisos de asignación y de vencimiento, sin repetir, con reserva y reintentos; el cron no encola vencimientos' as result;
 rollback;
