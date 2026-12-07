@@ -80,7 +80,7 @@ export default function CashOutflows() {
         : outflows.error
           ? <p role="alert" className="p-8 text-center text-sm text-danger-500">{outflows.error}</p>
           : outflows.loading && !outflows.data.length
-            ? <TableSkeleton columns={6} />
+            ? <table className="w-full" aria-busy="true"><tbody><TableSkeleton columns={6} /></tbody></table>
             : !outflows.data.length
               ? <p className="p-8 text-center text-sm text-navy-500">No hay egresos en el periodo.</p>
               : <table className={`w-full text-sm min-w-[760px] ${outflows.loading ? 'opacity-50' : ''}`}>

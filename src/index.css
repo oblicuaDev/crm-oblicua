@@ -69,6 +69,11 @@ body {
   color: var(--color-navy-700);
 }
 
+/* Al imprimir (informe de caja): hoja blanca. */
+@media print {
+  body { background-color: #fff; }
+}
+
 /*
  * Modo oscuro (src/lib/theme.ts). Redefine los neutros y la piel; la marca
  * conserva su color principal y puede ajustar esta paleta con «darkColors» en

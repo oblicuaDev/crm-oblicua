@@ -165,7 +165,7 @@ export default function CashReport() {
           </Table>} />
 
         <ReportWidget title="Salidas de caja (egresos)" subtitle={plural(outflows.length, 'egreso', 'egresos')}
-          {...state} empty={!outflows.length} emptyText="No hay egresos en el periodo."
+          {...state} empty={!outflows.length} emptyText="No hay egresos en el periodo." className="lg:col-span-2"
           actions={<Link to="/egresos" className="text-sm text-link-500 hover:text-link-600 print:hidden">Ver egresos</Link>}
           table={<Table head={[{ label: 'Fecha' }, { label: 'Concepto' }, { label: 'Sede' }, { label: 'Método' }, { label: 'Valor', numeric: true }]}
           foot={<><th scope="row" colSpan={4} className={`${cell} text-left`}>Total egresos</th><td className={amount}>{cop.format(sumOf(outflows))}</td></>}>
@@ -179,7 +179,7 @@ export default function CashReport() {
           </Table>} />
 
         <ReportWidget title="Pagos recibidos (ingresos)" subtitle={`${plural(income.length, 'factura pagada', 'facturas pagadas')} por fecha de pago`}
-          {...state} empty={!income.length} emptyText="No se recibieron pagos en el periodo."
+          {...state} empty={!income.length} emptyText="No se recibieron pagos en el periodo." className="lg:col-span-2"
           table={<Table head={[{ label: 'Fecha' }, { label: 'Factura' }, { label: 'Cliente' }, { label: 'Método' }, { label: 'Valor', numeric: true }]}
           foot={<><th scope="row" colSpan={4} className={`${cell} text-left`}>Total ingresos</th><td className={amount}>{cop.format(sumOf(income))}</td></>}>
             {income.map((row) => <tr key={row.id} className="border-b border-border-light hover:bg-canvas text-navy-700">
