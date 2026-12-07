@@ -554,6 +554,31 @@ en Supabase.
   total pagados por asesor). Las tasas de comisión deben venir de la
   configuración de cada cuenta.
 
+### Caja por sede (`/reports/caja`) y egresos (`/egresos`)
+Recupera el informe consolidado que Visa Fácil tenía en Gema: lo que se facturó, lo
+que entró por pagos de clientes y lo que salió de caja en un periodo, por sede.
+- **Egresos (`cash_outflows`):** salidas de caja de una sede: fecha (no futura),
+  concepto, valor (> 0), método de pago opcional y notas. No se borran; se anulan
+  con motivo (`void_cash_outflow`) y dejan de contar. Los registra, edita y anula
+  quien tiene el permiso «Gestionar facturas» (administradores y gerentes por
+  defecto); toda la cuenta los consulta. Pantalla `src/pages/cash/CashOutflows.tsx`
+  (menú «Egresos»).
+- **Informe:** `get_location_cash_movements(org, desde, hasta, sede?)` devuelve
+  filas uniformes `sale` (facturas emitidas o pagadas por fecha de emisión),
+  `income` (pagadas por `paid_on`, con el método `paid_method_id`) y `outflow`
+  (egresos no anulados). La sede de una factura es `location_id`; sin él, su
+  `point_of_sale` escrito o «Sin sede». Como los demás informes, lo ve toda la
+  cuenta (`require_report_access`); exportar requiere `can_export`.
+- **Pantalla** `src/pages/reports/CashReport.tsx` (enlace desde Informes): totales
+  (neto ventas, ingresos, egresos, en caja), resumen por sede, documentos de
+  facturación, egresos, ingresos, entradas y salidas por medio de pago y totales
+  finales (incluye «ingresos menos facturado»). Exporta a Excel
+  (`src/lib/cashReportExport.ts`) e imprime (el menú y la barra se ocultan al imprimir).
+  Cálculos en `src/lib/cashReportSummary.ts` (pruebas en `tests/cash-report.test.ts`).
+- **Límites:** no hay abonos (un pago cubre la factura completa), ni retenciones
+  (retefuente, ReteIVA, ReteICA), ni saldo inicial o arqueo de caja; el ingreso se
+  asigna a la sede de la factura, no a donde se recibió el dinero.
+
 ### Tareas (`/tasks`, `/tasks?task=:id`)
 
 **Interfaz**
@@ -1084,6 +1109,7 @@ filtros), `public.save_invoice(...)` y `public.invoice_sales_by_owner(...)`.
 - `20261202110000_equipo_oblicua_users.sql` — las cuentas soporte@, proyectos@ e info@oblicua.co se llaman «Equipo Oblicua».
 - `20261202120000_appointment_reminders.sql` — recordatorio de citas un día antes: `notifications.task_id` y `kind = 'task_reminder'`, `task_notifications.kind = 'day_before'`, `is_appointment_type`, `enqueue_appointment_reminders` y el paso nuevo en el trabajo `task-notifications`.
 - `20261205090000_disable_due_soon_emails.sql` — el trabajo `task-notifications` deja de encolar los correos «Tarea por vencer» (`due_soon`) y descarta los pendientes; siguen el aviso de asignación y el recordatorio de citas.
+- `20261207090000_cash_outflows_report.sql` — egresos por sede (`cash_outflows`, `void_cash_outflow`) e informe de caja por sede (`get_location_cash_movements`); índice de facturas pagadas por `paid_on`.
 
 Las cuatro `20261202*` se aplicaron el 2026-11-13 con psql (la CLI no conectaba
 con el pooler) y quedaron registradas en `supabase_migrations.schema_migrations`.

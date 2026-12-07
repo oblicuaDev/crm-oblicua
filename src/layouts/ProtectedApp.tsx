@@ -36,6 +36,8 @@ const InvoiceEditor = page(() => import('../pages/invoices/InvoiceEditor'))
 const InvoiceDetail = page(() => import('../pages/invoices/InvoiceDetail'))
 const InvoiceDocumentPage = page(() => import('../pages/invoices/InvoiceDocumentPage'))
 const Reports = page(() => import('../pages/reports/Reports'), { preload: false })
+const CashReport = page(() => import('../pages/reports/CashReport'))
+const CashOutflows = page(() => import('../pages/cash/CashOutflows'))
 const Profile = page(() => import('../pages/settings/Profile'))
 const Team = page(() => import('../pages/settings/Team'))
 const Permissions = page(() => import('../pages/settings/Permissions'))
@@ -83,6 +85,8 @@ export default function ProtectedApp() {
       <Route path="/invoices/:id/edit" element={<InvoiceEditor />} />
       <Route path="/tasks" element={<Tasks />} />
       <Route path="/reports" element={<Reports />} />
+      <Route path="/reports/caja" element={<CashReport />} />
+      <Route path="/egresos" element={<CashOutflows />} />
       <Route path="/settings" element={<SettingsLayout />}>
         <Route index element={<Navigate to="/settings/profile" replace />} />
         <Route path="profile" element={<Profile />} />

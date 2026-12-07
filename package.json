@@ -28,11 +28,12 @@
     "hubspot:prune": "node scripts/hubspot/import/prune.mjs",
     "hubspot:reassign": "node scripts/hubspot/import/reassign.mjs",
     "dapta:test": "node scripts/dapta/send-test.mjs",
-    "test": "npm run test:config && npm run test:auth && npm run test:integrations && npm run test:xlsx",
+    "test": "npm run test:config && npm run test:auth && npm run test:integrations && npm run test:xlsx && npm run test:cash",
     "test:config": "node --test config/supabase-env.test.mjs",
     "test:auth": "node --experimental-strip-types --test tests/registration.test.ts tests/session-window.test.ts",
     "test:integrations": "node --experimental-strip-types --test tests/integrations.test.ts",
     "test:xlsx": "node --experimental-strip-types --test tests/xlsx.test.ts",
+    "test:cash": "node --experimental-strip-types --test tests/cash-report.test.ts",
     "test:db": "node scripts/test-db.mjs"
   },
   "dependencies": {

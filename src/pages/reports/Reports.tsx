@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useCrm } from '../../context/CrmContext'
 import { useToast } from '../../context/ToastContext'
 import { cop } from '../../lib/format'
@@ -92,6 +93,7 @@ export default function Reports() {
           {filters.ownerId && ` · ${ownerLabel}`}
         </p>
       </div>
+      <Link to="/reports/caja" className="text-sm text-link-500 hover:text-link-600 pb-2">Caja por sede →</Link>
       <ReportFilters value={filters} onChange={setFilters} owners={owners} />
       {validRange && exportButton('general', 'Exportar informe', 'resumen, etapas, productos, asesores, facturas y negocios')}
     </div>

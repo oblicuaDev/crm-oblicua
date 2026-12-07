@@ -44,6 +44,7 @@ const allNavItems = [
   { to: '/deals', label: 'Negocios', icon: DealsIcon, permission: 'deal' as const },
   { to: '/quotes', label: 'Cotizaciones', icon: QuotesIcon, permission: null },
   { to: '/invoices', label: 'Facturas', icon: InvoicesIcon, permission: null },
+  { to: '/egresos', label: 'Egresos', icon: OutflowsIcon, permission: null },
   { to: '/tasks', label: 'Tareas', icon: TasksIcon, permission: null },
   { to: '/reports', label: 'Informes', icon: ReportsIcon, permission: null },
 ]
@@ -88,11 +89,11 @@ function AppLayout() {
   const compact = collapsed && isDesktop
 
   return (
-    <div className="flex h-dvh bg-surface text-navy-700 font-sans">
+    <div className="flex h-dvh bg-surface text-navy-700 font-sans print:block print:h-auto print:bg-white">
       {navOpen && <div className="fixed inset-0 z-40 bg-navy-900/40 md:hidden" onClick={() => setNavOpen(false)} />}
       <aside
         id="app-nav"
-        className={`fixed inset-y-0 left-0 z-50 w-64 md:static md:z-auto md:shrink-0 bg-sidebar text-sidebar-text border-r border-sidebar-hover flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] gap-1 transition-[translate,width] duration-200 ease-out motion-reduce:transition-none md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'md:w-16' : 'md:w-56'}`}
+        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 md:static md:z-auto md:shrink-0 bg-sidebar text-sidebar-text border-r border-sidebar-hover flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] gap-1 transition-[translate,width] duration-200 ease-out motion-reduce:transition-none md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'md:w-16' : 'md:w-56'}`}
       >
         <Link
           to="/"
@@ -138,8 +139,8 @@ function AppLayout() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-header-border bg-header text-header-text flex items-center gap-2 sm:gap-4 px-3 sm:px-5 shrink-0">
+      <div className="flex-1 flex flex-col overflow-hidden print:block print:overflow-visible">
+        <header className="print:hidden h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-header-border bg-header text-header-text flex items-center gap-2 sm:gap-4 px-3 sm:px-5 shrink-0">
           <button
             type="button"
             onClick={() => setNavOpen(true)}
@@ -213,7 +214,7 @@ function AppLayout() {
         </header>
         {logoutError && <p role="alert" className="px-5 py-2 text-sm text-danger-500">{logoutError}</p>}
 
-        <main className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+        <main className="flex-1 overflow-y-auto print:overflow-visible pb-[env(safe-area-inset-bottom)]">
           {/* Cada pantalla se descarga aparte (ProtectedApp): menú y barra quedan fijos mientras llega. */}
           <Suspense fallback={<PageLoading />}>
             <Outlet />
@@ -283,6 +284,15 @@ function InvoicesIcon(props: React.SVGProps<SVGSVGElement>) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
       <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" strokeLinejoin="round" />
       <path d="M9 8h6M9 12h6M9 16h3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function OutflowsIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M12 9v6m0 0-2.5-2.5M12 15l2.5-2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
