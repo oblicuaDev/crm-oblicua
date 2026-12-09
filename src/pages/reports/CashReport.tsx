@@ -125,6 +125,36 @@ export default function CashReport() {
           <KpiTile label="Total en caja" value={cop.format(totals.cash)} {...state} detail="Ingresos menos egresos del periodo" />
         </div>
 
+        <ReportWidget title="Entradas y salidas por medio de pago" subtitle="Ingresos y egresos según el método con que se pagaron"
+          {...state} empty={!byMethod.length} emptyText="No hay ingresos ni egresos en el periodo."
+          table={<Table minWidth="min-w-[420px]" head={[{ label: 'Método' }, { label: 'Entradas', numeric: true }, { label: 'Salidas', numeric: true }, { label: 'Neto', numeric: true }]}
+          foot={<><th scope="row" className={`${cell} text-left`}>Totales</th><td className={amount}>{cop.format(totals.income)}</td>
+            <td className={amount}>{cop.format(totals.outflows)}</td><td className={amount}>{cop.format(totals.cash)}</td></>}>
+            {byMethod.map((row) => <tr key={row.name} className="border-b border-border-light hover:bg-canvas text-navy-700">
+              <th scope="row" className={`${cell} text-left font-normal`}>{row.name}</th>
+              <td className={amount}>{cop.format(row.income)}</td>
+              <td className={amount}>{cop.format(row.outflows)}</td>
+              <td className={`${amount} font-medium`}>{cop.format(row.net)}</td>
+            </tr>)}
+          </Table>} />
+
+        <ReportWidget title="Totales finales" subtitle={locationLabel} {...state} empty={false} emptyText=""
+          table={<table className="w-full text-sm"><tbody>
+            {([
+              ['Total neto ventas', totals.sales.total],
+              ['Total ingresos', totals.income],
+              ['Total egresos', totals.outflows],
+              ['Total ingresos menos facturado', totals.incomeMinusSales],
+            ] as const).map(([label, value]) => <tr key={label} className="border-b border-border-light text-navy-700">
+              <th scope="row" className={`${cell} text-left font-normal`}>{label}</th>
+              <td className={amount}>{cop.format(value)}</td>
+            </tr>)}
+            <tr className="border-t-2 border-border font-semibold text-navy-700 bg-canvas">
+              <th scope="row" className={`${cell} text-left`}>Total en caja (ingresos menos egresos)</th>
+              <td className={amount}>{cop.format(totals.cash)}</td>
+            </tr>
+          </tbody></table>} />
+
         {!filters.locationId && <ReportWidget title="Resumen por sede" subtitle="Haz clic en una sede para ver solo sus movimientos"
           {...state} empty={!byLocation.length} emptyText="No hay movimientos en el periodo." className="lg:col-span-2"
           table={<Table head={[{ label: 'Sede' }, { label: 'Ventas', numeric: true }, { label: 'Ingresos', numeric: true },
@@ -190,36 +220,6 @@ export default function CashReport() {
               <td className={amount}>{cop.format(row.total)}</td>
             </tr>)}
           </Table>} />
-
-        <ReportWidget title="Entradas y salidas por medio de pago" subtitle="Ingresos y egresos según el método con que se pagaron"
-          {...state} empty={!byMethod.length} emptyText="No hay ingresos ni egresos en el periodo."
-          table={<Table minWidth="min-w-[420px]" head={[{ label: 'Método' }, { label: 'Entradas', numeric: true }, { label: 'Salidas', numeric: true }, { label: 'Neto', numeric: true }]}
-          foot={<><th scope="row" className={`${cell} text-left`}>Totales</th><td className={amount}>{cop.format(totals.income)}</td>
-            <td className={amount}>{cop.format(totals.outflows)}</td><td className={amount}>{cop.format(totals.cash)}</td></>}>
-            {byMethod.map((row) => <tr key={row.name} className="border-b border-border-light hover:bg-canvas text-navy-700">
-              <th scope="row" className={`${cell} text-left font-normal`}>{row.name}</th>
-              <td className={amount}>{cop.format(row.income)}</td>
-              <td className={amount}>{cop.format(row.outflows)}</td>
-              <td className={`${amount} font-medium`}>{cop.format(row.net)}</td>
-            </tr>)}
-          </Table>} />
-
-        <ReportWidget title="Totales finales" subtitle={locationLabel} {...state} empty={false} emptyText=""
-          table={<table className="w-full text-sm"><tbody>
-            {([
-              ['Total neto ventas', totals.sales.total],
-              ['Total ingresos', totals.income],
-              ['Total egresos', totals.outflows],
-              ['Total ingresos menos facturado', totals.incomeMinusSales],
-            ] as const).map(([label, value]) => <tr key={label} className="border-b border-border-light text-navy-700">
-              <th scope="row" className={`${cell} text-left font-normal`}>{label}</th>
-              <td className={amount}>{cop.format(value)}</td>
-            </tr>)}
-            <tr className="border-t-2 border-border font-semibold text-navy-700 bg-canvas">
-              <th scope="row" className={`${cell} text-left`}>Total en caja (ingresos menos egresos)</th>
-              <td className={amount}>{cop.format(totals.cash)}</td>
-            </tr>
-          </tbody></table>} />
 
         <p className="lg:col-span-2 text-xs text-navy-500">
           Las facturas cuentan por su fecha de emisión y los ingresos por su fecha de pago: una factura emitida en un periodo
