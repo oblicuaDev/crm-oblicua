@@ -1,13 +1,10 @@
 name: Pruebas
 
-# Corre en a-dev (donde se integra antes de pasar a main), en los pull requests y
-# a mano. En main lo llama deploy.yml antes de publicar (workflow_call). Las demás
-# ramas se mantienen en el mismo commit que a-dev: probarlas sería repetir lo mismo.
+# Corre en a-dev, en los pull requests y a mano. Solo prueba: no publica nada.
 on:
   push:
     branches: [a-dev]
   pull_request:
-  workflow_call:
   workflow_dispatch:
 
 concurrency:

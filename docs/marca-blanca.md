@@ -28,13 +28,11 @@ se detiene con un mensaje que dice qué falta.
 2. Editar `brand.json` (campos abajo).
 3. Reemplazar las imágenes por las del cliente, con el mismo nombre y tamaño.
 4. Probar en local: `BRAND=<id> npm run dev` (PowerShell: `$env:BRAND='<id>'; npm run dev`).
-5. Publicar: en el repositorio o servidor de ese cliente, definir la variable de
-   GitHub `BRAND=<id>` (Settings → Secrets and variables → Actions → Variables).
-   El workflow `deploy.yml` ya la pasa al build.
+5. Publicar: compilar con `BRAND=<id> npm run build` y publicar `dist/` en el hosting
+   de ese cliente (ver `docs/despliegue.md`).
 
 Cada cliente tiene además su propio proyecto de Supabase y su propio hosting:
-`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DEPLOY_URL` y los datos de FTP son los de
-ese cliente (ver `docs/despliegue.md`).
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `DEPLOY_URL` son los de ese cliente.
 
 ## brand.json
 

@@ -1,24 +1,19 @@
-# Despliegue del frontend en cPanel (GoDaddy)
+# Despliegue del frontend
 
 El CRM es una aplicación estática: `npm run build` genera `dist/` (HTML, JS y CSS)
-y Apache la sirve. Todo lo de servidor (base de datos, autenticación, archivos,
-funciones de Google Calendar, invitaciones, notificaciones y API) vive en Supabase,
-así que **no se usa «Setup Node.js App»** de cPanel.
+y un servidor web la sirve. Todo lo de servidor (base de datos, autenticación,
+archivos, funciones de Google Calendar, invitaciones, notificaciones y API) vive en
+Supabase, así que no hace falta Node.js en el hosting.
 
-Igual que `presentaciones-oblicua`: al hacer **push a `main`**, GitHub Actions
-(`.github/workflows/deploy.yml`) instala, revisa, compila, sube `dist/` por FTPS
-y verifica el sitio. También se puede lanzar a mano desde GitHub → Actions →
-«Deploy por FTP» → *Run workflow*.
-
-`a-dev` no se publica: lo que llega a `main` (merge o PR) es lo que sale.
+> **Pendiente:** este proyecto todavía no tiene despliegue automático ni hosting
+> definido. Ningún push publica nada. Cuando se defina, documentarlo aquí.
 
 ## Qué hace cada pieza
 
 | Pieza | Función |
 |---|---|
-| `public/.htaccess` | Vite lo copia a `dist/`. Fuerza HTTPS, manda las rutas del CRM (`/invoices/123`, `/reset-password`…) a `index.html`, da 404 a archivos de build que ya no existen, bloquea archivos ocultos, guarda `/assets/` un año y revalida `index.html` en cada visita. |
-| `.github/workflows/deploy.yml` | `npm ci` → `npm run lint` → `npm run build` → sincroniza `dist/` por FTPS (solo lo que cambió; borra los archivos de builds anteriores) → `scripts/verify-site.mjs`. |
-| `scripts/verify-site.mjs` | Comprueba el sitio publicado. A mano: `npm run verify:site` con `DEPLOY_URL` en `.env.local`. |
+| `public/.htaccess` | Vite lo copia a `dist/`. Para hosting con Apache: fuerza HTTPS, manda las rutas del CRM (`/invoices/123`, `/reset-password`…) a `index.html`, da 404 a archivos de build que ya no existen, bloquea archivos ocultos, guarda `/assets/` un año y revalida `index.html` en cada visita. |
+| `scripts/verify-site.mjs` | Comprueba el sitio publicado: `npm run verify:site` con `DEPLOY_URL` en `.env.local`. |
 
 ## Marca
 
@@ -84,39 +79,19 @@ El CRM se puede instalar en el celular o el computador como una aplicación prop
 
 ## Configuración inicial (una sola vez)
 
-### 1. cPanel
+### 1. Valores para compilar
 
-1. **Dominios → Crear un dominio nuevo** (o Subdominios): p. ej. `crm.midominio.com`.
-   Anota su carpeta raíz (p. ej. `/home/usuario/crm.midominio.com`).
-2. **SSL/TLS Status → Run AutoSSL** para que el subdominio tenga certificado.
-3. **Cuentas FTP → Agregar cuenta FTP**, con el **Directorio** igual a la carpeta del
-   subdominio. Así la cuenta solo puede escribir ahí (no toca otros sitios del servidor,
-   como las presentaciones).
-
-### 2. Secretos y variables en GitHub
-
-En `oblicuaDev/oblicua-crm` → Settings → Secrets and variables → Actions.
-Los secretos son por repositorio: aunque el servidor sea el mismo que el de las
-presentaciones, hay que crearlos aquí.
-
-**Secrets:**
+`npm run build` necesita estos valores (en `.env.local` o como variables del entorno
+donde se compile):
 
 | Nombre | Valor |
 |---|---|
-| `FTP_SERVER` | El mismo servidor FTP que usan las presentaciones (p. ej. `ftp.midominio.com`) |
-| `FTP_USERNAME` | Usuario de la cuenta FTP del paso 1.3 (p. ej. `deploy-crm@midominio.com`) |
-| `FTP_PASSWORD` | Su contraseña |
-| `FTP_SERVER_DIR` | `./` si la cuenta FTP apunta a la carpeta del subdominio (recomendado). Si se usa la cuenta principal de cPanel, la ruta desde su inicio terminada en `/`, p. ej. `crm.midominio.com/` |
-| `SUPABASE_URL` | El mismo valor de `.env.local` |
-| `SUPABASE_PUBLISHABLE_KEY` | El mismo valor de `.env.local` (es pública; **nunca** una clave `service_role` ni `sb_secret_`) |
+| `SUPABASE_URL` | URL del proyecto de Supabase de este CRM |
+| `SUPABASE_PUBLISHABLE_KEY` | Su clave publicable (es pública; **nunca** una clave `service_role` ni `sb_secret_`) |
+| `DEPLOY_URL` | Dirección del sitio, p. ej. `https://crm.midominio.com` (para la vista previa de enlaces y para verificar) |
+| `BRAND` | Carpeta de `brands/` (vacío = oblicua). Ver `docs/marca-blanca.md` |
 
-**Variables** (pestaña *Variables*):
-
-| Nombre | Valor |
-|---|---|
-| `DEPLOY_URL` | `https://crm.midominio.com` (se usa al compilar, para la vista previa de enlaces, y al verificar) |
-
-### 3. Supabase (producción)
+### 2. Supabase (producción)
 
 Hoy todo apunta a `localhost:5173`. Sin estos cambios, el CRM carga pero los correos y
 Google Calendar mandan de vuelta a localhost.
@@ -130,7 +105,7 @@ Google Calendar mandan de vuelta a localhost.
    dirección de los correos de tareas):
 
    ```bash
-   npx supabase secrets set --project-ref vzztscpeefxbyxgyyzxg \
+   npx supabase secrets set --project-ref <project-ref> \
      "APP_ORIGINS=https://crm.midominio.com,http://localhost:5173,http://127.0.0.1:5173" \
      "APP_URL=https://crm.midominio.com"
    ```
@@ -141,28 +116,22 @@ Google Calendar mandan de vuelta a localhost.
 
 ## Publicar
 
-1. Merge de `a-dev` a `main` (o PR) y push.
-2. GitHub → Actions → «Deploy por FTP»: debe terminar en verde, con todas las
-   verificaciones en ✔.
+Pendiente de definir el hosting. Mientras tanto, a mano:
 
-### Volver a una versión anterior
+1. `npm run build` con los valores del paso 1.
+2. Publicar el contenido de `dist/` (incluido `.htaccess`) en la carpeta del sitio.
+3. `npm run verify:site` para comprobarlo.
 
-Revertir el commit en `main` (`git revert <commit>` y push): el workflow vuelve a
-compilar y publica esa versión. Los cambios de base de datos (migraciones) no se
-revierten con esto.
+Los cambios de base de datos (migraciones) se aplican aparte: publicar el frontend no
+los aplica ni los revierte.
 
 ## Problemas comunes
 
 | Síntoma | Causa probable |
 |---|---|
-| Recargar `/invoices` da 404 | El `.htaccess` no llegó o Apache no lo lee: revisar que exista en la carpeta del subdominio. |
-| Error 500 en todo el sitio | Una directiva del `.htaccess` no está permitida en el plan; ver el *Error log* de cPanel y quitar ese bloque. |
-| «HTTP redirige a HTTPS» falla | AutoSSL aún no emitió el certificado (paso 1.2). |
-| Falla la conexión FTP | `FTP_SERVER`/usuario/contraseña, o el plan no admite FTPS: el workflow usa `protocol: ftps` como las presentaciones. |
-| Los archivos quedan en otra carpeta | `FTP_SERVER_DIR`: con una cuenta FTP limitada al subdominio es `./`. |
-| Enlaces de correos llevan a localhost | Falta el paso 3.1. |
-| «Conectar Google Calendar» falla con origen no permitido | Falta el dominio en `APP_ORIGINS` (paso 3.2). |
-| Pantalla en blanco y error de Supabase en la consola | `SUPABASE_URL` o `SUPABASE_PUBLISHABLE_KEY` faltan o son incorrectos en GitHub. |
-
-Durante la subida, `index.html` y los archivos nuevos llegan en el mismo paso; quien
-cargue la página justo en esos segundos puede necesitar recargar.
+| Recargar `/invoices` da 404 | El `.htaccess` no llegó o el servidor no lo lee: revisar que exista en la carpeta del sitio. |
+| Error 500 en todo el sitio | Una directiva del `.htaccess` no está permitida en el hosting; ver el registro de errores del servidor y quitar ese bloque. |
+| «HTTP redirige a HTTPS» falla | El sitio aún no tiene certificado SSL. |
+| Enlaces de correos llevan a localhost | Falta el paso 2.1. |
+| «Conectar Google Calendar» falla con origen no permitido | Falta el dominio en `APP_ORIGINS` (paso 2.2). |
+| Pantalla en blanco y error de Supabase en la consola | `SUPABASE_URL` o `SUPABASE_PUBLISHABLE_KEY` faltaban o eran incorrectos al compilar. |
